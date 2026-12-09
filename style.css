@@ -71,7 +71,7 @@ body{padding-top:0}.brand #live-clock{position:static;background:none;border:0;p
 .derby-lane:last-child{border-bottom:0}
 .derby-lane>.derby-number{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:22px;height:22px}
 .derby-path{position:absolute;inset:0 24px 0 43px}
-.derby-track .race-actor{top:50%;bottom:auto;max-width:none;line-height:1;transform:translate(-50%,-50%);pointer-events:none}
+.derby-track .race-actor{top:50%;bottom:auto;max-width:none;line-height:1;transform:translate(-50%,calc(-50% + var(--course-offset,0px)));pointer-events:none}
 .derby-track .race-actor .pup-sprite{width:42px;height:34px}
 .derby-track .race-countdown{top:50%;transform:translateY(-50%);pointer-events:none}
 @media(max-width:380px){

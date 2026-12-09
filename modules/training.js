@@ -6,7 +6,7 @@ function glowPet(node,i,t,b){if(!node)return;let bonus=specialty(i,t,b)-1;node.s
 function awardSkillXP(p,k,amount){p.skillXP=p.skillXP||{};p.skillLevels=p.skillLevels||{};p.skillLevels[k]=p.skillLevels[k]||1;if(p.skillLevels[k]>=skillCap())return 0;p.skillXP[k]=(p.skillXP[k]||0)+Math.max(0,Math.round(amount*(1+gearBonus(p,'skillXP'))));let gained=0;while(p.skillLevels[k]<skillCap()&&p.skillXP[k]>=skillNeed(p.skillLevels[k])){p.skillXP[k]-=skillNeed(p.skillLevels[k]);p.skillLevels[k]++;gained++}return gained}
 let trainingGame=null,trainingTimer=null;
 function trainingNeed(points){return 10+5*points}
-let autoTrainingTimer=null;
+let autoTrainingFrame=null;
 function trainingTerrain(k){return ['speed','swim','climb'].includes(k)?k:null}
 function enterTrainingSection(game,section,distance=0){
  Object.assign(game,{currentSection:section,biome:section.name,terrain:section.type,sectionLength:section.length,
@@ -21,12 +21,16 @@ function trainStat(k){
  trainingGame.nextSection=trainingGame.course.next(trainingTerrain(k));
  
  showAutoTraining(true);
- clearInterval(autoTrainingTimer);
- autoTrainingTimer=setInterval(()=>{
- const g=trainingGame;if(!g?.running){clearInterval(autoTrainingTimer);return}
- if(g.paused)return;
+ cancelAnimationFrame(autoTrainingFrame);
+ const g=trainingGame;
+ let lastFrame=performance.now(),lastHud=lastFrame;
+ function step(now){
+ if(trainingGame!==g||!g.running)return;
+ autoTrainingFrame=requestAnimationFrame(step);
+ const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000))*g.speedMultiplier;
+ lastFrame=now;
+ if(g.paused||!dt)return;
  const pet=s.pets[g.pet],stats=playerCourseStats(g.pet);
- const dt=.21*g.speedMultiplier;
  g.elapsedMs+=dt*1000;
  const pace=autopilotPace(g.driver,stats,g.currentSection,g.elapsedMs,specialty(g.pet,g.terrain,g.biome));
  const moved=pace*dt*24;
@@ -34,6 +38,7 @@ function trainStat(k){
  const encounter=checkCourseObstacle(g.driver,stats,g.currentSection,g.distance/g.sectionLength,g.elapsedMs);
  if(encounter){
    g.hazardPassed=true;
+   updateCourseObstacle('training-hazard',true);
    if(!encounter.success)pet.energy=Math.max(0,pet.energy-2);
  }
  g.lastObstacle=g.driver.last;
@@ -44,10 +49,15 @@ function trainStat(k){
   enterTrainingSection(g,g.nextSection,overflow);
   g.driver.last='';
   g.nextSection=g.course.next(trainingTerrain(g.skill));
-  save();showAutoTraining(false);
- }else showAutoTraining(false);
- if(pet.energy<=0){g.paused=true;save();showAutoTraining(true);}
- },210);
+  save();
+ }
+ if(pet.energy<=0){
+   g.paused=true;save();showAutoTraining(true);
+ }else if(g.trackSection!==g.currentSection||now-lastHud>=210){
+   lastHud=now;showAutoTraining(false);
+ }else positionTrainingPet(g);
+ }
+ autoTrainingFrame=requestAnimationFrame(step);
 }
 function trainingTrackHTML(g){
  const obstacle=g.currentSection.hazard;
@@ -104,12 +114,11 @@ function showAutoTraining(rebuild=false){
  const obs=document.getElementById('training-obstacles');if(obs)obs.textContent=`${Math.floor(g.totalDistance||0)} m total · ${g.lastObstacle||'Training…'}`;
 }
 function positionTrainingPet(g){
- const move=courseManeuver(g.driver,g.elapsedMs);
+ const {offset,jumping}=courseMotion(g.driver,g.elapsedMs);
  positionCoursePet('interactive-pet',{species:g.pet,progress:Math.min(1,g.distance/g.sectionLength),
-   height:move==='jump'?28:move==='dodge'?72:50,pose:animationPose(g.terrain,g.elapsedMs,move==='jump'),terrain:g.terrain,biome:g.biome});
- updateCourseObstacle('training-hazard',g.hazardPassed);
+   offset,pose:animationPose(g.terrain,g.elapsedMs,jumping),terrain:g.terrain,biome:g.biome});
 }
-function finishAutoTraining(){let g=trainingGame;if(!g)return;clearInterval(autoTrainingTimer);g.running=false;g.finished=true;save();document.getElementById('overlay').innerHTML=`<div class="training-fullscreen"><h2>🏅 Training finished</h2><p>⏱️ ${Math.floor(g.elapsedMs/60000)}m ${Math.floor(g.elapsedMs/1000)%60}s · Cleared ${g.segments} sections · +${g.earned} ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]} XP</p><p>⚡ ${Math.ceil(s.pets[g.pet].energy)} energy left</p><div class="modalactions"><button class="btn secondary" data-action="autoclose">Finish</button><button class="btn" data-action="autoagain" ${s.pets[g.pet].energy<2?'disabled':''}>Continue</button></div></div>`}
+function finishAutoTraining(){let g=trainingGame;if(!g)return;cancelAnimationFrame(autoTrainingFrame);g.running=false;g.finished=true;save();document.getElementById('overlay').innerHTML=`<div class="training-fullscreen"><h2>🏅 Training finished</h2><p>⏱️ ${Math.floor(g.elapsedMs/60000)}m ${Math.floor(g.elapsedMs/1000)%60}s · Cleared ${g.segments} sections · +${g.earned} ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]} XP</p><p>⚡ ${Math.ceil(s.pets[g.pet].energy)} energy left</p><div class="modalactions"><button class="btn secondary" data-action="autoclose">Finish</button><button class="btn" data-action="autoagain" ${s.pets[g.pet].energy<2?'disabled':''}>Continue</button></div></div>`}
 function showTraining(){let g=trainingGame,host=document.getElementById('overlay');if(!g||!host)return;let names={speed:'🏃 Speed · Catch the target',swim:'🏊 Swim · Dodge the waves',climb:'🧗 Climb · Grab the handhold',endure:'⚡ Endure · Hold your pace',recover:'💨 Recover · Time your breath'};let instructions={speed:'Tap when the moving marker reaches the green target.',swim:'Dodge alternating waves: aim for the left lane, then right lane.',climb:'Grab handholds in order: left, middle, right.',endure:'Keep a steady pace: aim for the middle of the slower-moving meter.',recover:'Hit the tiny center window on the fast-moving recovery meter.'};host.innerHTML=`<div class="training-fullscreen" role="dialog" aria-modal="true" aria-label="Training minigame"><h2>${names[g.skill]}</h2><p class="hint">${instructions[g.skill]} Eight tries, 22 seconds. Better accuracy earns more training XP.</p><div style="position:relative;height:76px;border-radius:18px;background:var(--bg);border:2px solid var(--line);margin:25px 0;overflow:hidden"><div style="position:absolute;left:${g.skill==='swim'?(g.attempts%2?22:62):g.skill==='climb'?[17,42,67][g.attempts%3]:g.skill==='recover'?46:42}%;width:${g.skill==='recover'?8:16}%;top:0;bottom:0;background:#65c99177;border-left:2px solid #3b9d68;border-right:2px solid #3b9d68"></div><div id="training-marker" style="position:absolute;left:${g.position}%;top:5px;bottom:5px;width:9px;border-radius:8px;background:var(--accent);transform:translateX(-50%);box-shadow:0 0 10px #0003"></div></div><p id="training-counter" style="text-align:center;font-weight:800">${g.attempts}/8 attempts · ${g.score} points</p><div class="modalactions"><button class="btn secondary" data-action="trainingfinish">Finish early</button><button class="btn" data-action="trainingtap">${g.skill==='swim'?'Dodge!':g.skill==='climb'?'Grab!':g.skill==='recover'?'Recover!':g.skill==='endure'?'Hold pace!':'Tap!'}</button></div></div>`}
 function trainingTap(){let g=trainingGame;if(!g||g.finished)return;let target=g.skill==='speed'?50:g.skill==='swim'?(g.attempts%2?30:70):g.skill==='climb'?[25,50,75][g.attempts%3]:g.skill==='endure'?50:50;let distance=Math.abs(g.position-target);g.score+=distance<(g.skill==='recover'?5:8)?3:distance<17?2:distance<28?1:0;g.attempts++;g.phase+=1.7;if(g.attempts>=8)finishTraining();else showTraining()}
 function finishTraining(){let g=trainingGame;if(!g||g.finished)return;g.finished=true;clearInterval(trainingTimer);let earned=Math.max(1,Math.min(5,Math.ceil(g.score/5))),p=s.pets[g.pet],k=g.skill;p.trainingXP[k]=(p.trainingXP[k]||0)+earned;let gains=0,cap=level(p.xp)*10;while(p.training[k]<cap&&p.trainingXP[k]>=trainingNeed(p.training[k])){p.trainingXP[k]-=trainingNeed(p.training[k]);p.training[k]++;gains++}save();let host=document.getElementById('overlay');host.innerHTML=`<div class="training-fullscreen" role="dialog" aria-modal="true"><h2>🎉 Training complete!</h2><p>You earned <strong>${earned} training XP</strong> for ${esc(k)}.</p><p>${gains?`🌟 +${gains} stat point!`:`${p.trainingXP[k]}/${trainingNeed(p.training[k])} XP toward your next point.`}</p><button class="btn secondary" data-action="trainingclose">Finish</button><button class="btn" data-action="trainingagain">Continue training</button></div>`}

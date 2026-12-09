@@ -46,7 +46,7 @@ function renderCourseTrack({id='',label,sections,lanes,end='Finish 🏁',countdo
       <div class="derby-lanes" style="grid-template-rows:repeat(${lanes.length},minmax(0,1fr))">
         ${lanes.map((lane,i)=>`<div class="derby-lane" aria-label="Lane ${i+1}">
           <span class="derby-number" aria-hidden="true">${i+1}</span>
-          <div class="derby-path"><div class="race-actor" id="${lane.id}" style="left:${lane.progress*100}%;top:${lane.height??50}%">
+          <div class="derby-path"><div class="race-actor" id="${lane.id}" style="left:${lane.progress*100}%">
             ${petArt(lane.species,lane.pose||'stand',true,lane.rarity)}<span class="swim-splash" aria-hidden="true"></span>
           </div>${lane.obstacle||''}</div></div>`).join('')}
       </div>
@@ -55,11 +55,11 @@ function renderCourseTrack({id='',label,sections,lanes,end='Finish 🏁',countdo
     </div></section>`;
 }
 
-function positionCoursePet(id,{species,progress,height=50,pose,terrain,biome,rarity=petRarity(species)}){
+function positionCoursePet(id,{species,progress,offset=0,pose,terrain,biome,rarity=petRarity(species)}){
   const actor=document.getElementById(id);
   if(!actor)return;
   actor.style.left=progress*100+'%';
-  actor.style.top=height+'%';
+  actor.style.setProperty('--course-offset',offset.toFixed(2)+'px');
   setPetPose(actor,species,pose,rarity);
   actor.classList.toggle('is-swimming',terrain==='swim'&&(pose==='swim'||pose==='stride'));
   actor.style.setProperty('--splash-color',rarityTiers[rarity].color);
@@ -102,7 +102,7 @@ function courseStatCard(stats){
 }
 function makeCourseDriver(seed){
   const random=seeded(seed>>>0);
-  return {random,phase:random()*7000,style:random(),slowUntil:0,actionUntil:0,last:''};
+  return {random,phase:random()*7000,style:random(),slowUntil:0,last:''};
 }
 function autopilotPace(driver,stats,section,elapsed,bonus){
   const cycle=6000+Math.max(0,80-stats.recover)*24;
@@ -113,26 +113,36 @@ function autopilotPace(driver,stats,section,elapsed,bonus){
 function checkCourseObstacle(driver,stats,section,progress,elapsed){
   if(driver.section!==section){driver.section=section;driver.encounter=null;}
   const hazard=section.hazard;
-  if(!hazard||progress<hazard.at-.13)return null;
+  const approach=.13;
+  if(!hazard||progress<hazard.at-approach)return null;
   if(!driver.encounter){
     const jump=stats.jump-hazard.jump-(section.type==='swim'?18:0);
     const dodge=stats.dodge-hazard.dodge+(section.type==='swim'?stats.swim*.12:0);
     const move=jump+stats.bias>=dodge?'jump':'dodge';
-    driver.encounter={move,margin:move==='jump'?jump:dodge,passed:false};
-    driver.action=move;
+    driver.encounter={move,margin:move==='jump'?jump:dodge,lift:0,passed:false};
+    driver.motion=driver.encounter;
     driver.last=(move==='jump'?'Jumping':'Dodging')+' '+hazard.name.toLowerCase();
   }
   const attempt=driver.encounter;
-  if(attempt.passed||progress<hazard.at)return null;
+  if(attempt.passed)return null;
+  attempt.lift=Math.min(1,Math.max(0,1-(hazard.at-progress)/approach));
+  if(progress<hazard.at)return null;
   attempt.passed=true;
+  attempt.passedAt=elapsed;
   const success=driver.random()*100<Math.max(12,Math.min(97,67+attempt.margin));
-  driver.actionUntil=elapsed+330;
   if(!success)driver.slowUntil=elapsed+1100;
   driver.last=success?(attempt.move==='jump'?'Jumped ':'Dodged ')+hazard.name.toLowerCase():'Hit '+hazard.name.toLowerCase();
   return {success};
 }
-function courseManeuver(driver,elapsed){
-  return driver.encounter&&(!driver.encounter.passed||elapsed<driver.actionUntil)?driver.action:null;
+function courseMotion(driver,elapsed){
+  const motion=driver.motion;
+  if(!motion)return {offset:0,jumping:false};
+  // The approach rises with distance. The timed return carries across a section boundary.
+  const returning=motion.passed?1-(elapsed-motion.passedAt)/(motion.move==='jump'?330:240):motion.lift;
+  const t=Math.max(0,Math.min(1,returning));
+  const arc=t*t*(3-2*t);
+  const jumping=motion.move==='jump';
+  return {offset:arc===0?0:arc*(jumping?-19:12),jumping:jumping&&arc>.12};
 }
 function obstacleArt(hazard,progress,prefix,passed=false){
   if(!hazard)return '';

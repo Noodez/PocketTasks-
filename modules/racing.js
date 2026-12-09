@@ -55,9 +55,9 @@ function raceLaneCards(g){
 }
 
 function updateRaceLane(racer,lane,species,terrain,biome,elapsed){
-  const move=courseManeuver(racer.driver,elapsed);
-  positionCoursePet('racer-'+lane,{species,progress:racer.progress,height:move==='jump'?28:move==='dodge'?72:50,
-    pose:animationPose(terrain,elapsed,move==='jump'),terrain,biome,rarity:racer.rarity});
+  const {offset,jumping}=courseMotion(racer.driver,elapsed);
+  positionCoursePet('racer-'+lane,{species,progress:racer.progress,offset,
+    pose:animationPose(terrain,elapsed,jumping),terrain,biome,rarity:racer.rarity});
   const progress=document.getElementById('derby-progress-'+lane);
   const label=Math.floor(racer.progress*100)+'%';
   if(progress&&progress.textContent!==label)progress.textContent=label;
