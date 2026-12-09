@@ -45,7 +45,27 @@ const speciesTier=[0,1,1,0,2,3,4,4,3,2,4,2,3,0,1,4,5,5,5,2,1,0,2,3,2,1,3,4,4,5];
 function rarityOrder(i){return speciesTier[i]===4?5:speciesTier[i]===5?4:speciesTier[i]}
 function rarityBadge(i){let r=rarityTiers[speciesTier[i]];return '<span class="chip" style="background:'+r.color+';color:#171717;border:1px solid #777">'+r.name+'</span>'}
 function weightedSpecies(pool,mode='race',previous=[]){let weights=pool.map(i=>rarityTiers[speciesTier[i]][mode]/speciesTier.filter(t=>t===speciesTier[i]).length*Math.pow(.12,previous.filter(x=>x===i).length));let roll=Math.random()*weights.reduce((a,b)=>a+b,0);for(let j=0;j<pool.length;j++){roll-=weights[j];if(roll<0)return pool[j]}return pool.at(-1)}
-function starterRoll(existing=[]){let out=[...new Set(existing)].filter(i=>Number.isInteger(i)&&i>=0&&i<animals.length).slice(0,6);if(out.length===6&&out.filter(i=>speciesTier[i]>=2).length<2)out=[];while(out.length<6){let need=Math.max(0,2-out.filter(i=>speciesTier[i]>=2).length),pool=collectibleSpecies.filter(i=>!out.includes(i)&&(6-out.length>need||speciesTier[i]>=2));out.push(weightedSpecies(pool,'starter'))}return out}
+const starterChoiceCount=4;
+function starterRoll(existing=[]){
+  let choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);
+  if(choices.filter(i=>speciesTier[i]<2).length>starterChoiceCount-2)choices=[];
+  while(choices.length<starterChoiceCount){
+    const rareNeeded=Math.max(0,2-choices.filter(i=>speciesTier[i]>=2).length);
+    const candidates=collectibleSpecies.filter(i=>!choices.includes(i)&&
+      (starterChoiceCount-choices.length>rareNeeded||speciesTier[i]>=2));
+    choices.push(weightedSpecies(candidates,'starter'));
+  }
+  return choices;
+}
+function returningStarterRoll(existing,owned){
+  const choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);
+  while(choices.length<starterChoiceCount){
+    const available=collectibleSpecies.filter(i=>!choices.includes(i));
+    const newPets=available.filter(i=>!owned.includes(i));
+    choices.push(weightedSpecies(newPets.length?newPets:available,'starter'));
+  }
+  return choices;
+}
 const nameWords=[
 [['Jay','Mar','Cal','Ken','El','Sam','Ros','Ben','Ash','Lia','Nico','Em','Theo','Ari','Dani','Jo','Max','Kai'],['den','ibel','vin','dra','ena','uel','alie','jamin','ley','na','las','ilia','dor','elle','son','anna','ine','lyn']],
 [['Mochi','Peach','Tiny','Honey','Berry','Boba','Puff','Lemon','Sugar','Mint','Cocoa','Sunny','Cherry','Bunny','Mallow','Cookie'],['Bean','Paws','Bun','Moth','Cloud','Pop','Petal','Sprout','Puff','Bear','Bee','Drop','Kit','Bloom','Star','Cake']],
