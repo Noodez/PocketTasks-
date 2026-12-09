@@ -158,3 +158,8 @@ body{min-width:0}
 }
 @media(max-width:345px){.phone-launcher{grid-template-columns:repeat(3,minmax(0,1fr))}.phone-pet-scene{min-height:111px}.phone-team-slot{width:40px}}
 @media(prefers-reduced-motion:reduce){.phone-app-icon:active .phone-icon-tile{transform:none}}
+
+/* Give the larger native pet art room without enlarging trackers or gear cards. */
+.phone-pet-scene .pup-sprite,.pet-scene .pup-sprite{width:1.28em;height:1.08em}
+.derby-track .race-actor .pup-sprite{width:46px;height:38px}
+@media(max-height:540px){.derby-track .race-actor .pup-sprite{width:36px;height:29px}}
