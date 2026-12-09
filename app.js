@@ -26,6 +26,7 @@ function render(){
  }
 }
 function click(e){let b=e.target.closest('[data-action]');if(!b)return;let action=b.dataset.action,task=s.tasks.find(t=>t.id===b.dataset.id);
+ if(action==='rerollpups'){rerollPupOffers();return}
  if(s.starterReintro){
    const choice=Number(b.dataset.id);
    if(action!=='pickstarter'||!s.starterChoices.includes(choice))return;

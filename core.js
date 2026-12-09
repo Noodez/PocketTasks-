@@ -68,7 +68,11 @@ const pupDescriptions={
   Alicorn:'Tucks its wings around its friends like a soft little blanket.'
 };
 const starterChoiceCount=4;
-function starterRoll(existing=[],pets=s.pets){
+function preferNewOffers(candidates,previous){
+  const fresh=candidates.filter(species=>!previous.includes(species));
+  return fresh.length?fresh:candidates;
+}
+function starterRoll(existing=[],pets=s.pets,previous=[]){
   const isRare=species=>petRarity(species,pets)>=2;
   const guaranteed=Math.min(2,collectibleSpecies.filter(isRare).length);
   let choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);
@@ -77,16 +81,16 @@ function starterRoll(existing=[],pets=s.pets){
     const rareNeeded=guaranteed-choices.filter(isRare).length;
     const candidates=collectibleSpecies.filter(i=>!choices.includes(i)&&
       (starterChoiceCount-choices.length>rareNeeded||isRare(i)));
-    choices.push(weightedSpecies(candidates,'starter'));
+    choices.push(weightedSpecies(preferNewOffers(candidates,previous),'starter'));
   }
   return choices;
 }
-function returningStarterRoll(existing,owned){
+function returningStarterRoll(existing,owned,previous=[]){
   const choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);
   while(choices.length<starterChoiceCount){
     const available=collectibleSpecies.filter(i=>!choices.includes(i));
     const newPets=available.filter(i=>!owned.includes(i));
-    choices.push(weightedSpecies(newPets.length?newPets:available,'starter'));
+    choices.push(weightedSpecies(preferNewOffers(newPets.length?newPets:available,previous),'starter'));
   }
   return choices;
 }

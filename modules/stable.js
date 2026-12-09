@@ -5,12 +5,12 @@ function gearShown(p,n){return p.gearVisibility?.[n]??gearInfo(n)[2]}
 function petAvatar(p,{size=100,preview=null,position=null,editing=false,background=false,pose='idle',animated=false}={}){let names=equippedNames(p);if(preview&&!names.includes(preview)){if(gearInfo(preview)[1]==='accessory')names=names.filter(n=>n!==p.equipped);names.push(preview)}let i=p.id??s.pets.indexOf(p);return `<span class="shared-avatar" style="width:${size}px;height:${size}px;font-size:${size}px;${background?petBackgroundStyle(p):''}"><span class="shared-avatar-body">${petArt(i,pose,animated)}</span>${names.filter(n=>gearShown(p,n)||(editing&&n===preview)).map(n=>{let it=catalog.find(x=>x[0]===n),q=n===preview&&position?position:p.positions?.[n]||{x:50,y:42,scale:100};return it?`<span class="shared-avatar-gear" ${editing&&n===preview?'id="fitting-accessory"':''} style="left:${q.x}%;top:${q.y}%;font-size:${q.scale*.0035}em;transform:translate(-50%,-50%) rotate(${q.rotation||0}deg)">${gearArt(n)}</span>`:''}).join('')}</span>`}
 function unlocked(i){return s.unlockOrder.includes(i)}
 function syncUnlocks(){/* Pets are unlocked only through a deliberate purchase. */}
-function adoptionOffers(existing,owned){
+function adoptionOffers(existing,owned,previous=[]){
   if(owned.length>=stableCapacity)return [];
   const available=collectibleSpecies.filter(i=>!owned.includes(i));
   const choices=[...new Set(existing)].filter(i=>available.includes(i)).slice(0,starterChoiceCount);
   while(choices.length<Math.min(starterChoiceCount,available.length)){
-    choices.push(weightedSpecies(available.filter(i=>!choices.includes(i)),'starter'));
+    choices.push(weightedSpecies(preferNewOffers(available.filter(i=>!choices.includes(i)),previous),'starter'));
   }
   return choices;
 }
@@ -32,6 +32,24 @@ function adoptPup(species){
   render();
   toast(animals[species][2]+' joined your team!');
 }
+function rerollPupOffers(){
+  if(s.starterReintro){
+    s.starterChoices=returningStarterRoll([],s.unlockOrder,s.starterChoices);
+  }else if(!s.started&&page==='start'){
+    s.starterChoices=starterRoll([],s.pets,s.starterChoices);
+  }else if(page==='adoption'&&s.unlockOrder.length<stableCapacity){
+    s.adoptionChoices=adoptionOffers([],s.unlockOrder,s.adoptionChoices);
+  }else{
+    return;
+  }
+  save();
+  render();
+  document.querySelector('[data-action="rerollpups"]')?.focus({preventScroll:true});
+  toast('New pups are available!');
+}
+function rerollPupsButton(){
+  return '<button type="button" class="btn secondary pup-reroll" data-action="rerollpups">Reroll pups</button>';
+}
 function pupChoice(i,action,label){
   const species=animals[i][2];
   return `<button class="starter-choice" data-action="${action}" data-id="${i}">
@@ -42,7 +60,7 @@ function renderAdoption(){
   const choices=s.adoptionChoices;
   return `<section class="welcome panel"><div class="section-heading">
     <h2>Adoption room</h2><span class="chip">${s.unlockOrder.length} / ${stableCapacity} pets</span>
-    </div>${choices.length?`<p>Choose a pup to join your team. Adoption is free.</p><div class="starter-grid">${choices.map(i=>pupChoice(i,'adoptpup','Adopt this pup')).join('')}</div>`:'<p>Your team is full.</p>'}
+    </div>${choices.length?`<p>Choose a pup to join your team. Adoption is free.</p>${rerollPupsButton()}<div class="starter-grid">${choices.map(i=>pupChoice(i,'adoptpup','Adopt this pup')).join('')}</div>`:'<p>Your team is full.</p>'}
     <button class="btn secondary" data-action="page" data-page="stable">Back to stable</button></section>`;
 }
 function stableText(){let p=s.pets[s.active];return `${p.name} · Lv ${level(p.xp)}`}
@@ -74,7 +92,7 @@ function renderStart(){
   const intro=returning
     ? 'Choose a pup to receive your active pet’s earned XP and training. Your team and player progress stay in your save.'
     : 'Choose one of these four pups to start your team. You can adopt up to six altogether.';
-  return `<section class="welcome panel"><h1>${heading}</h1><p>${intro}</p>
+  return `<section class="welcome panel"><h1>${heading}</h1><p>${intro}</p>${rerollPupsButton()}
     <div class="starter-grid">${s.starterChoices.map(i=>pupChoice(i,'pickstarter','Choose this pup')).join('')}</div></section>`;
 }
 

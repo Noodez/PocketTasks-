@@ -173,3 +173,5 @@ body{min-width:0}
 @keyframes swim-ripple{from{opacity:.9;transform:translateX(-2px) scaleX(.4)}to{opacity:0;transform:translateX(-11px) scaleX(1.35)}}
 @keyframes swim-drops{from{opacity:.95;transform:translate(0,1px)}to{opacity:0;transform:translate(-8px,-7px)}}
 @media(prefers-reduced-motion:reduce){.swim-splash::before,.swim-splash::after{animation:none}}
+
+.pup-reroll{margin:0 auto 10px;min-height:44px}
