@@ -106,3 +106,55 @@ body{padding-top:0}.brand #live-clock{position:static;background:none;border:0;p
 .course-obstacle[hidden]{display:none}
 .derby-track .race-actor{z-index:4}
 .derby-track .derby-surface>span{padding:1px 3px;border-radius:4px;background:#fff9}
+
+html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+body{min-width:0}
+.app{max-width:900px;padding:8px max(12px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.phone-header.topbar{top:0;min-height:61px;grid-template-columns:44px minmax(0,1fr) 44px;margin:0 0 12px;padding:6px 0;background:var(--bg)}
+.phone-header .brand{font-size:clamp(20px,5.8vw,27px);line-height:1.1}
+.phone-header .brand small{font-size:10px;letter-spacing:.025em;text-transform:none;margin-top:5px}
+.phone-header .iconbtn{min-width:44px;min-height:44px;display:grid;place-items:center;font-size:23px}
+.phone-home{max-width:650px;margin:0 auto}
+.phone-pet-panel{background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 15%,var(--card)),var(--card) 70%);border:1px solid var(--line);border-radius:24px;padding:11px;box-shadow:var(--shadow)}
+.phone-player-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 5px 9px;font-weight:750;font-size:clamp(11px,3vw,13px);font-variant-numeric:tabular-nums}
+.phone-player-row .pixel-icon{font-size:16px}
+.phone-pet-widget{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.1fr);align-items:center;gap:11px}
+.phone-pet-scene{min-height:127px;display:grid;place-items:center;overflow:hidden;border-radius:17px;border:1px solid var(--line)}
+.phone-pet-copy{min-width:0}
+.phone-eyebrow{font-size:10px;letter-spacing:.045em;font-weight:750;color:var(--muted)}
+.phone-pet-copy h1{font-size:clamp(19px,6vw,28px);margin:3px 0;line-height:1.05;overflow-wrap:anywhere}
+.phone-pet-copy p{font-size:12px;color:var(--muted);margin:0 0 7px}
+.phone-energy{display:flex;justify-content:space-between;gap:5px;margin-bottom:3px;font-size:11px}
+.phone-pet-copy .track{height:6px}
+.phone-pet-copy button{margin-top:7px;min-height:38px}
+.phone-team{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.phone-team-slot{width:44px;height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:11px;display:grid;place-items:center;font-size:22px;padding:0}
+.phone-team-slot[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.phone-team-slot.empty{border-style:dashed;color:var(--muted)}
+.phone-launcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px;column-gap:7px;padding:16px 2px}
+.phone-app-icon{position:relative;display:grid;justify-items:center;gap:5px;min-width:0;min-height:66px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:11px;font-weight:780;text-align:center}
+.phone-icon-tile{position:relative;display:grid;place-items:center;width:clamp(43px,13.8vw,67px);aspect-ratio:1;border-radius:25%;background:linear-gradient(150deg,#fff7,transparent 50%),var(--app-color);border:1px solid #3c344e20;box-shadow:0 2px 0 #17202810,0 5px 10px #352e5318;font-size:clamp(25px,7.2vw,36px)}
+.phone-app-count{position:absolute;top:-4px;right:-4px;border-radius:99px;min-width:17px;height:17px;padding:0 3px;background:#613c87;color:white;font-size:10px;font-weight:800;display:grid;place-items:center;border:1px solid white}
+.phone-app-icon:active .phone-icon-tile{transform:scale(.92)}
+.phone-app-icon:focus-visible,.phone-team-slot:focus-visible,.phone-dock .navbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bottomnav:empty{display:none}
+.phone-dock{grid-template-columns:repeat(4,minmax(0,1fr));max-width:650px}
+.phone-dock .navbtn{min-height:47px;padding:3px 4px;font-size:11px}
+.phone-dock .navbtn span{font-size:20px;line-height:1.15}
+.phone-app-content .task-actions .mini-icon,.phone-app-content .task .tick{min-width:44px;min-height:44px}
+.phone-app-content .tasktitle{min-width:0;overflow-wrap:anywhere}
+.phone-app-content .taskhead{gap:6px;flex-wrap:wrap}
+.phone-app-content .task-actions{display:flex;margin-left:auto}
+.phone-app-content .task-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.task-toolbar select,.task-ratings select{min-height:42px}
+.task-ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.task-levels{display:flex;gap:4px 9px;flex-wrap:wrap;font-size:11px;margin-top:4px;color:var(--muted)}
+.task-levels b{color:var(--ink)}
+@media(max-width:465px){
+ .phone-app-content .shopgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .phone-app-content .task .task-actions{align-self:center}
+ .phone-app-content .panel{padding:12px}
+ .phone-app-content .field input:not([type=color]),.phone-app-content .field select,.modal .field input:not([type=color]),.modal .field select,.modal textarea{font-size:16px}
+}
+@media(max-width:345px){.phone-launcher{grid-template-columns:repeat(3,minmax(0,1fr))}.phone-pet-scene{min-height:111px}.phone-team-slot{width:40px}}
+@media(prefers-reduced-motion:reduce){.phone-app-icon:active .phone-icon-tile{transform:none}}

@@ -107,7 +107,17 @@ function feedPrice(){let bucket=Math.floor(Date.now()/900000),area=Math.max(1,s.
 function feedQuote(p,kind){let cap=maxEnergy(p),gain=Math.max(0,Math.min(cap-p.energy,kind==='full'?cap:cap*(kind==='meal'?.5:.2)));let pounds=Math.ceil(gain/cap*petWeight(p)*.2*100)/100;return {gain,pounds,cost:Math.ceil(pounds*feedPrice()*(kind==='full'?1.05:1.02))}}
 
 const difficulties=[['Trivial',.5],['Easy',.75],['Normal',1],['Hard',1.5],['Very hard',2]];
-function taskReward(t,xp,coins){let m=(difficulties[t.difficulty??2]||difficulties[2])[1];reward(Math.round(xp*m),Math.round(coins*m))}
+const motivations=[['Really putting it off',1.6],['Low motivation',1.3],['Neutral',1],['Ready',.9],['Excited',.8]];
+function taskRating(value){
+ const number=Number(value??2);
+ return Number.isInteger(number)&&number>=0&&number<5?number:2;
+}
+function taskMultiplier(t){return difficulties[taskRating(t.difficulty)][1]*motivations[taskRating(t.motivation)][1]}
+function taskRewardQuote(t,xp=t.type==='once'?45:35,coins=t.type==='once'?16:10){
+ const multiplier=taskMultiplier(t);
+ return {xp:Math.round(xp*multiplier),coins:Math.round(coins*multiplier)};
+}
+function taskReward(t,xp,coins){const quote=taskRewardQuote(t,xp,coins);reward(quote.xp,quote.coins)}
 const gearData={Bow:[0,'accessory',true,{}],'Top Hat':[1,'accessory',true,{}],Flower:[0,'accessory',true,{}],Crown:[4,'accessory',true,{coins:.1,petXP:.05}],Sparkles:[2,'accessory',true,{}],Ribbon:[0,'accessory',true,{}],Sunglasses:[1,'accessory',true,{}],Leaf:[0,'accessory',true,{}],Star:[2,'accessory',true,{petXP:.05}],Tiara:[4,'accessory',true,{}],Mushroom:[1,'accessory',true,{}],'Party Hat':[1,'accessory',true,{}],Heart:[2,'accessory',true,{}],Butterfly:[3,'accessory',true,{}],Scarf:[2,'accessory',true,{}],Halo:[4,'accessory',true,{petXP:.1,skillXP:.05}],Moon:[3,'accessory',true,{}],Bubbles:[1,'accessory',true,{}],'Running Shoes':[1,'item',true,{speed:10}],'Diving Mask':[2,'item',true,{swim:20}],'Climbing Gloves':[2,'item',true,{climb:20}],'Adventure Pack':[3,'item',true,{energy:20,endure:10}],'Energy Charm':[3,'item',false,{saving:.1}],'Training Manual':[2,'item',false,{skillXP:.15}],'Champion Medal':[4,'item',true,{petXP:.15,skillXP:.1}],'Water Bottle':[1,'item',false,{recovery:.2}],'Pet Rock':[0,'item',false,{}],'Teddy Bear':[0,'item',true,{}]};
 catalog.push(['Running Shoes','👟',90],['Diving Mask','🤿',150],['Climbing Gloves','🧤',150],['Adventure Pack','🎒',240],['Energy Charm','🔮',220],['Training Manual','📚',160],['Champion Medal','🏅',400],['Water Bottle','🧴',80],['Pet Rock','🪨',25],['Teddy Bear','🧸',40]);
 function gearInfo(name){return gearData[name]||[0,'accessory',true,{}]}
