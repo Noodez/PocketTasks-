@@ -52,9 +52,10 @@ function rerollPupsButton(){
 }
 function pupChoice(i,action,label){
   const species=animals[i][2];
+  const coat=petCoatName(i);
   return `<button class="starter-choice" data-action="${action}" data-id="${i}">
     <span class="starter-emoji">${petArt(i)}</span><strong>${species}</strong>
-    ${rarityBadge(i)}<span class="hint">${pupDescriptions[species]}</span><span>${label}</span></button>`;
+    ${rarityBadge(i)}${coat?`<span class="hint">${esc(coat)} coat</span>`:''}<span class="hint">${pupDescriptions[species]}</span><span>${label}</span></button>`;
 }
 function renderAdoption(){
   const choices=s.adoptionChoices;
