@@ -45,6 +45,20 @@ const speciesTier=[0,1,1,0,2,3,4,4,3,2,4,2,3,0,1,4,5,5,5,2,1,0,2,3,2,1,3,4,4,5];
 function rarityOrder(i){return speciesTier[i]===4?5:speciesTier[i]===5?4:speciesTier[i]}
 function rarityBadge(i){let r=rarityTiers[speciesTier[i]];return '<span class="chip" style="background:'+r.color+';color:#171717;border:1px solid #777">'+r.name+'</span>'}
 function weightedSpecies(pool,mode='race',previous=[]){let weights=pool.map(i=>rarityTiers[speciesTier[i]][mode]/speciesTier.filter(t=>t===speciesTier[i]).length*Math.pow(.12,previous.filter(x=>x===i).length));let roll=Math.random()*weights.reduce((a,b)=>a+b,0);for(let j=0;j<pool.length;j++){roll-=weights[j];if(roll<0)return pool[j]}return pool.at(-1)}
+const pupDescriptions={
+  Moonhowl:'Practices tiny howls at the moon, then sleeps through breakfast.',
+  Rippleback:'Pockets shiny river pebbles under its shell for later.',
+  Bamboopip:'Builds a bamboo-leaf nest with a secret snack corner.',
+  Stripefin:'Slides down snowy hills and pretends every landing was on purpose.',
+  Flutterfang:'Spins little silk hammocks and flutters when it gets excited.',
+  Tidehound:'Fetches floating sticks and brings them back with a splash.',
+  Frillwhisker:'Its feathery gills wiggle whenever you say its name.',
+  Embertoe:'Claims the warmest rock and stretches its tiny wings in the sun.',
+  Cinderbrush:'Collects fallen feathers and puffs up when you admire them.',
+  Unicorn:'Gently nudges sleepy friends awake with its velvety nose.',
+  Pegasus:'Practices tiny takeoffs and gets distracted by every cloud.',
+  Alicorn:'Tucks its wings around its friends like a soft little blanket.'
+};
 const starterChoiceCount=4;
 function starterRoll(existing=[]){
   let choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);

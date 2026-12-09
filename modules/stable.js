@@ -5,25 +5,77 @@ function gearShown(p,n){return p.gearVisibility?.[n]??gearInfo(n)[2]}
 function petAvatar(p,{size=100,preview=null,position=null,editing=false,background=false,pose='idle',animated=false}={}){let names=equippedNames(p);if(preview&&!names.includes(preview)){if(gearInfo(preview)[1]==='accessory')names=names.filter(n=>n!==p.equipped);names.push(preview)}let i=p.id??s.pets.indexOf(p);return `<span class="shared-avatar" style="width:${size}px;height:${size}px;font-size:${size}px;${background?petBackgroundStyle(p):''}"><span class="shared-avatar-body">${petArt(i,pose,animated)}</span>${names.filter(n=>gearShown(p,n)||(editing&&n===preview)).map(n=>{let it=catalog.find(x=>x[0]===n),q=n===preview&&position?position:p.positions?.[n]||{x:50,y:42,scale:100};return it?`<span class="shared-avatar-gear" ${editing&&n===preview?'id="fitting-accessory"':''} style="left:${q.x}%;top:${q.y}%;font-size:${q.scale*.0035}em;transform:translate(-50%,-50%) rotate(${q.rotation||0}deg)">${it[1]}</span>`:''}).join('')}</span>`}
 function unlocked(i){return s.unlockOrder.includes(i)}
 function syncUnlocks(){/* Pets are unlocked only through a deliberate purchase. */}
-function petUnlockPrice(){return Math.round(1000*Math.pow(2.1,Math.max(0,s.unlockOrder.length-1)))}
-function buyMysteryPet(){if(s.unlockOrder.length>=stableCapacity)return toast('Your stable is full');let choices=collectibleSpecies.filter(i=>!unlocked(i));if(!choices.length)return toast('All species unlocked!');let price=petUnlockPrice();if(s.coins<price)return toast('Not enough coins');s.coins-=price;let i=weightedSpecies(choices);s.unlockOrder.push(i);s.pets[i].genetics=rollGenetics(i);save();render();toast('🥚 You unlocked '+animals[i][2]+'!')}
+function adoptionOffers(existing,owned){
+  if(owned.length>=stableCapacity)return [];
+  const available=collectibleSpecies.filter(i=>!owned.includes(i));
+  const choices=[...new Set(existing)].filter(i=>available.includes(i)).slice(0,starterChoiceCount);
+  while(choices.length<Math.min(starterChoiceCount,available.length)){
+    choices.push(weightedSpecies(available.filter(i=>!choices.includes(i)),'starter'));
+  }
+  return choices;
+}
+function openAdoption(){
+  if(!s.started||s.unlockOrder.length>=stableCapacity)return;
+  s.adoptionChoices=adoptionOffers(s.adoptionChoices,s.unlockOrder);
+  page='adoption';
+  save();
+  render();
+  window.scrollTo(0,0);
+}
+function adoptPup(species){
+  if(!s.started||s.unlockOrder.length>=stableCapacity||unlocked(species)||
+     !collectibleSpecies.includes(species)||!s.adoptionChoices.includes(species))return;
+  s.unlockOrder.push(species);
+  s.adoptionChoices=adoptionOffers(s.adoptionChoices,s.unlockOrder);
+  if(s.unlockOrder.length>=stableCapacity)page='stable';
+  save();
+  render();
+  toast(animals[species][2]+' joined your team!');
+}
+function pupChoice(i,action,label){
+  const species=animals[i][2];
+  return `<button class="starter-choice" data-action="${action}" data-id="${i}">
+    <span class="starter-emoji">${petArt(i)}</span><strong>${species}</strong>
+    ${rarityBadge(i)}<span class="hint">${pupDescriptions[species]}</span><span>${label}</span></button>`;
+}
+function renderAdoption(){
+  const choices=s.adoptionChoices;
+  return `<section class="welcome panel"><div class="section-heading">
+    <h2>Adoption room</h2><span class="chip">${s.unlockOrder.length} / ${stableCapacity} pets</span>
+    </div>${choices.length?`<p>Choose a pup to join your team. Adoption is free.</p><div class="starter-grid">${choices.map(i=>pupChoice(i,'adoptpup','Adopt this pup')).join('')}</div>`:'<p>Your team is full.</p>'}
+    <button class="btn secondary" data-action="page" data-page="stable">Back to stable</button></section>`;
+}
 function stableText(){let p=s.pets[s.active];return `${p.name} · Lv ${level(p.xp)}`}
 function accessoryOnPet(p,kind=''){return equippedNames(p).filter(n=>gearInfo(n)[2]).map(n=>{let item=catalog.find(x=>x[0]===n);if(!item)return '';let pos=p.positions?.[n]||{x:50,y:42,scale:100};return `<span class="fitted-gear ${kind}" style="left:${pos.x}%;top:${pos.y}%;font-size:${pos.scale*.24}px;transform:translate(-50%,-50%) rotate(${pos.rotation||0}deg)">${item[1]}</span>`}).join('')}
 function petView(){let p=s.pets[s.active],lv=level(p.xp),part=p.xp-levelStart(lv),need=levelEnd(lv)-levelStart(lv),a=animals[s.active],access=catalog.find(x=>x[0]===p.equipped);return `<section class="hero">${companionScene(p)}<div class="pet-info"><h1>${esc(p.name)} <span style="font-size:17px">${a[1]}</span></h1><p>${a[2]} · Your task companion ${rarityBadge(s.active)}</p><div class="stats"><span class="chip">⭐ Level ${lv}</span><span class="chip">🪙 ${s.coins} coins</span><span class="chip">🏅 Trainer Lv ${level(s.globalXP)}</span></div><div class="bar-row"><span>⚡ Energy</span><span>${Math.floor(p.energy)}/${maxEnergy(p)}</span></div><div class="track"><div class="fill" style="width:${p.energy/maxEnergy(p)*100}%"></div></div><div class="bar-row"><span>✨ Experience</span><span>${part}/${need} XP</span></div><div class="track"><div class="fill xp" style="width:${pct(part,need)}%"></div></div><p class="hint" style="margin-top:12px">Complete tasks to earn XP, heal your pet, and collect coins.</p></div></section>`}
-function renderStable(){let hatch=localStorage.getItem('ps_stable_sort')==='hatch',order=hatch?[...s.unlockOrder]:[...s.unlockOrder].sort((a,b)=>rarityOrder(a)-rarityOrder(b)||(a===6?1:b===6?-1:a-b));order.push(...collectibleSpecies.filter(i=>!unlocked(i)));return `<div class="section-heading"><h2>Your stable</h2>${bookShortcuts(true,true)}</div>${petView()}${petSkillSheet(s.pets[s.active])}<div class="section-heading"><h2>🏡 The stable</h2><button class="btn secondary small" data-action="stablesort">${hatch?"Hatch order":"Bestiary order"} ↕</button><span class="chip">${s.unlockOrder.length} owned · ${stableCapacity} slots</span></div><p class="hint">Locked pets stay secret until you buy a mystery egg. Each purchase unlocks one random new species.</p><div class="panel"><button class="btn" data-action="buypet" ${s.coins<petUnlockPrice()||s.unlockOrder.length>=stableCapacity?'disabled':''}>🥚 Mystery pet · 🪙 ${petUnlockPrice()}</button><span class="hint"> Coins: ${s.coins} · Price increases with each unlock.</span></div><div class="grid2">${order.map(i=>{let a=animals[i],p=s.pets[i],open=unlocked(i);return `<div class="petcard ${s.active===i?'active':''} ${open?'':'locked'}"><span class="figure">${open?a[1]:'❔'}</span><h3>${open?esc(p.name):'Open Stable'}</h3>${open?rarityBadge(i)+petSkillSheet(p):''}<p>${open?`${a[2]} · Lv ${level(p.xp)} · ❤️ ${p.hp}`:`Empty slot`}</p><button class="btn small ${s.active===i?'secondary':''}" data-action="choosepet" data-id="${i}" ${!open?'disabled':''}>${s.active===i?'Current pet':'Choose pet'}</button>${open?`<button class="btn secondary small" data-action="renamepet" data-id="${i}" style="margin-left:4px">✏️</button>`:''}</div>`}).join('')}</div>`}
+function renderStable(){
+  const arrivalOrder=localStorage.getItem('ps_stable_sort')==='hatch';
+  const order=[...s.unlockOrder];
+  if(!arrivalOrder)order.sort((a,b)=>rarityOrder(a)-rarityOrder(b)||(a===6?1:b===6?-1:a-b));
+  const full=order.length>=stableCapacity;
+  const teamCount=order.length>stableCapacity?`${order.length} pets · Team full`:`${order.length} / ${stableCapacity} pets`;
+  return `<div class="section-heading"><h2>Your stable</h2>${bookShortcuts(true,true)}</div>
+    ${petView()}${petSkillSheet(s.pets[s.active])}
+    <div class="section-heading"><h2>🏡 Your team</h2><span class="chip">${teamCount}</span></div>
+    <div class="row"><button class="btn secondary small" data-action="stablesort">${arrivalOrder?'Arrival order':'Bestiary order'} ↕</button>
+    ${full?'<span class="hint">Your team is full.</span>':'<button class="btn" data-action="openadoption">Adopt a pup</button>'}</div>
+    <div class="grid2">${order.map(i=>{
+      const p=s.pets[i], active=s.active===i;
+      return `<div class="petcard ${active?'active':''}"><span class="figure">${petArt(i)}</span>
+        <h3>${esc(p.name)}</h3>${rarityBadge(i)}${petSkillSheet(p)}
+        <p>${animals[i][2]} · Lv ${level(p.xp)} · ❤️ ${p.hp}</p>
+        <button class="btn small ${active?'secondary':''}" data-action="choosepet" data-id="${i}">${active?'Current pet':'Choose pet'}</button>
+        <button class="btn secondary small" data-action="renamepet" data-id="${i}" style="margin-left:4px">✏️</button></div>`;
+    }).join('')}</div>`;
+}
 function renderStart(){
   const returning=s.starterReintro;
-  const choices=s.starterChoices;
-  const ready=choices.length===starterChoiceCount;
-  const heading=returning?'Choose your companion':'Welcome to Pocket Stable!';
+  const heading=returning?'Choose your companion':'Adopt your first pup';
   const intro=returning
-    ? 'Choose one of these four pets. Your chosen companion gets credit for your active pet’s earned XP and training. Your other pets and player progress stay in your save.'
-    : 'Four companions have appeared. Choose one to start your adventure.';
-  return `<section class="welcome panel"><div style="font-size:65px">🥚 ✨ 🐾</div><h1>${heading}</h1>${
-    ready?`<p>${intro}</p><div class="starter-grid">${choices.map(i=>`<button class="starter-choice" data-action="pickstarter" data-id="${i}"><span class="starter-emoji">${petArt(i)}</span><strong>${animals[i][2]}</strong>${rarityBadge(i)}<span class="hint">Choose this companion</span></button>`).join('')}</div>${
-      returning?'':'<p class="hint">At least two choices are Rare or higher.</p>'}`
-    :'<p>Discover four pets to choose from.</p><button class="btn" data-action="begin" style="font-size:21px;padding:17px 40px">🌟 Start adventure</button>'
-  }</section>`;
+    ? 'Choose a pup to receive your active pet’s earned XP and training. Your team and player progress stay in your save.'
+    : 'Choose one of these four pups to start your team. You can adopt up to six altogether.';
+  return `<section class="welcome panel"><h1>${heading}</h1><p>${intro}</p>
+    <div class="starter-grid">${s.starterChoices.map(i=>pupChoice(i,'pickstarter','Choose this pup')).join('')}</div></section>`;
 }
 
 function creditPreviousCompanion(target,previous){
