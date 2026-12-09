@@ -33,14 +33,22 @@ function adoptPup(species){
   toast(animals[species][2]+' joined your team!');
 }
 function rerollPupOffers(){
+  const starter=s.starterReintro||(!s.started&&page==='start');
+  const adoption=s.started&&page==='adoption'&&s.unlockOrder.length<stableCapacity;
+  if(!starter&&!adoption)return;
+  for(const species of collectibleSpecies){
+    const pet=s.pets[species];
+    if(unlocked(species)||(s.started&&s.active===species)||pet.xp>0||pet.owned?.length||
+       statNames.some(stat=>pet.training?.[stat]>0||pet.skillLevels?.[stat]>1||pet.skillXP?.[stat]>0))continue;
+    pet.rarity=rollPetRarity();
+    pet.genetics=rollGenetics(species,pet.rarity);
+  }
   if(s.starterReintro){
     s.starterChoices=returningStarterRoll([],s.unlockOrder,s.starterChoices);
-  }else if(!s.started&&page==='start'){
+  }else if(starter){
     s.starterChoices=starterRoll([],s.pets,s.starterChoices);
-  }else if(page==='adoption'&&s.unlockOrder.length<stableCapacity){
-    s.adoptionChoices=adoptionOffers([],s.unlockOrder,s.adoptionChoices);
   }else{
-    return;
+    s.adoptionChoices=adoptionOffers([],s.unlockOrder,s.adoptionChoices);
   }
   save();
   render();
