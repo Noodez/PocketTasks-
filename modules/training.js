@@ -89,7 +89,7 @@ function showAutoTraining(rebuild=false){
          <div class="derby-training-progress"><strong id="training-info"></strong><p id="training-obstacles"></p>
            <div class="track"><div id="training-progress" class="fill xp"></div></div>
          </div>
-         <button class="btn secondary small training-feed" data-action="trainfeed" id="training-feed">Feed snack</button>
+         <div class="training-feed-row"><button class="btn secondary small training-feed" data-action="trainfeed" id="training-feed">Feed snack</button><span id="training-feed-balance"></span></div>
          <div id="training-stats">${courseStatCard(playerCourseStats(g.pet))}</div>
          <p class="derby-obstacle-detail" id="training-difficulty"></p>
        </section>
@@ -112,6 +112,9 @@ function showAutoTraining(rebuild=false){
    const label=q.gain?`Feed snack · ${q.cost} 🪙`:'Feed snack · Full';
    if(feed.textContent!==label)feed.textContent=label;
    feed.disabled=!q.gain||s.coins<q.cost;
+   const balance=document.getElementById('training-feed-balance');
+   const balanceText=q.gain&&s.coins<q.cost?'Not enough coins':`🪙 ${s.coins} available`;
+   if(balance&&balance.textContent!==balanceText)balance.textContent=balanceText;
  }
  const seconds=Math.floor(g.elapsedMs/1000),clock=document.getElementById('training-clock');
  if(clock)clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
