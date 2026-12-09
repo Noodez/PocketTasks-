@@ -70,6 +70,7 @@ function showAutoTraining(rebuild=false){
  const p=s.pets[g.pet],progress=Math.min(1,g.distance/g.sectionLength);
  const track=document.getElementById('training-track');
  if(rebuild||!track){
+   syncActivityDock();
    host.innerHTML=`<div class="training-fullscreen derby-training" role="dialog" aria-modal="true" aria-label="Pet training">
      <div class="row"><h2>🏋️ ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]}</h2><div class="row">
        <button class="btn secondary small" data-action="train2x" id="training-speed" aria-label="Training playback speed">${g.speedMultiplier}× Playback</button>
@@ -88,7 +89,7 @@ function showAutoTraining(rebuild=false){
          <div class="derby-training-progress"><strong id="training-info"></strong><p id="training-obstacles"></p>
            <div class="track"><div id="training-progress" class="fill xp"></div></div>
          </div>
-         ${g.paused?`<button class="btn small" data-action="trainfeed">🍎 Snack · ${trainingSnackQuote(p).cost} 🪙</button>`:''}
+         <button class="btn secondary small training-feed" data-action="trainfeed" id="training-feed">Feed snack</button>
          <div id="training-stats">${courseStatCard(playerCourseStats(g.pet))}</div>
          <p class="derby-obstacle-detail" id="training-difficulty"></p>
        </section>
@@ -105,6 +106,13 @@ function showAutoTraining(rebuild=false){
  const detail=document.getElementById('training-difficulty');
  const hazard=g.currentSection.hazard;
  if(detail)detail.textContent=`${hazard.name} · Jump ${hazard.jump} · Dodge ${hazard.dodge}`;
+ const feed=document.getElementById('training-feed');
+ if(feed){
+   const q=trainingSnackQuote(p);
+   const label=q.gain?`Feed snack · ${q.cost} 🪙`:'Feed snack · Full';
+   if(feed.textContent!==label)feed.textContent=label;
+   feed.disabled=!q.gain||s.coins<q.cost;
+ }
  const seconds=Math.floor(g.elapsedMs/1000),clock=document.getElementById('training-clock');
  if(clock)clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  const energy=document.getElementById('training-energy');if(energy)energy.textContent=`${Math.ceil(p.energy)}/${maxEnergy(p)}`;
@@ -118,7 +126,7 @@ function positionTrainingPet(g){
  positionCoursePet('interactive-pet',{species:g.pet,progress:Math.min(1,g.distance/g.sectionLength),
    offset,pose:animationPose(g.terrain,g.elapsedMs,jumping),terrain:g.terrain,biome:g.biome});
 }
-function finishAutoTraining(){let g=trainingGame;if(!g)return;cancelAnimationFrame(autoTrainingFrame);g.running=false;g.finished=true;save();document.getElementById('overlay').innerHTML=`<div class="training-fullscreen"><h2>🏅 Training finished</h2><p>⏱️ ${Math.floor(g.elapsedMs/60000)}m ${Math.floor(g.elapsedMs/1000)%60}s · Cleared ${g.segments} sections · +${g.earned} ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]} XP</p><p>⚡ ${Math.ceil(s.pets[g.pet].energy)} energy left</p><div class="modalactions"><button class="btn secondary" data-action="autoclose">Finish</button><button class="btn" data-action="autoagain" ${s.pets[g.pet].energy<2?'disabled':''}>Continue</button></div></div>`}
+function finishAutoTraining(){let g=trainingGame;if(!g)return;cancelAnimationFrame(autoTrainingFrame);g.running=false;g.finished=true;save();syncActivityDock();document.getElementById('overlay').innerHTML=`<div class="training-fullscreen derby-training-summary"><h2>🏅 Training finished</h2><p>⏱️ ${Math.floor(g.elapsedMs/60000)}m ${Math.floor(g.elapsedMs/1000)%60}s · Cleared ${g.segments} sections · +${g.earned} ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]} XP</p><p>⚡ ${Math.ceil(s.pets[g.pet].energy)} energy left</p><div class="modalactions"><button class="btn secondary" data-action="autoclose">Finish</button><button class="btn" data-action="autoagain" ${s.pets[g.pet].energy<2?'disabled':''}>Continue</button></div></div>`}
 function showTraining(){let g=trainingGame,host=document.getElementById('overlay');if(!g||!host)return;let names={speed:'🏃 Speed · Catch the target',swim:'🏊 Swim · Dodge the waves',climb:'🧗 Climb · Grab the handhold',endure:'⚡ Endure · Hold your pace',recover:'💨 Recover · Time your breath'};let instructions={speed:'Tap when the moving marker reaches the green target.',swim:'Dodge alternating waves: aim for the left lane, then right lane.',climb:'Grab handholds in order: left, middle, right.',endure:'Keep a steady pace: aim for the middle of the slower-moving meter.',recover:'Hit the tiny center window on the fast-moving recovery meter.'};host.innerHTML=`<div class="training-fullscreen" role="dialog" aria-modal="true" aria-label="Training minigame"><h2>${names[g.skill]}</h2><p class="hint">${instructions[g.skill]} Eight tries, 22 seconds. Better accuracy earns more training XP.</p><div style="position:relative;height:76px;border-radius:18px;background:var(--bg);border:2px solid var(--line);margin:25px 0;overflow:hidden"><div style="position:absolute;left:${g.skill==='swim'?(g.attempts%2?22:62):g.skill==='climb'?[17,42,67][g.attempts%3]:g.skill==='recover'?46:42}%;width:${g.skill==='recover'?8:16}%;top:0;bottom:0;background:#65c99177;border-left:2px solid #3b9d68;border-right:2px solid #3b9d68"></div><div id="training-marker" style="position:absolute;left:${g.position}%;top:5px;bottom:5px;width:9px;border-radius:8px;background:var(--accent);transform:translateX(-50%);box-shadow:0 0 10px #0003"></div></div><p id="training-counter" style="text-align:center;font-weight:800">${g.attempts}/8 attempts · ${g.score} points</p><div class="modalactions"><button class="btn secondary" data-action="trainingfinish">Finish early</button><button class="btn" data-action="trainingtap">${g.skill==='swim'?'Dodge!':g.skill==='climb'?'Grab!':g.skill==='recover'?'Recover!':g.skill==='endure'?'Hold pace!':'Tap!'}</button></div></div>`}
 function trainingTap(){let g=trainingGame;if(!g||g.finished)return;let target=g.skill==='speed'?50:g.skill==='swim'?(g.attempts%2?30:70):g.skill==='climb'?[25,50,75][g.attempts%3]:g.skill==='endure'?50:50;let distance=Math.abs(g.position-target);g.score+=distance<(g.skill==='recover'?5:8)?3:distance<17?2:distance<28?1:0;g.attempts++;g.phase+=1.7;if(g.attempts>=8)finishTraining();else showTraining()}
 function finishTraining(){let g=trainingGame;if(!g||g.finished)return;g.finished=true;clearInterval(trainingTimer);let earned=Math.max(1,Math.min(5,Math.ceil(g.score/5))),p=s.pets[g.pet],k=g.skill;p.trainingXP[k]=(p.trainingXP[k]||0)+earned;let gains=0,cap=level(p.xp)*10;while(p.training[k]<cap&&p.trainingXP[k]>=trainingNeed(p.training[k])){p.trainingXP[k]-=trainingNeed(p.training[k]);p.training[k]++;gains++}save();let host=document.getElementById('overlay');host.innerHTML=`<div class="training-fullscreen" role="dialog" aria-modal="true"><h2>🎉 Training complete!</h2><p>You earned <strong>${earned} training XP</strong> for ${esc(k)}.</p><p>${gains?`🌟 +${gains} stat point!`:`${p.trainingXP[k]}/${trainingNeed(p.training[k])} XP toward your next point.`}</p><button class="btn secondary" data-action="trainingclose">Finish</button><button class="btn" data-action="trainingagain">Continue training</button></div>`}
@@ -136,4 +144,11 @@ function trainingMenu(){
    <div class="row"><button class="btn secondary" data-action="trainingmenuclose">Close</button></div>${renderTrainingApp()}</div>`;
 }
 function trainingSnackQuote(p){let q=feedQuote(p,'snack');return {...q,cost:Math.ceil(q.cost*1.1)}}
-function trainingSnack(){let g=trainingGame;if(!g?.paused)return;let p=s.pets[g.pet],q=trainingSnackQuote(p);if(s.coins<q.cost)return toast('Not enough coins');s.coins-=q.cost;p.energy=Math.min(maxEnergy(p),p.energy+q.gain);p.feedConsumed=Math.round(((p.feedConsumed||0)+q.pounds)*100)/100;g.paused=false;save();showAutoTraining(true)}
+function trainingSnack(){
+  const g=trainingGame;
+  if(!g?.running)return;
+  const p=s.pets[g.pet];
+  if(!purchaseFeed(p,'snack',trainingSnackQuote(p)))return;
+  g.paused=false;
+  showAutoTraining(false);
+}

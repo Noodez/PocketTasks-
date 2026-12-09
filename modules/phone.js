@@ -67,6 +67,10 @@ function renderPhoneHome(){
     }).join('')}</nav>
   </section>`;
 }
+function syncActivityDock(){
+  const dock=document.getElementById('nav');
+  if(dock)dock.inert=!!(raceState?.running||trainingGame?.running);
+}
 function phoneDock(){
   return `<div class="navinner phone-dock">${[['home','Home','home'],['tasks','Tasks','check'],['stable','Stable','house'],['race','Race','flag']].map(([p,label,icon])=>`
     <button class="navbtn ${page===p?'active':''}" data-action="phoneopen" data-page="${p}" ${page===p?'aria-current="page"':''}><span>${pixelIcon(icon)}</span>${label}</button>`).join('')}</div>`;

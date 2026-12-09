@@ -140,7 +140,29 @@ function rollGenetics(species,rarity=speciesTier[species]??0){
 function effectiveStat(i,k){let p=s.pets[i];return (p.genetics?.[k]||50)+(p.training?.[k]||0)*3+(Math.max(1,p.skillLevels?.[k]||1)-1)*5+gearBonus(p,k)}
 function skillNeed(lv){return Math.round(100*Math.pow(1.22,Math.max(0,lv-1)))}
 function skillCap(){return Math.max(2,level(s.globalXP)*2)}
-function foodPanel(){let p=s.pets[s.active];return `<div class="panel"><h3>🌾 Feed market · Town ${s.area}</h3><div class="row" style="margin-bottom:12px"><span>🪙 ${feedPrice()} / lb</span><span class="hint">Lifetime: ${p.feedConsumed||0} lb</span></div><div class="row" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px">${[['snack','Snack'],['meal','Meal'],['full','Full']].map(([k,n])=>{let q=feedQuote(p,k);return `<button class="btn secondary small" data-action="feed" data-food="${k}" ${!q.gain||s.coins<q.cost?'disabled':''}>${n}<br>${q.pounds} lb<br>${q.cost} 🪙</button>`}).join('')}</div></div>`}
+function purchaseFeed(p,kind,quote){
+  if(!['snack','meal','full'].includes(kind))return null;
+  const q=quote||feedQuote(p,kind);
+  if(!q.gain){toast('Already full!');return null}
+  if(s.coins<q.cost){toast('Not enough coins');return null}
+  s.coins-=q.cost;
+  p.energy=Math.min(maxEnergy(p),p.energy+q.gain);
+  p.feedConsumed=Math.round(((p.feedConsumed||0)+q.pounds)*100)/100;
+  p.lastEnergy=Date.now();
+  save();
+  return q;
+}
+function foodButtons(p,action='feed'){
+  return `<div class="feed-options">${[['snack','Snack'],['meal','Meal'],['full','Full']].map(([kind,label])=>{
+    const q=feedQuote(p,kind);
+    return `<button class="btn secondary small" data-action="${action}" data-food="${kind}" ${!q.gain||s.coins<q.cost?'disabled':''}>${label}<br>${q.pounds} lb<br>${q.cost} 🪙</button>`;
+  }).join('')}</div>`;
+}
+function foodPanel(){
+  const p=s.pets[s.active];
+  return `<div class="panel"><h3>🌾 Feed market · Town ${s.area}</h3><div class="row" style="margin-bottom:12px"><span>🪙 ${feedPrice()} / lb</span><span class="hint">Lifetime: ${p.feedConsumed||0} lb</span></div>${foodButtons(p)}</div>`;
+}
+
 const skillAbbr={speed:'Sp',swim:'Sw',climb:'Cl',endure:'En',recover:'Rc'};
 const skillLabels={speed:'🏃 Speed',swim:'🏊 Swim',climb:'🧗 Climb',endure:'⚡ Endure',recover:'💨 Recover'};
 function skillBar(p,k,mini=false){let lv=p.skillLevels?.[k]||1,earned=p.skillXP?.[k]||0,need=skillNeed(lv),cap=skillCap();return mini?`<div class="skill-mini" title="${skillLabels[k]} · level ${lv}"><b>${skillAbbr[k]} ${lv}</b><div class="track"><div class="fill xp" style="width:${lv>=cap?100:pct(earned,need)}%"></div></div><small>${lv>=cap?'MAX':earned+'/'+need}</small></div>`:`<div class="skill-card"><div class="row"><strong>${skillLabels[k]} · Lv ${lv}</strong><span class="tiny">${lv>=cap?'Level cap':earned+' / '+need+' XP'}</span></div><div class="track"><div class="fill xp" style="width:${lv>=cap?100:pct(earned,need)}%"></div></div><span class="hint">Training bonus: +${p.training?.[k]||0} · Natural ability: ${p.genetics?.[k]||0}</span></div>`}

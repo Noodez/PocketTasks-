@@ -175,3 +175,23 @@ body{min-width:0}
 @media(prefers-reduced-motion:reduce){.swim-splash::before,.swim-splash::after{animation:none}}
 
 .pup-reroll{margin:0 auto 10px;min-height:44px}
+
+/* Match the activity bottom inset to the pinned dock, including the device safe area. */
+:root{--phone-dock-height:calc(55px + max(7px,env(safe-area-inset-bottom)))}
+.bottomnav{min-height:var(--phone-dock-height)}
+body:has(.race-fullscreen,.derby-training,.derby-training-summary) .bottomnav{z-index:110}
+.race-fullscreen,.derby-training,.derby-training-summary{bottom:var(--phone-dock-height);padding-bottom:6px}
+body:has(.race-fullscreen,.derby-training,.derby-training-summary) .toast{z-index:112}
+.race-fullscreen .derby-layout{grid-template-rows:auto minmax(0,1fr)}
+.race-fullscreen .derby-roster{grid-template-rows:repeat(4,minmax(clamp(43px,6.8dvh,55px),auto))}
+.race-fullscreen .derby-rival-portrait{width:34px;height:34px;font-size:27px}
+.race-fullscreen .derby-trainer,.race-fullscreen .derby-pet{padding:2px 5px}
+.feed-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.training-feed{align-self:flex-start;min-height:36px}
+.race-result-shade{pointer-events:auto;overflow:auto}
+.race-result-wrap{max-height:100%;overflow:auto;overscroll-behavior:contain}
+.race-result-feed{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;text-align:left}
+.race-result-feed h3,.race-result-feed p{margin:0 0 4px}
+@media(max-height:640px){
+  .race-fullscreen .derby-layout{grid-template-rows:auto minmax(125px,1fr);overflow:auto}
+}
