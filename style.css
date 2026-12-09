@@ -44,3 +44,55 @@ body{padding-top:0}.brand #live-clock{position:static;background:none;border:0;p
 .topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 8px}.topbar .brand{text-align:center;min-width:0}.topbar .brand small{white-space:normal}.topbar>div:last-child{padding:4px 0;gap:6px;white-space:nowrap}
 
 .pup-sprite{display:inline-block;width:1.2em;height:1em;object-fit:contain;object-position:center bottom;image-rendering:pixelated;vertical-align:middle}.race-actor .pup-sprite{width:48px;height:40px}
+
+.derby-layout{flex:1;min-height:0;width:100%;max-width:900px;margin:0 auto 8px;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+.derby-roster{min-height:0;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:4px}
+.derby-roster-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:5px;min-height:0}
+.derby-trainer,.derby-pet{display:flex;align-items:center;min-width:0;min-height:0;gap:6px;padding:3px 5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:9px}
+.derby-pet{border-width:2px}
+.derby-number{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:7px;background:#352b46;color:#fff;font-size:12px;font-weight:800}
+.derby-card-copy{flex:1;min-width:0;line-height:1.18}
+.derby-card-copy>strong,.derby-card-copy>small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.derby-card-copy>strong{font-size:clamp(11px,3.2vw,16px)}
+.derby-card-copy>small{font-size:clamp(9px,2.7vw,13px)}
+.derby-rival-portrait{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:40px;height:40px;font-size:32px;line-height:1}
+.derby-card-accessory{position:absolute;z-index:1;white-space:nowrap;line-height:1}
+.derby-votes{display:flex;flex:none;gap:2px;margin:0}
+.derby-votes button{min-width:20px;padding:3px 1px;font-size:11px}
+.derby-track{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:6px;border:1px solid var(--line);border-radius:13px;background:var(--card);overflow:hidden}
+.derby-track-endpoints{display:flex;justify-content:space-between;padding:0 8px 4px 43px;font-size:11px;font-weight:800}
+.derby-course{position:relative;isolation:isolate;border-radius:8px;overflow:hidden;background:#e0f3da}
+.derby-surfaces{position:absolute;inset:0 24px 0 43px;display:flex;border-left:1px solid #33402c55}
+.derby-surface{min-width:0;overflow:hidden;border-right:1px dashed #143b474d;display:flex;justify-content:center}
+.derby-surface span{color:#1e322f;font-weight:800;font-size:9px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.derby-finish{position:absolute;right:21px;top:0;bottom:0;width:5px;background:repeating-conic-gradient(#fff 0 25%,#34313b 0 50%) 0 0/10px 10px;pointer-events:none}
+.derby-lanes{position:absolute;inset:12px 0 0;display:grid;grid-template-rows:repeat(4,minmax(0,1fr))}
+.derby-lane{position:relative;min-height:0;border-bottom:1px solid #36433b50}
+.derby-lane:last-child{border-bottom:0}
+.derby-lane>.derby-number{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:22px;height:22px}
+.derby-path{position:absolute;inset:0 24px 0 43px}
+.derby-track .race-actor{top:50%;bottom:auto;max-width:none;line-height:1;transform:translate(-50%,-50%);pointer-events:none}
+.derby-track .race-actor .pup-sprite{width:42px;height:34px}
+.derby-track .race-countdown{top:50%;transform:translateY(-50%);pointer-events:none}
+@media(max-width:380px){
+ .derby-votes button{min-width:17px;padding-inline:0}
+ .derby-trainer,.derby-pet{gap:4px}
+ .derby-pet .shared-avatar,.derby-rival-portrait{transform:scale(.85);margin-inline:-3px}
+}
+@media(max-height:540px){
+ .derby-layout{grid-template-rows:minmax(145px,1fr) minmax(120px,1fr);overflow:auto}
+ .derby-pet .shared-avatar,.derby-rival-portrait{transform:scale(.75);margin-block:-5px}
+ .derby-track .race-actor .pup-sprite{width:32px;height:25px}
+}
+
+.derby-surface{position:relative}.derby-surface>i{position:absolute;opacity:.27;font-size:clamp(12px,4vw,23px);font-style:normal;pointer-events:none}
+.derby-surface>span{position:relative;z-index:1}
+.derby-training{padding:8px max(10px,env(safe-area-inset-left));overflow:hidden}
+.derby-training h2{margin:4px 0;font-size:clamp(16px,5vw,22px)}
+.derby-training-info{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.derby-training-row{min-height:48px}
+.derby-training-progress{font-size:13px}
+.derby-training-progress p,#training-controls p{margin:2px 0}
+.derby-training .interactive-obstacle{z-index:3}
+.derby-training .derby-lanes{inset-block:24px 18px}
+@media(max-height:540px){.derby-training .derby-layout{overflow:auto}}
