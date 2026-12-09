@@ -20,9 +20,11 @@ function makeCourseGenerator(mode,seed=Math.floor(Math.random()*0x100000000)){
       let length=minimum+Math.floor(random()*(maximum-minimum+1));
       if(mode==='training'&&index>=2)length=Math.min(85,Math.round(5+index*2.3+random()*(4+(index-1)*.35)));
       index++;
-      const icons=key==='swim'?['🫧','🐟','🪷']:key==='climb'?['🪨','🌲','🍂']:['🌼','🌳','🍄'];
+      const icons=courseScenery[key];
       const scenery=Array.from({length:3},()=>({x:10+random()*80,y:16+random()*70,icon:icons[Math.floor(random()*icons.length)]}));
-      const hazard=mode==='training'&&key!=='speed'?{at:.42+random()*.28,lane:20+random()*60}:null;
+      const kinds=obstacleKinds[key];
+      const [obstacleName,sprite,jump,dodge]=kinds[Math.floor(random()*kinds.length)];
+      const hazard={name:obstacleName,sprite,jump,dodge,at:.42+random()*.28};
       return {type:key,name,length,scenery,hazard};
     }
   };
@@ -35,8 +37,8 @@ function courseSpeed(stats,section,sprinting,bonus=1){
 
 function renderCourseTrack({id='',label,sections,lanes,end='Finish 🏁',countdown=null}){
   const total=sections.reduce((sum,section)=>sum+section.length,0);
-  const segments=sections.map(({name,length,scenery=[]})=>`<div class="derby-surface" style="flex:${length/total} 1 0;background:${biomePalette[name]||'#bce7b4'}" title="${attr(name)} · ${length} m">
-    <span>${esc(name)}</span>${scenery.map(({x,y,icon})=>`<i style="left:${x}%;top:${y}%">${icon}</i>`).join('')}</div>`).join('');
+  const segments=sections.map(({type,name,length,scenery=[]})=>`<div class="derby-surface" style="flex:${length/total} 1 0;background:${trackShade(type,name)}" title="${attr(name)} · ${length} m">
+    <span>${esc(name)}</span>${scenery.map(({x,y,icon})=>`<i style="left:${x}%;top:${y}%">${pixelIcon(icon)}</i>`).join('')}</div>`).join('');
   return `<section ${id?`id="${id}"`:''} class="derby-track" aria-label="${attr(label)}">
     <div class="derby-track-endpoints"><span>Start</span><span>${end}</span></div>
     <div class="derby-course">
@@ -60,4 +62,81 @@ function positionCoursePet(id,{species,progress,height=50,pose,terrain,biome}){
   actor.style.top=height+'%';
   setPetPose(actor,species,pose);
   glowPet(actor,species,terrain,biome);
+}
+
+const obstacleKinds={
+  speed:[['Fallen log','log',42,73],['Bramble patch','bramble',80,39]],
+  swim:[['Small wave','wave',55,76],['Reed tangle','reeds',81,38]],
+  climb:[['Loose rock','stone',47,69],['Ice ridge','ice',82,53]]
+};
+const courseScenery={speed:['flower','tree','mushroom'],swim:['bubbles','fish','coral'],climb:['stone','tree','leaf']};
+const terrainColorDefaults={speed:'#bdeca0',swim:'#8dc8ef',climb:'#e8af85'};
+const colorSetting={speed:'trackLand',swim:'trackWater',climb:'trackMountain'};
+
+function pixelIcon(name){return `<svg class="pixel-icon" viewBox="0 0 9 9" aria-hidden="true"><use href="artwork/game-sprites.svg#${name}"></use></svg>`}
+const accessoryArt={'Bow':'bow','Top Hat':'hat','Flower':'flower','Crown':'crown','Sparkles':'star','Ribbon':'bow',
+ 'Sunglasses':'glasses','Leaf':'leaf','Star':'star','Tiara':'gem','Mushroom':'mushroom','Party Hat':'hat',
+ 'Heart':'heart','Butterfly':'butterfly','Scarf':'bow','Halo':'coin','Moon':'moon','Bubbles':'bubbles'};
+function gearArt(name){return pixelIcon(accessoryArt[name]||'gem')}
+function trackShade(type,name){
+  const color=s.settings[colorSetting[type]];
+  return /^#[\da-f]{6}$/i.test(color||'')?color:biomePalette[name]||terrainColorDefaults[type]||'#bce7b4';
+}
+
+function courseStats(species,values){
+  const [run,swim,climb,endure,recover]=values;
+  const jump=Math.round(.64*climb+.2*run+.16*endure);
+  const dodge=Math.round(.57*run+.25*recover+.18*swim);
+  const likesJump=[7,19,22,23,26,27,29].includes(species);
+  const likesDodge=[20,21,24,25,28].includes(species);
+  const bias=(likesJump?10:likesDodge?-10:0)+(climb-swim)*.17;
+  return {run,swim,climb,endure,recover,jump,dodge,bias,preference:bias>=0?'Jump':'Dodge'};
+}
+function playerCourseStats(species){return courseStats(species,statNames.map(key=>effectiveStat(species,key)))}
+function courseStatCard(stats){
+  const items=[['Run','run'],['Swim','swim'],['Climb','climb'],['Jump','jump'],['Dodge','dodge']];
+  return `<div class="derby-stats" aria-label="Active pet stats">${items.map(([label,key])=>`<span>${label} <b>${Math.round(stats[key])}</b></span>`).join('')}<span>Prefers <b>${stats.preference.toLowerCase()}</b></span></div>`;
+}
+function makeCourseDriver(seed){
+  const random=seeded(seed>>>0);
+  return {random,phase:random()*7000,style:random(),slowUntil:0,actionUntil:0,last:''};
+}
+function autopilotPace(driver,stats,section,elapsed,bonus){
+  const cycle=6000+Math.max(0,80-stats.recover)*24;
+  const burst=(elapsed+driver.phase)%cycle < 800+stats.endure*9+driver.style*520;
+  const base=courseSpeed([stats.run,stats.swim,stats.climb].map(x=>x/10),section,burst,bonus);
+  return base*(elapsed<driver.slowUntil?.54:1);
+}
+function checkCourseObstacle(driver,stats,section,progress,elapsed){
+  if(driver.section!==section){driver.section=section;driver.encounter=null;}
+  const hazard=section.hazard;
+  if(!hazard||progress<hazard.at-.13)return null;
+  if(!driver.encounter){
+    const jump=stats.jump-hazard.jump-(section.type==='swim'?18:0);
+    const dodge=stats.dodge-hazard.dodge+(section.type==='swim'?stats.swim*.12:0);
+    const move=jump+stats.bias>=dodge?'jump':'dodge';
+    driver.encounter={move,margin:move==='jump'?jump:dodge,passed:false};
+    driver.action=move;
+    driver.last=(move==='jump'?'Jumping':'Dodging')+' '+hazard.name.toLowerCase();
+  }
+  const attempt=driver.encounter;
+  if(attempt.passed||progress<hazard.at)return null;
+  attempt.passed=true;
+  const success=driver.random()*100<Math.max(12,Math.min(97,67+attempt.margin));
+  driver.actionUntil=elapsed+330;
+  if(!success)driver.slowUntil=elapsed+1100;
+  driver.last=success?(attempt.move==='jump'?'Jumped ':'Dodged ')+hazard.name.toLowerCase():'Hit '+hazard.name.toLowerCase();
+  return {success};
+}
+function courseManeuver(driver,elapsed){
+  return driver.encounter&&(!driver.encounter.passed||elapsed<driver.actionUntil)?driver.action:null;
+}
+function obstacleArt(hazard,progress,prefix,passed=false){
+  if(!hazard)return '';
+  const title=`${hazard.name} · Jump difficulty ${hazard.jump} · Dodge difficulty ${hazard.dodge}`;
+  return `<span class="course-obstacle" id="${prefix}" title="${attr(title)}" aria-label="${attr(title)}" style="left:${progress*100}%" ${passed?'hidden':''}>${pixelIcon(hazard.sprite)}</span>`;
+}
+function updateCourseObstacle(prefix,passed){
+  const icon=document.getElementById(prefix);
+  if(icon)icon.hidden=!!passed;
 }

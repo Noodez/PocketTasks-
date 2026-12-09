@@ -96,3 +96,13 @@ body{padding-top:0}.brand #live-clock{position:static;background:none;border:0;p
 .derby-training .interactive-obstacle{z-index:3}
 .derby-training .derby-lanes{inset-block:24px 18px}
 @media(max-height:540px){.derby-training .derby-layout{overflow:auto}}
+
+.pixel-icon{display:inline-block;width:1em;height:1em;vertical-align:-.13em;pointer-events:none;shape-rendering:crispEdges;flex:none}
+.derby-stats{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;padding:5px 7px;margin-bottom:5px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:clamp(10px,2.9vw,13px)}
+.derby-stats b{margin-left:2px}
+.derby-training{z-index:101;padding-top:max(8px,env(safe-area-inset-top))}
+.derby-obstacle-detail{font-size:12px;margin:0}
+.course-obstacle{position:absolute;top:50%;z-index:2;font-size:clamp(15px,5vw,24px);transform:translate(-50%,-50%)}
+.course-obstacle[hidden]{display:none}
+.derby-track .race-actor{z-index:4}
+.derby-track .derby-surface>span{padding:1px 3px;border-radius:4px;background:#fff9}
