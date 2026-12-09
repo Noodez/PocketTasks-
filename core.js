@@ -40,10 +40,18 @@ speciesRanges.push([[70,92],[30,55],[75,95],[65,87],[48,74]], // Moonhowl
  [[84,100],[26,50],[70,91],[60,84],[49,74]], // Pegasus
  [[77,98],[48,73],[70,91],[75,95],[37,63]] // Alicorn
 );
-const rarityTiers=[{name:'Common',color:'#ffffff',race:46,starter:20},{name:'Uncommon',color:'#43a65c',race:25,starter:25},{name:'Rare',color:'#3b82f6',race:15,starter:25},{name:'Epic',color:'#a855f7',race:7,starter:15},{name:'Legendary',color:'#d9a520',race:3,starter:10},{name:'Unique',color:'#ec4899',race:4,starter:5}];
+const rarityTiers=[{name:'Common',color:'#ffffff',race:46,starter:20},{name:'Uncommon',color:'#43a65c',race:25,starter:25},{name:'Rare',color:'#3b82f6',race:15,starter:25},{name:'Epic',color:'#a855f7',race:7,starter:15},{name:'Legendary',color:'#d9a520',race:3,starter:10},{name:'Pearlescent',color:'#d6a7ea',race:4,starter:5}];
 const speciesTier=[0,1,1,0,2,3,4,4,3,2,4,2,3,0,1,4,5,5,5,2,1,0,2,3,2,1,3,4,4,5];
-function rarityOrder(i){return speciesTier[i]===4?5:speciesTier[i]===5?4:speciesTier[i]}
-function rarityBadge(i){let r=rarityTiers[speciesTier[i]];return '<span class="chip" style="background:'+r.color+';color:#171717;border:1px solid #777">'+r.name+'</span>'}
+function validPetRarity(value){return Number.isInteger(value)&&value>=0&&value<rarityTiers.length}
+function petRarity(species,pets=s.pets){
+  return validPetRarity(pets?.[species]?.rarity)?pets[species].rarity:speciesTier[species]??0;
+}
+function rollPetRarity(){
+  let ticket=Math.random()*rarityTiers.reduce((sum,tier)=>sum+tier.race,0);
+  return rarityTiers.findIndex(tier=>(ticket-=tier.race)<0);
+}
+function rarityOrder(i){return petRarity(i)}
+function rarityBadge(i){let r=rarityTiers[petRarity(i)];return '<span class="chip" style="background:'+r.color+';color:#171717;border:1px solid #777">'+r.name+'</span>'}
 function weightedSpecies(pool,mode='race',previous=[]){let weights=pool.map(i=>rarityTiers[speciesTier[i]][mode]/speciesTier.filter(t=>t===speciesTier[i]).length*Math.pow(.12,previous.filter(x=>x===i).length));let roll=Math.random()*weights.reduce((a,b)=>a+b,0);for(let j=0;j<pool.length;j++){roll-=weights[j];if(roll<0)return pool[j]}return pool.at(-1)}
 const pupDescriptions={
   Moonhowl:'Practices tiny howls at the moon, then sleeps through breakfast.',
@@ -60,13 +68,15 @@ const pupDescriptions={
   Alicorn:'Tucks its wings around its friends like a soft little blanket.'
 };
 const starterChoiceCount=4;
-function starterRoll(existing=[]){
+function starterRoll(existing=[],pets=s.pets){
+  const isRare=species=>petRarity(species,pets)>=2;
+  const guaranteed=Math.min(2,collectibleSpecies.filter(isRare).length);
   let choices=[...new Set(existing)].filter(i=>collectibleSpecies.includes(i)).slice(0,starterChoiceCount);
-  if(choices.filter(i=>speciesTier[i]<2).length>starterChoiceCount-2)choices=[];
+  if(choices.filter(i=>!isRare(i)).length>starterChoiceCount-guaranteed)choices=[];
   while(choices.length<starterChoiceCount){
-    const rareNeeded=Math.max(0,2-choices.filter(i=>speciesTier[i]>=2).length);
+    const rareNeeded=guaranteed-choices.filter(isRare).length;
     const candidates=collectibleSpecies.filter(i=>!choices.includes(i)&&
-      (starterChoiceCount-choices.length>rareNeeded||speciesTier[i]>=2));
+      (starterChoiceCount-choices.length>rareNeeded||isRare(i)));
     choices.push(weightedSpecies(candidates,'starter'));
   }
   return choices;

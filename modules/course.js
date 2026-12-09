@@ -47,7 +47,7 @@ function renderCourseTrack({id='',label,sections,lanes,end='Finish 🏁',countdo
         ${lanes.map((lane,i)=>`<div class="derby-lane" aria-label="Lane ${i+1}">
           <span class="derby-number" aria-hidden="true">${i+1}</span>
           <div class="derby-path"><div class="race-actor" id="${lane.id}" style="left:${lane.progress*100}%;top:${lane.height??50}%">
-            ${petArt(lane.species,lane.pose||'stand',true)}
+            ${petArt(lane.species,lane.pose||'stand',true,lane.rarity)}<span class="swim-splash" aria-hidden="true"></span>
           </div>${lane.obstacle||''}</div></div>`).join('')}
       </div>
       <div class="derby-finish" aria-hidden="true"></div>
@@ -55,12 +55,15 @@ function renderCourseTrack({id='',label,sections,lanes,end='Finish 🏁',countdo
     </div></section>`;
 }
 
-function positionCoursePet(id,{species,progress,height=50,pose,terrain,biome}){
+function positionCoursePet(id,{species,progress,height=50,pose,terrain,biome,rarity=petRarity(species)}){
   const actor=document.getElementById(id);
   if(!actor)return;
   actor.style.left=progress*100+'%';
   actor.style.top=height+'%';
-  setPetPose(actor,species,pose);
+  setPetPose(actor,species,pose,rarity);
+  actor.classList.toggle('is-swimming',terrain==='swim'&&(pose==='swim'||pose==='stride'));
+  actor.style.setProperty('--splash-color',rarityTiers[rarity].color);
+  actor.style.setProperty('--splash-fill',rarity===5?'linear-gradient(90deg,#efd0f4,#b8e4ff,#c4efd9,#fff0b8)':'var(--splash-color)');
   glowPet(actor,species,terrain,biome);
 }
 

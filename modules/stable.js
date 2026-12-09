@@ -97,7 +97,19 @@ function creditPreviousCompanion(target,previous){
     }
   }
 }
-function rollGenetics(i){let ranges=speciesRanges[i]||speciesRanges[0];return Object.fromEntries(statNames.map((k,j)=>[k,Math.floor(ranges[j][0]+Math.random()*(ranges[j][1]-ranges[j][0]+1))]))}
+function startingStatRanges(species,rarity){
+  const boost=2*rarity;
+  return (speciesRanges[species]||speciesRanges[0]).map(
+    ([floor,ceiling])=>[Math.min(100,floor+boost),Math.min(100,ceiling+boost)]
+  );
+}
+function rollGenetics(species,rarity=speciesTier[species]??0){
+  const ranges=startingStatRanges(species,rarity);
+  return Object.fromEntries(statNames.map((key,j)=>{
+    const [floor,ceiling]=ranges[j];
+    return [key,floor+Math.floor(Math.random()*(ceiling-floor+1))];
+  }));
+}
 function effectiveStat(i,k){let p=s.pets[i];return (p.genetics?.[k]||50)+(p.training?.[k]||0)*3+(Math.max(1,p.skillLevels?.[k]||1)-1)*5+gearBonus(p,k)}
 function skillNeed(lv){return Math.round(100*Math.pow(1.22,Math.max(0,lv-1)))}
 function skillCap(){return Math.max(2,level(s.globalXP)*2)}

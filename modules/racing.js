@@ -22,7 +22,7 @@ function raceTrackHTML(g){
    return position;
  });
  return renderCourseTrack({label:'Four lanes, racing left to right',sections:g.sections,countdown:g.countdown||'',
-   lanes:g.racers.map((r,i)=>({id:'racer-'+i,progress:r.progress,species:i===0?g.petId:r.species,
+   lanes:g.racers.map((r,i)=>({id:'racer-'+i,progress:r.progress,species:i===0?g.petId:r.species,rarity:r.rarity,
      obstacle:g.sections.map((section,j)=>obstacleArt(section.hazard,locations[j],`race-hazard-${i}-${j}`,r.passedHazards.has(j))).join('')}))});
 }
 function raceLaneCards(g){
@@ -32,7 +32,7 @@ function raceLaneCards(g){
     const trainer=player?(s.profile.username||s.profile.name||'You'):r.style.trainer;
     const playerPet=player?s.pets[g.petId]:null;
     const vote=s.rivalRatings?.[r.style?.id]||'';
-    const portrait=player?petAvatar(playerPet,{size:40}):`<span class="derby-rival-portrait">${petArt(species)}
+    const portrait=player?petAvatar(playerPet,{size:40}):`<span class="derby-rival-portrait">${petArt(species,'idle',false,r.rarity)}
       <span class="derby-card-accessory" style="left:${Number(r.style.x)}%;top:${Number(r.style.y)}%;font-size:${Number(r.style.scale)*.14}px;transform:translate(-50%,-50%) rotate(${Number(r.style.rotation)||0}deg)">${gearArt(r.style.accessoryName)}</span>
     </span>`;
     const gear=player?equippedNames(playerPet).filter(n=>gearShown(playerPet,n)).join(', '):r.style.accessoryName;
@@ -47,9 +47,9 @@ function raceLaneCards(g){
         <div class="derby-card-copy"><strong title="${attr(trainer)}">${esc(trainer)}</strong>
           <small>${player?'You · ':''}<span id="derby-progress-${i}">${Math.floor(r.progress*100)}%</span></small></div>
       </div>
-      <div class="derby-pet" style="border-color:${rarityTiers[speciesTier[species]].color}">
+      <div class="derby-pet" style="border-color:${rarityTiers[r.rarity].color}">
         ${portrait}<div class="derby-card-copy"><strong title="${attr(r.name)}">${esc(r.name)}</strong>
-        <small title="${attr(gear)}">${esc(gear||rarityTiers[speciesTier[species]].name)}</small></div>${controls}
+        <small title="${attr(gear)}">${esc(gear||rarityTiers[r.rarity].name)}</small></div>${controls}
       </div></div>`;
   }).join('')}</section>`;
 }
@@ -57,7 +57,7 @@ function raceLaneCards(g){
 function updateRaceLane(racer,lane,species,terrain,biome,elapsed){
   const move=courseManeuver(racer.driver,elapsed);
   positionCoursePet('racer-'+lane,{species,progress:racer.progress,height:move==='jump'?28:move==='dodge'?72:50,
-    pose:animationPose(terrain,elapsed,move==='jump'),terrain,biome});
+    pose:animationPose(terrain,elapsed,move==='jump'),terrain,biome,rarity:racer.rarity});
   const progress=document.getElementById('derby-progress-'+lane);
   const label=Math.floor(racer.progress*100)+'%';
   if(progress&&progress.textContent!==label)progress.textContent=label;
@@ -69,7 +69,7 @@ function nextRaceObstacle(game){
 }
 function raceOverlay(){let host=document.getElementById('race-overlay');if(!host)return;if(!raceState){host.innerHTML='';return}let g=raceState,r=g.result;host.innerHTML=`<div class="race-fullscreen" role="dialog" aria-modal="true" aria-label="Animal race"><div class="race-full-header"><strong>🏁 Pocket Derby</strong><div class="row"><span id="race-overlay-status">${g.running?esc(g.message):'Race complete'}</span><button class="btn secondary small" data-action="raceplayspeed" id="race-play-speed" aria-label="Race playback speed">${g.playback}× Playback</button></div></div>
 ${courseStatCard(g.racers[0].profile)}<p class="derby-obstacle-detail" id="race-difficulty">${nextRaceObstacle(g)}</p><div class="derby-layout">${raceLaneCards(g)}${raceTrackHTML(g)}</div>${r?`<div class="race-result-shade"><div class="race-result-wrap"><div class="panel race-result-card"><h2>${r.placement===1?'🏆 Winner!':'🏁 Finished #'+r.placement}</h2><div class="grid2"><span>🪙 +${r.prize} coins</span><span>🐾 +${r.xp} pet XP</span><span>⭐ +${r.trainerXP} trainer XP</span></div>${r.advanced?`<p>🌎 Area ${s.area} unlocked!</p>`:''}<p>${r.distance} m course</p><h3>Skill XP</h3><div class="grid2">${Object.entries(r.skillGains).map(([k,v])=>`<span>${skillLabels[k]||k}: +${v}</span>`).join('')}</div>${r.levels.length?`<p>🎉 ${esc(r.levels.join(' · '))}</p>`:''}</div><div class="row"><button class="btn secondary" data-action="dismissrace">Finish</button>${r.advanced?'':'<button class="btn" data-action="raceagain">Race again</button>'}</div></div></div>`:''}</div>`;}
-function startRace(marathon=false,championship=false,casual=false){if(raceState?.running)return;let p=s.pets[s.active];let rank=casual?{name:'Casual',cost:raceRanks[selectedRaceRank].cost-5,mult:raceRanks[selectedRaceRank].mult*.8,prize:raceRanks[selectedRaceRank].prize*.6}:championship?{name:'Championship',cost:65,mult:2.2,prize:3.5}:raceRanks[selectedRaceRank],cost=casual?rank.cost:championship?65:marathon?Math.min(100,rank.cost+15):rank.cost;if(p.energy<cost)return;if(!championship&&raceQualification(p,casual?'casual':marathon?'marathon':'league',selectedRaceRank).n<5)return;if(championship&&(level(s.globalXP)<areaMaxLevel()||marathonMedals()!==3||(p.raceWins?.['marathon-2']||0)<5))return;let lv=level(p.xp);p.energy=Math.max(0,p.energy-Math.ceil(cost*(1-gearBonus(p,'saving'))));s.races.entered++;const course=makeCourseGenerator(casual?'casual':championship?'championship':marathon?'marathon':'league');const sections=Array.from({length:casual?2:championship?5:marathon?4:3},()=>course.next());let terrainKeys=sections.map(x=>x.type),courseBiomes=sections.map(x=>x.name),lengths=sections.map(x=>x.length),total=lengths.reduce((a,b)=>a+b,0),segments=lengths.map(x=>x/total);let seen=[],styles=new Set(),gear=new Set();let rivals=Array.from({length:3},()=>{let i=weightedSpecies(collectibleSpecies,'race',seen);seen.push(i);return [animals[i][2],animals[i][1],i]});let used=new Set([s.profile.name.toLowerCase(),String(s.profile.username||'').toLowerCase()]);let racers=[{name:p.name,emoji:animals[s.active][1],stats:statNames.map(k=>effectiveStat(s.active,k)/10),progress:0,sprint:0,cooldown:0},...rivals.map((x,i)=>{let genetics=rollGenetics(x[2]);return {name:x[0],emoji:x[1],species:x[2],genetics,stats:statNames.map(k=>Math.max(1,Math.min(50,(genetics[k]/10+lv*.25+Math.random()*2)*rank.mult))),progress:0,sprint:0,cooldown:0,style:makeRivalStyle(i,used,styles,gear,x[2])}})];racers.forEach((r,i)=>{
+function startRace(marathon=false,championship=false,casual=false){if(raceState?.running)return;let p=s.pets[s.active];let rank=casual?{name:'Casual',cost:raceRanks[selectedRaceRank].cost-5,mult:raceRanks[selectedRaceRank].mult*.8,prize:raceRanks[selectedRaceRank].prize*.6}:championship?{name:'Championship',cost:65,mult:2.2,prize:3.5}:raceRanks[selectedRaceRank],cost=casual?rank.cost:championship?65:marathon?Math.min(100,rank.cost+15):rank.cost;if(p.energy<cost)return;if(!championship&&raceQualification(p,casual?'casual':marathon?'marathon':'league',selectedRaceRank).n<5)return;if(championship&&(level(s.globalXP)<areaMaxLevel()||marathonMedals()!==3||(p.raceWins?.['marathon-2']||0)<5))return;let lv=level(p.xp);p.energy=Math.max(0,p.energy-Math.ceil(cost*(1-gearBonus(p,'saving'))));s.races.entered++;const course=makeCourseGenerator(casual?'casual':championship?'championship':marathon?'marathon':'league');const sections=Array.from({length:casual?2:championship?5:marathon?4:3},()=>course.next());let terrainKeys=sections.map(x=>x.type),courseBiomes=sections.map(x=>x.name),lengths=sections.map(x=>x.length),total=lengths.reduce((a,b)=>a+b,0),segments=lengths.map(x=>x/total);let seen=[],styles=new Set(),gear=new Set();let rivals=Array.from({length:3},()=>{let i=weightedSpecies(collectibleSpecies,'race',seen);seen.push(i);return [animals[i][2],animals[i][1],i]});let used=new Set([s.profile.name.toLowerCase(),String(s.profile.username||'').toLowerCase()]);let racers=[{name:p.name,rarity:petRarity(s.active),emoji:animals[s.active][1],stats:statNames.map(k=>effectiveStat(s.active,k)/10),progress:0,sprint:0,cooldown:0},...rivals.map((x,i)=>{let rarity=rollPetRarity(),genetics=rollGenetics(x[2],rarity);return {rarity,name:x[0],emoji:x[1],species:x[2],genetics,stats:statNames.map(k=>Math.max(1,Math.min(50,(genetics[k]/10+lv*.25+Math.random()*2)*rank.mult))),progress:0,sprint:0,cooldown:0,style:makeRivalStyle(i,used,styles,gear,x[2])}})];racers.forEach((r,i)=>{
  const species=i===0?s.active:r.species;
  r.profile=i===0?playerCourseStats(species):courseStats(species,r.stats.map(value=>value*10));
  r.driver=makeCourseDriver(course.seed^Math.imul(i+1,0x9e3779b9));

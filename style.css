@@ -163,3 +163,13 @@ body{min-width:0}
 .phone-pet-scene .pup-sprite,.pet-scene .pup-sprite{width:1.28em;height:1.08em}
 .derby-track .race-actor .pup-sprite{width:46px;height:38px}
 @media(max-height:540px){.derby-track .race-actor .pup-sprite{width:36px;height:29px}}
+
+.pup-sprite{overflow:hidden}
+.swim-splash{display:none;position:absolute;left:42%;top:83%;width:24px;height:12px;pointer-events:none}
+.is-swimming .swim-splash{display:block}
+.swim-splash::before,.swim-splash::after{content:"";position:absolute;left:0;bottom:0;background:var(--splash-fill,#fff)}
+.swim-splash::before{width:23px;height:2px;border-radius:50%;animation:swim-ripple .46s ease-out infinite}
+.swim-splash::after{width:4px;height:4px;left:9px;bottom:2px;box-shadow:-7px 3px 0 -1px var(--splash-color,#fff),5px 3px 0 -1px var(--splash-color,#fff);animation:swim-drops .46s ease-out infinite}
+@keyframes swim-ripple{from{opacity:.9;transform:translateX(-2px) scaleX(.4)}to{opacity:0;transform:translateX(-11px) scaleX(1.35)}}
+@keyframes swim-drops{from{opacity:.95;transform:translate(0,1px)}to{opacity:0;transform:translate(-8px,-7px)}}
+@media(prefers-reduced-motion:reduce){.swim-splash::before,.swim-splash::after{animation:none}}
