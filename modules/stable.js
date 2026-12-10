@@ -32,6 +32,20 @@ function adoptPup(species){
   render();
   toast(animals[species][2]+' joined your team!');
 }
+function setPetFree(species){
+  if(page!=='stable'||raceState?.running||trainingGame?.running||
+     s.unlockOrder.length<2||!unlocked(species))return false;
+  const pet=s.pets[species];
+  if(!confirm(`Set ${pet.name} free? Their training, wins, and gear will leave with them. You can adopt another pet of this species later.`))return false;
+  s.unlockOrder=s.unlockOrder.filter(id=>id!==species);
+  if(s.active===species)s.active=s.unlockOrder[0];
+  s.pets[species]=newPet(animals[species],species);
+  s.adoptionChoices=adoptionOffers(s.adoptionChoices,s.unlockOrder);
+  save();
+  render();
+  toast(`${pet.name} was set free.`);
+  return true;
+}
 function rerollPupOffers(){
   const starter=s.starterReintro||(!s.started&&page==='start');
   const adoption=s.started&&page==='adoption'&&s.unlockOrder.length<stableCapacity;
@@ -86,13 +100,15 @@ function renderStable(){
     <div class="section-heading"><h2>🏡 Your team</h2><span class="chip">${teamCount}</span></div>
     <div class="row"><button class="btn secondary small" data-action="stablesort">${arrivalOrder?'Arrival order':'Bestiary order'} ↕</button>
     ${full?'<span class="hint">Your team is full.</span>':'<button class="btn" data-action="openadoption">Adopt a pup</button>'}</div>
+    ${order.length===1?'<p class="hint">Adopt a second pet before setting your only companion free.</p>':''}
     <div class="grid2">${order.map(i=>{
       const p=s.pets[i], active=s.active===i;
       return `<div class="petcard ${active?'active':''}"><span class="figure">${petArt(i)}</span>
         <h3>${esc(p.name)}</h3>${rarityBadge(i)}${petSkillSheet(p)}
         <p>${animals[i][2]} · Lv ${level(p.xp)} · ❤️ ${p.hp}</p>
         <button class="btn small ${active?'secondary':''}" data-action="choosepet" data-id="${i}">${active?'Current pet':'Choose pet'}</button>
-        <button class="btn secondary small" data-action="renamepet" data-id="${i}" style="margin-left:4px">✏️</button></div>`;
+        <button class="btn secondary small" data-action="renamepet" data-id="${i}" style="margin-left:4px">✏️</button>
+        ${order.length>1?`<button class="btn secondary small" data-action="setpetfree" data-id="${i}" aria-label="Set ${attr(p.name)} free">Set free</button>`:''}</div>`;
     }).join('')}</div>`;
 }
 function renderStart(){

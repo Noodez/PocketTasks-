@@ -2,7 +2,7 @@ function newPet(a,i){
   const rarity=collectibleSpecies.includes(i)?rollPetRarity():speciesTier[i];
   return {id:i,name:a[0],rarity,xp:0,hp:100,equipped:null,items:[],owned:[],
     training:{speed:0,swim:0,climb:0,endure:0,recover:0},energy:100,lastEnergy:Date.now(),
-    genetics:rollGenetics(i,rarity),skillXP:{},skillLevels:{}};
+    genetics:rollGenetics(i,rarity),trainingXP:{},skillXP:{},skillLevels:{}};
 }
 function freshProfile(){return {id:id(),name:'Trainer',username:'',gender:'',bio:'',avatar:'🌟',created:Date.now()}}
 const defaultState=()=>({tasks:[],pets:animals.map((a,i)=>newPet(a,i)),races:{wins:0,entered:0},active:0,coins:150,globalXP:0,counters:{tasks:0,daily:0,repeat:0,once:0,subtasks:0},loginDates:[],quests:{daily:[],bonus:[],dailyPeriod:'',bonusPeriod:''},settings:{bg:'#f4eef9',card:'#fffaff',ink:'#322b43',accent:'#9a6ad8',compact:false,confirmDelete:true},history:[],lastSeen:localDate(),started:false,unlockOrder:[],profile:freshProfile(),version:CURRENT_VERSION,starterReintro:false,starterChoices:[],adoptionChoices:[],area:1,medals:{},rivalRatings:{}});
