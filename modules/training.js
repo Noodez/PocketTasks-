@@ -65,6 +65,15 @@ function trainingTrackHTML(g){
  return renderCourseTrack({id:'training-track',label:'Training track, left to right',sections:[g.currentSection],end:'Next section',
    lanes:[{id:'interactive-pet',progress:Math.min(1,g.distance/g.sectionLength),species:g.pet,obstacle:hazard}]});
 }
+function trainingStatsHTML(p,species){
+ const lv=level(p.xp),earned=p.xp-levelStart(lv),needed=levelEnd(lv)-levelStart(lv);
+ const names={speed:'Run',swim:'Swim',climb:'Climb',endure:'Endurance',recover:'Recovery'};
+ return `${courseStatCard(playerCourseStats(species))}
+   <section class="training-skill-progress" aria-label="Live skill progress">
+     <div class="training-xp-heading"><strong>Pet Lv ${lv}</strong><span>${earned}/${needed} pet XP</span></div>
+     <div class="skill-sheet">${statNames.map(key=>skillBar(p,key,true,names[key])).join('')}</div>
+   </section>`;
+}
 function showAutoTraining(rebuild=false){
  const g=trainingGame,host=document.getElementById('overlay');if(!g||!host)return;
  const p=s.pets[g.pet],progress=Math.min(1,g.distance/g.sectionLength);
@@ -90,7 +99,7 @@ function showAutoTraining(rebuild=false){
            <div class="track"><div id="training-progress" class="fill xp"></div></div>
          </div>
          <div class="training-feed-row"><button class="btn secondary small training-feed" data-action="trainfeed" id="training-feed">Feed snack</button><span id="training-feed-balance"></span></div>
-         <div id="training-stats">${courseStatCard(playerCourseStats(g.pet))}</div>
+         <div id="training-stats">${trainingStatsHTML(p,g.pet)}</div>
          <p class="derby-obstacle-detail" id="training-difficulty"></p>
        </section>
        ${trainingTrackHTML(g)}
@@ -101,7 +110,7 @@ function showAutoTraining(rebuild=false){
  g.trackSection=g.currentSection;
  positionTrainingPet(g);
  const stats=document.getElementById('training-stats');
- const statsHTML=courseStatCard(playerCourseStats(g.pet));
+ const statsHTML=trainingStatsHTML(p,g.pet);
  if(stats&&stats.innerHTML!==statsHTML)stats.innerHTML=statsHTML;
  const detail=document.getElementById('training-difficulty');
  const hazard=g.currentSection.hazard;
