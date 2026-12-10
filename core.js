@@ -111,7 +111,15 @@ function attr(v){return esc(v)}
 function toast(msg){let node=document.getElementById('toast');node.innerHTML=`<div class="toast">${esc(msg)}</div>`;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>node.innerHTML='',2600)}
 function levelStart(lv){let total=0;for(let i=1;i<lv;i++)total+=Math.round(70*Math.pow(1.22,i-1));return total}function levelEnd(lv){return levelStart(lv+1)}function level(xp){let lv=1;while(lv<10000&&xp>=levelEnd(lv))lv++;return lv}function pct(n,d){return Math.max(0,Math.min(100,Math.round((n/Math.max(1,d))*100)))}
 function seeded(seed){let x=seed|0;return ()=>{x|=0;x=x+0x6D2B79F5|0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
-function maintenance(){for(let p of s.pets){let elapsed=Math.max(0,Date.now()-(p.lastEnergy||Date.now()));p.energy=Math.min(maxEnergy(p),(p.energy??maxEnergy(p))+elapsed/60000*2*(1+gearBonus(p,'recovery')));p.lastEnergy=Date.now()}syncUnlocks();let today=localDate();if(!s.loginDates.includes(today)){s.loginDates.push(today);s.loginDates.sort()}if(s.lastSeen!==today){let diff=Math.max(0,dayCount(today)-dayCount(s.lastSeen||today));for(let p of s.pets)p.hp=Math.max(15,p.hp-Math.min(45,diff*4));s.lastSeen=today}if(s.quests.dailyPeriod!==today){s.quests.daily=makeQuests(false,today,3);s.quests.dailyPeriod=today}let w=weekPeriod();if(s.quests.bonusPeriod!==w){s.quests.bonus=makeQuests(true,w,2);s.quests.bonusPeriod=w}save()}
+function recoveredEnergy(p,now=Date.now()){
+  const elapsed=Math.max(0,now-(p.lastEnergy||now));
+  return Math.min(maxEnergy(p),(p.energy??maxEnergy(p))+elapsed/60000*2*(1+gearBonus(p,'recovery')));
+}
+function refreshPetEnergy(p,now=Date.now()){
+  p.energy=recoveredEnergy(p,now);
+  p.lastEnergy=now;
+}
+function maintenance(){for(let p of s.pets)refreshPetEnergy(p);syncUnlocks();let today=localDate();if(!s.loginDates.includes(today)){s.loginDates.push(today);s.loginDates.sort()}if(s.lastSeen!==today){let diff=Math.max(0,dayCount(today)-dayCount(s.lastSeen||today));for(let p of s.pets)p.hp=Math.max(15,p.hp-Math.min(45,diff*4));s.lastSeen=today}if(s.quests.dailyPeriod!==today){s.quests.daily=makeQuests(false,today,3);s.quests.dailyPeriod=today}let w=weekPeriod();if(s.quests.bonusPeriod!==w){s.quests.bonus=makeQuests(true,w,2);s.quests.bonusPeriod=w}save()}
 function cssVars(){let r=document.documentElement.style;Object.entries({bg:s.settings.bg,card:s.settings.card,ink:s.settings.ink,accent:s.settings.accent}).forEach(([k,v])=>r.setProperty('--'+k,v));document.body.classList.toggle('compact',!!s.settings.compact)}
 function reward(xp,coins){let p=s.pets[s.active];let before=level(p.xp),beforeGlobal=level(s.globalXP);p.xp+=Math.round(xp*(1+gearBonus(p,'petXP')));s.globalXP+=xp;p.hp=Math.min(100,p.hp+9);s.coins+=coins;if(level(p.xp)>before)toast(`🎉 ${p.name} reached level ${level(p.xp)}!`);else if(level(s.globalXP)>beforeGlobal)toast('🎉 Trainer level up! A pet may have unlocked!');else toast(`✨ +${xp} XP · 🪙 +${coins} coins`)}
 const baseWeights=[8,5,1,15,12,25,30,28,10,6,20,18,22,16,5,22,14,24,20,22,12,4,19,5,16,8,12,10,26,30];
