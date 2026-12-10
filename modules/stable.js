@@ -89,16 +89,27 @@ function renderAdoption(){
 function stableText(){let p=s.pets[s.active];return `${p.name} · Lv ${level(p.xp)}`}
 function accessoryOnPet(p,kind=''){return equippedNames(p).filter(n=>gearInfo(n)[2]).map(n=>{let item=catalog.find(x=>x[0]===n);if(!item)return '';let pos=p.positions?.[n]||{x:50,y:42,scale:100};return `<span class="fitted-gear ${kind}" style="left:${pos.x}%;top:${pos.y}%;font-size:${pos.scale*.24}px;transform:translate(-50%,-50%) rotate(${pos.rotation||0}deg)">${gearArt(n)}</span>`}).join('')}
 function petView(){let p=s.pets[s.active],lv=level(p.xp),part=p.xp-levelStart(lv),need=levelEnd(lv)-levelStart(lv),a=animals[s.active],access=catalog.find(x=>x[0]===p.equipped);return `<section class="hero">${companionScene(p)}<div class="pet-info"><h1>${esc(p.name)} <span style="font-size:17px">${a[1]}</span></h1><p>${a[2]} · Your task companion ${rarityBadge(s.active)}</p><div class="stats"><span class="chip">⭐ Level ${lv}</span><span class="chip">🪙 ${s.coins} coins</span><span class="chip">🏅 Trainer Lv ${level(s.globalXP)}</span></div><div class="bar-row"><span>⚡ Energy</span><span>${Math.floor(p.energy)}/${maxEnergy(p)}</span></div><div class="track"><div class="fill" style="width:${p.energy/maxEnergy(p)*100}%"></div></div><div class="bar-row"><span>✨ Experience</span><span>${part}/${need} XP</span></div><div class="track"><div class="fill xp" style="width:${pct(part,need)}%"></div></div><p class="hint" style="margin-top:12px">Complete tasks to earn XP, heal your pet, and collect coins.</p></div></section>`}
-function renderStable(){
-  const arrivalOrder=localStorage.getItem('ps_stable_sort')==='hatch';
+const stableSortOptions=[
+  ['book','Bestiary order'],['hatch','Arrival order'],
+  ['level-desc','Level (highest first)'],['level-asc','Level (lowest first)'],
+];
+function stableTeamOrder(sort){
   const order=[...s.unlockOrder];
-  if(!arrivalOrder)order.sort((a,b)=>rarityOrder(a)-rarityOrder(b)||(a===6?1:b===6?-1:a-b));
+  if(sort==='hatch')return order;
+  if(sort==='level-desc')return order.sort((a,b)=>s.pets[b].xp-s.pets[a].xp);
+  if(sort==='level-asc')return order.sort((a,b)=>s.pets[a].xp-s.pets[b].xp);
+  return order.sort((a,b)=>rarityOrder(a)-rarityOrder(b)||(a===6?1:b===6?-1:a-b));
+}
+function renderStable(){
+  const savedSort=localStorage.getItem('ps_stable_sort');
+  const sort=stableSortOptions.some(([key])=>key===savedSort)?savedSort:'book';
+  const order=stableTeamOrder(sort);
   const full=order.length>=stableCapacity;
   const teamCount=order.length>stableCapacity?`${order.length} pets · Team full`:`${order.length} / ${stableCapacity} pets`;
   return `<div class="section-heading"><h2>Your stable</h2>${bookShortcuts(true,true)}</div>
     ${petView()}${petSkillSheet(s.pets[s.active])}
     <div class="section-heading"><h2>🏡 Your team</h2><span class="chip">${teamCount}</span></div>
-    <div class="row"><button class="btn secondary small" data-action="stablesort">${arrivalOrder?'Arrival order':'Bestiary order'} ↕</button>
+    <div class="row"><select id="stable-sort" aria-label="Sort pets" class="btn secondary small">${stableSortOptions.map(([key,label])=>`<option value="${key}" ${sort===key?'selected':''}>${label}</option>`).join('')}</select>
     ${full?'<span class="hint">Your team is full.</span>':'<button class="btn" data-action="openadoption">Adopt a pup</button>'}</div>
     ${order.length===1?'<p class="hint">Adopt a second pet before setting your only companion free.</p>':''}
     <div class="grid2">${order.map(i=>{
