@@ -3,6 +3,33 @@ const courseModes={
   casual:[50,50], league:[40,50], marathon:[30,50], championship:[25,50], training:[25,50]
 };
 
+const raceSectionCounts={casual:2,league:3,marathon:4,championship:5};
+const playbackSpeeds=[1,2,3,5];
+
+function raceSectionBonus(petLevel){return (Math.max(1,petLevel)-1)*5}
+function raceDistanceLabel(type,petLevel){
+ const [min,max]=courseModes[type];
+ const count=raceSectionCounts[type],bonus=raceSectionBonus(petLevel);
+ const low=(min+bonus)*count,high=(max+bonus)*count;
+ return low===high?String(low):`${low}–${high}`;
+}
+function coursePlaybackButtons(mode,speed,enabled=true){
+ return `<div class="course-playback" role="group" aria-label="${mode==='race'?'Race':'Training'} playback speed">
+   <span>Playback</span>
+   ${playbackSpeeds.map(value=>`<button type="button" class="btn secondary small" data-action="courseplayback" data-mode="${mode}" data-speed="${value}" aria-pressed="${value===speed}" ${enabled?'':'disabled'}>${value}×</button>`).join('')}
+ </div>`;
+}
+function selectCoursePlayback(button){
+ const value=Number(button.dataset.speed),race=button.dataset.mode==='race';
+ const game=race?raceState:trainingGame;
+ if(!game?.running||!playbackSpeeds.includes(value))return;
+ if(race)game.playback=value;
+ else game.speedMultiplier=value;
+ button.closest('.course-playback').querySelectorAll('[data-speed]').forEach(option=>{
+   option.setAttribute('aria-pressed',String(Number(option.dataset.speed)===value));
+ });
+}
+
 function makeCourseGenerator(mode,seed=Math.floor(Math.random()*0x100000000)){
   const salt=[...mode].reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619),2166136261);
   const random=seeded((seed^salt)>>>0);

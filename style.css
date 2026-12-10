@@ -207,3 +207,10 @@ body:has(.race-fullscreen,.derby-training,.derby-training-summary){overflow:hidd
 .training-skill-progress .skill-mini{padding:4px 3px;min-width:0}
 .training-skill-progress .skill-mini>b{font-size:clamp(9px,2.4vw,12px);white-space:nowrap}
 @media(max-width:350px){.training-skill-progress .skill-sheet{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.course-track-stack{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px}
+.course-playback{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+.course-playback>span{margin-right:auto;font-size:12px;font-weight:700}
+.course-playback .btn{min-width:41px;min-height:35px}
+.course-playback .btn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media(max-height:640px){.race-fullscreen .course-track-stack{min-height:145px}}

@@ -27,10 +27,12 @@ function trainStat(k){
  function step(now){
  if(trainingGame!==g||!g.running)return;
  autoTrainingFrame=requestAnimationFrame(step);
- const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000))*g.speedMultiplier;
+ const elapsed=Math.min(.05,Math.max(0,(now-lastFrame)/1000))*g.speedMultiplier;
  lastFrame=now;
- if(g.paused||!dt)return;
- const pet=s.pets[g.pet],stats=playerCourseStats(g.pet);
+ if(g.paused||!elapsed)return;
+ const pet=s.pets[g.pet],steps=Math.ceil(elapsed/.04),dt=elapsed/steps;
+ for(let step=0;step<steps&&pet.energy>0;step++){
+ const stats=playerCourseStats(g.pet);
  g.elapsedMs+=dt*1000;
  const pace=autopilotPace(g.driver,stats,g.currentSection,g.elapsedMs,specialty(g.pet,g.terrain,g.biome));
  const moved=pace*dt*24;
@@ -50,6 +52,7 @@ function trainStat(k){
   g.driver.last='';
   g.nextSection=g.course.next(trainingTerrain(g.skill));
   save();
+ }
  }
  if(pet.energy<=0){
    g.paused=true;save();showAutoTraining(true);
@@ -82,7 +85,6 @@ function showAutoTraining(rebuild=false){
    syncActivityDock();
    host.innerHTML=`<div class="training-fullscreen derby-training" role="dialog" aria-modal="true" aria-label="Pet training">
      <div class="row"><h2>🏋️ ${g.skill==='stamina'?'Stamina':skillLabels[g.skill]}</h2><div class="row">
-       <button class="btn secondary small" data-action="train2x" id="training-speed" aria-label="Training playback speed">${g.speedMultiplier}× Playback</button>
        <button class="btn secondary small" data-action="autofinish">Finish</button>
      </div></div>
      <div class="derby-layout">
@@ -102,7 +104,7 @@ function showAutoTraining(rebuild=false){
          <div id="training-stats">${trainingStatsHTML(p,g.pet)}</div>
          <p class="derby-obstacle-detail" id="training-difficulty"></p>
        </section>
-       ${trainingTrackHTML(g)}
+       <div class="course-track-stack">${coursePlaybackButtons('training',g.speedMultiplier)}${trainingTrackHTML(g)}</div>
      </div></div>`;
  }else if(g.trackSection!==g.currentSection){
    track.outerHTML=trainingTrackHTML(g);
@@ -128,7 +130,6 @@ function showAutoTraining(rebuild=false){
  const seconds=Math.floor(g.elapsedMs/1000),clock=document.getElementById('training-clock');
  if(clock)clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  const energy=document.getElementById('training-energy');if(energy)energy.textContent=`${Math.ceil(p.energy)}/${maxEnergy(p)}`;
- const speed=document.getElementById('training-speed');if(speed)speed.textContent=g.speedMultiplier+'× Playback';
  const info=document.getElementById('training-info');if(info)info.textContent=`${g.biome} → ${g.nextSection.name} · ${g.segments} sections · +${g.earned} skill XP`;
  const bar=document.getElementById('training-progress');if(bar)bar.style.width=progress*100+'%';
  const obs=document.getElementById('training-obstacles');if(obs)obs.textContent=`${Math.floor(g.totalDistance||0)} m total · ${g.lastObstacle||'Training…'}`;
