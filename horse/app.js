@@ -1,5 +1,6 @@
-import {BREEDS, COATS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, addHorse, breed, clamp, coatShade, dateKey, esc,
-  freshState, loadState, pick, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js';
+import {createCoat, wildCoat} from './coats.js';
+import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, addHorse, breed, clamp, dateKey, esc,
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js';
 import {courseResult, makeCourse, racePose, tickCourse} from './course.js';
 import {GAMES, makeGame, playMove} from './games.js';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
@@ -21,7 +22,7 @@ const homeRoutes = ['tasks','stable','utilities'];
 let groupList = {work:'', personal:''};
 let editor = null, game = null, course = null, result = null, wild = null, herdSort = 'arrival';
 let noticeTimer;
-let previewHorse = {type:'Pony', breed:'Haflinger', coat:'Snow', shade:coatShade('Snow')};
+let previewHorse = {type:'Pony', breed:'Haflinger', ...createCoat('Dapple Gray')};
 const page = () => (location.hash.slice(1) || 'stable').split('/');
 const active = () => state.horses.find(h => h.id === state.active) || state.horses[0];
 const horseById = id => state.horses.find(h => h.id === id);
@@ -308,7 +309,6 @@ function approachHorse() {
   wild.herd = wild.herd.filter(h => h !== pony);
   wild.selected = null;
   if (Math.random() < (pony.type === 'Pony' ? .85 : .65)) {
-    pony.name = pony.type;
     addHorse(state,pony);
     save();
     open('horse/' + pony.id);
@@ -386,8 +386,7 @@ document.addEventListener('click', event => {
       if (!result || result.fed || state.treats < 1) return tell('You need a pony treat.');
       result.fed = true; state.treats--; result.horse.xp += 5; save(); tell('+5 horse XP'); break;
     case 'random-color': {
-      const coat = pick(COATS);
-      previewHorse = {...previewHorse, coat, shade:coatShade(coat)};
+      previewHorse = {...previewHorse, ...createCoat(wildCoat())};
       break;
     }
     case 'export': return exportSave();

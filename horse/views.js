@@ -1,4 +1,4 @@
-import {BREEDS, CAPACITY, COATS, LOCATIONS, STAT_NAMES, TYPES, dateKey, esc, horseLevel, taskBudget,
+import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, dateKey, esc, horseLevel, taskBudget,
   space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js';
 import {RANKS, TRAINING} from './course.js';
 import {GAMES, gameView} from './games.js';
@@ -12,7 +12,7 @@ export function sprite(horse, pose = 'forward') {
   const breed = (horse.breed || 'Haflinger').toLowerCase();
   const foal = horse.foal && horseLevel(horse) < 3;
   const art = breed + '-' + horse.type.toLowerCase() + '-' + (foal ? 'foal' : 'adult');
-  const {image, key} = artStyle(art,horse.shade);
+  const {image, key} = artStyle(art,horse.coat,horse.shade);
   return '<span class="pony' + (foal ? ' foal' : '') + '" data-pony-art="' + key +
     '" style="--pony-image:' + image + ';--pose-x:' + (x/3)*100 + '%;--pose-y:' + y*100 +
     '%" aria-hidden="true"></span>';
@@ -178,11 +178,11 @@ export function catchView(location, herd, selected, state) {
       ['Quiet woodland clearing','Open grasslands','Reeds and shallow water'][i])).join('') + '</div>';
   return back('catch','Locations') + '<h1>' + esc(location) + '</h1><div class="clearing ' + location.toLowerCase() +
     '" aria-label="Horses wandering in ' + esc(location) + '">' + herd.map((horse,i) =>
-    '<button class="wild-horse" data-action="approach" data-id="' + horse.id + '" aria-label="Approach ' + horse.type +
-    '" style="--wild-x:' + (9 + (i%3)*29) + '%;--wild-y:' + (31 + Math.floor(i/3)*40 + i%2*8) + '%;--wild-delay:' + (-i*1.17) +
-    's">' + sprite(horse,'walk') + '<small>' + horse.type + '</small></button>').join('') +
+    '<button class="wild-horse" data-action="approach" data-id="' + horse.id + '" aria-label="Approach ' + esc(horse.breed) + ' ' + horse.type +
+    '" style="--wild-x:' + (5 + (i%3)*30) + '%;--wild-y:' + (21 + Math.floor(i/3)*34 + i%2*6) + '%;--wild-delay:' + (-i*1.17) +
+    's">' + sprite(horse,'stand') + '<small>' + esc(horse.breed) + '</small></button>').join('') +
     '</div><div class="row"><button class="secondary" data-action="visit-again">Visit again</button></div>' +
-    (selected ? '<section class="panel"><h2>' + selected.type + ' · ' + selected.coat + '</h2><p>' + selected.sex + ' · ' + esc(selected.breed) +
+    (selected ? '<section class="panel"><h2>' + esc(selected.breed) + ' · ' + selected.coat + '</h2><p>' + selected.sex + ' · ' + selected.type +
     '</p><div class="row"><button data-action="catch-horse">Offer a treat</button><span>' + state.treats + ' treats available</span></div></section>' :
     '<p class="detail">Tap a horse to approach it.</p>');
 }

@@ -70,11 +70,14 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 .clearing{height:clamp(250px,59vw,390px);position:relative;overflow:hidden;border:1px solid var(--line);border-radius:1rem;background:radial-gradient(ellipse at 25% 78%,#e7f6c3 1%,#cde5a5 68%,transparent 69%),linear-gradient(161deg,#8eb887 30%,#d5e7a9 30%,#90bb86 75%);isolation:isolate}
 .clearing.meadow{background:linear-gradient(168deg,#e8f4da 27%,#b3d589 28%,#deecbb 80%)}
 .clearing.lakeshore{background:radial-gradient(ellipse at 125% 0%,#afd6dc 0 54%,transparent 55%),#d7eaba}
-.wild-horse{position:absolute;left:var(--wild-x);top:var(--wild-y);width:clamp(63px,20%,95px);background:none;color:#244b36;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid transparent;animation:wander 5s var(--wild-delay) ease-in-out infinite alternate}
-.wild-horse:focus-visible,.wild-horse:hover{border-color:var(--accent);animation-play-state:paused}
-.wild-horse .pony{animation:hoofstep .7s steps(1,end) infinite}
+.wild-horse{position:absolute;left:var(--wild-x);top:var(--wild-y);width:clamp(63px,20%,95px);background:none;color:#244b36;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid transparent;animation:wander 6.4s var(--wild-delay) linear infinite}
+.wild-horse:focus-visible{border-color:var(--accent)}
+.wild-horse:focus-visible,.wild-horse:focus-visible .pony{animation-play-state:paused}
+@media (hover:hover){.wild-horse:hover{border-color:var(--accent)}.wild-horse:hover,.wild-horse:hover .pony{animation-play-state:paused}}
+.wild-horse .pony{animation:hoofstep .7s steps(1,end) infinite, face-travel 6.4s var(--wild-delay) steps(1,end) infinite;transform-origin:center}
 .wild-horse small{color:var(--ink);line-height:1.1;background:#fffdf8d9;border-radius:.4rem;padding:.1rem .3rem}
-@keyframes wander{0%,18%{transform:translateX(0)}70%,100%{transform:translateX(clamp(13px,4vw,30px))}}
+@keyframes wander{0%,100%{transform:translateX(0)}50%{transform:translateX(clamp(13px,4vw,30px))}}
+@keyframes face-travel{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 @keyframes hoofstep{0%,100%{background-position:66.6667% 0}50%{background-position:33.3333% 0}}
 .playback{margin-bottom:.75rem}
 .course{display:grid;grid-template-rows:repeat(var(--lanes),1fr);aspect-ratio:1;width:min(100%,35rem);background:#f0f4e5;border:1px solid var(--line);border-radius:.85rem;overflow:hidden}
