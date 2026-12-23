@@ -79,16 +79,58 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 @keyframes wander{0%,100%{transform:translateX(0)}50%{transform:translateX(clamp(13px,4vw,30px))}}
 @keyframes face-travel{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 @keyframes hoofstep{0%,100%{background-position:66.6667% 0}50%{background-position:33.3333% 0}}
-.playback{margin-bottom:.75rem}
-.course{display:grid;grid-template-rows:repeat(var(--lanes),1fr);aspect-ratio:1;width:min(100%,35rem);background:#f0f4e5;border:1px solid var(--line);border-radius:.85rem;overflow:hidden}
-.lane{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);border-bottom:1px solid #91a389}
-.lane-name{padding:.12rem .4rem;font-size:.75rem;background:#fffdf8b8}
-.lane-name b{margin-right:.25rem;color:var(--accent)}
-.lane-track{position:relative;overflow:hidden}
-.terrain{display:flex;position:absolute;inset:0;border-bottom:5px solid #567a5677}
-.terrain .grass{background:#d9eac1}.terrain .rough{background:#e5d8b9}.terrain .water{background:#c6e5ee}
-.hurdle{position:absolute;bottom:0;color:#5b4b34;font-size:1.25rem;line-height:1}
-.runner{position:absolute;bottom:4px;left:3%;transform:translate(-28%,var(--lift,0px));width:clamp(25px,9vw,53px)}
+.playback{margin:.65rem 0;gap:.35rem}
+.playback button{padding:.44rem .62rem}
+.course-heading{display:flex;align-items:end;justify-content:space-between;gap:.65rem;margin-bottom:.7rem}
+.course-heading h1,.course-heading .eyebrow{margin:0}
+.course-distance{flex:none;font-weight:700;font-size:.84rem;font-variant-numeric:tabular-nums;color:var(--accent)}
+.course-map{position:relative;display:flex;height:20px;margin:0 5px .75rem;border:1px solid #a1b8a4;border-radius:4px}
+.course-map span:first-child{border-radius:3px 0 0 3px}
+.course-map span:last-of-type{border-radius:0 3px 3px 0}
+.map-racer{position:absolute;z-index:1;left:0;top:calc(1px + var(--lane-number)*4px);width:9px;height:4px;border-radius:4px;background:var(--runner-color);transform:translateX(-50%);box-shadow:0 0 0 1px #fff}
+.course-map .grass{background:#afcc86}.course-map .rough{background:#d5b17d}.course-map .water{background:#8dc7d1}
+[data-lane="0"]{--runner-color:#285949;--lane-number:0}
+[data-lane="1"]{--runner-color:#a0572d;--lane-number:1}
+[data-lane="2"]{--runner-color:#695094;--lane-number:2}
+[data-lane="3"]{--runner-color:#226a8b;--lane-number:3}
+.course{display:grid;overflow:hidden;border:1px solid #aebfb0;border-radius:.85rem;background:#dce9dc;--world-width:100%;--camera:0%;--land-pan:0px}
+.lane + .lane{border-top:1px solid #aebfb0}
+.lane-name{display:flex;align-items:center;gap:.35rem;min-height:25px;padding:.13rem .48rem;background:#fffdf5;color:#293831;font-size:.76rem}
+.lane-name b{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--runner-color);color:white;font-size:.69rem}
+.lane-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lane-name small{color:var(--accent);font-weight:800;letter-spacing:.07em}
+.lane-gap{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lane-track{position:relative;height:clamp(62px,18vw,85px);overflow:hidden;background:#cae2d9}
+.lane:only-child .lane-track{height:clamp(94px,28vw,134px)}
+.track-world{position:absolute;inset:0 auto 0 0;width:var(--world-width);transform:translateX(var(--camera))}
+.terrain{position:absolute;inset:0;display:flex}
+.terrain span{overflow:hidden;position:relative}
+.terrain span:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 32% 108%,#8ca681 0 53%,transparent 54%) var(--land-pan) -13px/130px 72% repeat-x;opacity:.7}
+.terrain .grass{background:linear-gradient(#c9e1de 0 50%,#afcb88 50% 68%,#e5ca9d 68% 94%,#8f9c65 94%)}
+.terrain .rough{background:linear-gradient(#e2e3cc 0 50%,#b1a578 50% 68%,#caac80 68% 94%,#98835d 94%)}
+.terrain .rough:before{background-image:radial-gradient(ellipse at 43% 108%,#ac9b75 0 53%,transparent 54%)}
+.terrain .water{background:repeating-linear-gradient(174deg,transparent 0 10px,#e2f5f051 10px 12px),linear-gradient(#cbe3e3 0 50%,#a4d1cd 50% 68%,#8fc5ce 68% 94%,#6fa9b6 94%)}
+.terrain .water:before{background-image:radial-gradient(ellipse at 32% 108%,#93bcb4 0 53%,transparent 54%)}
+.course-post,.hurdle{position:absolute;bottom:6px;transform:translateX(-50%);height:26px}
+.course-post{width:5px;background:repeating-linear-gradient(#f9f4df 0 5px,#668064 5px 10px);box-shadow:1px 0 #685b49}
+.finish-post{height:35px;background:repeating-linear-gradient(#f9f4df 0 5px,#383b38 5px 10px)}
+.finish-post:before{content:"";position:absolute;top:0;left:3px;width:16px;height:12px;background:conic-gradient(#3e4840 25%,#fff8de 0 50%,#3e4840 0 75%,#fff8de 0) 0 0/8px 8px}
+.hurdle{width:21px;height:14px;border-left:3px solid #754d38;border-right:3px solid #754d38}
+.hurdle i{position:absolute;inset:2px -3px 5px;background:repeating-linear-gradient(90deg,#b77051 0 5px,#f9e1b6 5px 10px);border-bottom:1px solid #8a5944}
+.hurdle.rough{height:12px;background:#787a42;border-radius:4px 4px 0 0}
+.hurdle.water{height:6px;border:0;background:repeating-linear-gradient(90deg,#db9862 0 5px,#fbefce 5px 10px);border-radius:4px}
+.hurdle.water i{display:none}
+.runner{position:absolute;bottom:4px;transform:translateX(-50%);width:clamp(53px,18vw,78px);z-index:1}
+.runner:before{content:"";position:absolute;left:20%;right:15%;bottom:0;height:8%;border-radius:50%;background:#334a4052}
+.runner .pony{translate:0 var(--lift,0px)}
+.runner.in-water{bottom:0}
+.runner.in-water:after{content:"";position:absolute;bottom:4%;left:13%;right:5%;height:13%;border-bottom:2px solid #e3faf8;border-radius:50%;background:#a6d1da55}
+.runner.stumbling .pony{rotate:5deg}
+.course-status{min-height:1.25em;margin:.4rem 0}
+.pony-adoption{display:flex;gap:.6rem;justify-content:space-between;align-items:center}
+.pony-adoption h2,.pony-adoption p{margin:0}
+.pony-adoption button{flex:none}
+.course .stat-grid{margin-top:.5rem}
 .reduce-motion .wild-horse,.reduce-motion .wild-horse .pony{animation:none}
 @media (prefers-reduced-motion:reduce){.wild-horse,.wild-horse .pony{animation:none}}
 @media (min-width:700px){.app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}header{padding-inline:max(1.15rem,calc((100% - 49.7rem)/2))}}

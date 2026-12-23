@@ -1,10 +1,10 @@
-import {createCoat, wildCoat} from './coats.js';
-import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, addHorse, breed, clamp, dateKey, esc,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js';
-import {GAMES, makeGame, playMove} from './games.js';
+import {createCoat, wildCoat} from './coats.js?v=02194';
+import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, typeName,
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02194';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02194';
+import {GAMES, makeGame, playMove} from './games.js?v=02194';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  sprite, stableHome, taskEditor, taskList, tasksHome, utilitiesHome} from './views.js';
+  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02194';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -24,7 +24,7 @@ let editor = null, game = null, course = null, result = null, wild = null, herdS
 let noticeTimer;
 let previewHorse = {type:'Pony', breed:'Haflinger', ...createCoat('Dapple Gray')};
 const page = () => (location.hash.slice(1) || 'stable').split('/');
-const active = () => state.horses.find(h => h.id === state.active) || state.horses[0];
+const active = () => activeHorse(state);
 const horseById = id => state.horses.find(h => h.id === id);
 const open = route => { if (location.hash !== '#' + route) location.hash = route; else render(); };
 const getEditor = () => document.getElementById('task-form');
@@ -85,13 +85,13 @@ function render() {
       app.innerHTML = back('utilities','Utilities') + '<h1>Collection</h1><div class="horse-grid">' +
         state.discovered.map(entry => {
           const [type,coat] = entry.split('|');
-          return '<article class="horse-card">' + sprite({type,coat}) + '<strong>' + esc(type) +
+          return '<article class="horse-card">' + sprite({type,coat}) + '<strong>' + esc(type === 'Pony' ? 'Plain coat' : type) +
             '</strong><small>' + esc(coat) + '</small></article>';
         }).join('') + '</div><section class="panel coat-preview"><h2>Sprite preview</h2>' +
         '<div class="form-grid"><label>Type<select id="preview-type">' +
-        TYPES.map(type => choice(type,type,previewHorse.type)).join('') +
+        TYPES.map(type => choice(type,type === 'Pony' ? 'Plain' : type,previewHorse.type)).join('') +
         '</select></label><label>Breed<select id="preview-breed">' +
-        BREEDS.map(breed => choice(breed,breed,previewHorse.breed)).join('') +
+        BREEDS.map(breed => choice(breed,breedName(breed),previewHorse.breed)).join('') +
         '</select></label><label><input type="checkbox" id="preview-foal"' +
         (previewHorse.foal ? ' checked' : '') + '> Foal</label><button data-action="random-color">Roll a color</button></div>' +
         '<p class="detail">' + previewHorse.coat + '</p><div class="pose-preview">' +
@@ -227,7 +227,7 @@ function gameAction(index) {
 
 function beginCourse(rank, focus) {
   const horse = active();
-  if (horse.place !== 'stable') return tell('Move this horse to the stable before entering a course.');
+  if (!horse) return tell('Move a horse to the Pen before entering a course.');
   if (rank > 1 && !state.ranks[rank-1]) return;
   course = makeCourse(horse,rank,focus);
   result = null;
@@ -238,27 +238,49 @@ function beginCourse(rank, focus) {
     if (course !== current) return;
     tickCourse(current,(now-previous)/1000);
     previous = now;
-    for (const [i,racer] of current.racers.entries()) {
-      const node = document.getElementById('lane-' + i);
-      const pose = racePose(racer,current.time);
-      if (!node) continue;
-      if (node.dataset.pose !== pose) {
-        node.innerHTML = sprite(racer.horse,pose);
-        node.dataset.pose = pose;
-      }
-      node.style.left = 3 + 91 * racer.distance / current.total + '%';
-      node.style.setProperty('--lift',(racer.jump ? -15*Math.sin(Math.PI*racer.jump/.55) : 0) + 'px');
-    }
-    const status = document.getElementById('course-status');
-    if (status) {
-      const latest = Math.floor(current.racers[0].distance) + ' / ' + current.total + ' m · ' +
-        (current.events[0] || 'On course');
-      if (status.textContent !== latest) status.textContent = latest;
-    }
+    renderCourseMotion(current);
     if (current.done) finishCourse();
     else requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
+}
+function renderCourseMotion(course) {
+  const scene = document.getElementById('course-scene');
+  if (!scene) return;
+  const player = course.racers[0];
+  const span = trackLength(course);
+  const windowSize = Math.min(span, Math.max(76, scene.clientWidth / 4.5));
+  const camera = clamp(player.distance + 12 - windowSize*.36, 0, span-windowSize);
+  scene.style.setProperty('--world-width', (100*span/windowSize) + '%');
+  scene.style.setProperty('--camera', (-100*camera/span) + '%');
+  scene.style.setProperty('--land-pan', (-camera*1.55) + 'px');
+  const leading = Math.max(...course.racers.map(r => r.distance));
+  const distance = document.getElementById('course-distance');
+  const distanceLabel = Math.floor(player.distance) + ' / ' + course.total + ' m';
+  if (distance.textContent !== distanceLabel) distance.textContent = distanceLabel;
+  const status = document.getElementById('course-status');
+  const event = course.events[0] || 'On course';
+  if (status.textContent !== event) status.textContent = event;
+  for (const [i,racer] of course.racers.entries()) {
+    const node = document.getElementById('lane-' + i);
+    // Playback changes travel and course timing while the gait remains readable.
+    const pose = racePose(racer,course.time / Math.sqrt(course.speed));
+    if (node.dataset.pose !== pose) {
+      const [x,y] = poseCells[pose];
+      node.firstElementChild.style.setProperty('--pose-x',(x/3)*100 + '%');
+      node.firstElementChild.style.setProperty('--pose-y',y*100 + '%');
+      node.dataset.pose = pose;
+    }
+    node.style.left = trackPosition(course,racer.distance) + '%';
+    node.style.setProperty('--lift',(racer.jump ? -22*Math.sin(Math.PI*racer.jump/.55) : 0) + 'px');
+    node.classList.toggle('in-water',racer.terrain === 'water' && !racer.jump);
+    node.classList.toggle('stumbling',racer.stumble > 1.05);
+    document.getElementById('map-' + i).style.left = (100*racer.distance/course.total) + '%';
+    const gap = document.getElementById('lane-gap-' + i);
+    const behind = Math.round(leading-racer.distance);
+    const label = racer.finish !== null ? 'Finished' : !course.rank ? '' : behind ? '−' + behind + ' m' : 'Lead';
+    if (gap.textContent !== label) gap.textContent = label;
+  }
 }
 function finishCourse() {
   if (!course) return;
@@ -294,8 +316,7 @@ function relocateHorse(horse, release = false) {
     state.ancestors[horse.id] = {id:horse.id, name:horse.name, type:horse.type};
     state.horses = state.horses.filter(h => h !== horse);
   } else horse.place = next;
-  if (state.active === horse.id && (release || next === 'pen'))
-    state.active = (state.horses.find(h => h.place === 'stable') || state.horses[0]).id;
+  state.active = activeHorse(state)?.id || null;
   save();
   if (release) open('herd');
   else render();
@@ -313,7 +334,7 @@ function approachHorse() {
     save();
     open('horse/' + pony.id);
     tell(pony.name + ' joined your herd.');
-  } else { save(); render(); tell('The ' + pony.type.toLowerCase() + ' wandered off.'); }
+  } else { save(); render(); tell('The ' + typeName(pony).toLowerCase() + ' wandered off.'); }
 }
 function exportSave() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:'application/json'}));
@@ -362,13 +383,20 @@ document.addEventListener('click', event => {
     case 'catch-horse': return approachHorse();
     case 'activate': {
       const h = horseById(arg);
-      if (h?.place === 'stable') { state.active = h.id; save(); open('stable'); return; }
+      if (h?.place === 'pen') { state.active = h.id; save(); open('stable'); return; }
       break;
     }
     case 'feed-horse': {
       const horse = horseById(arg);
       if (!horse || state.treats < 1) return tell('You need a pony treat.');
       state.treats--; horse.xp += 5; save(); tell('+5 horse XP'); break;
+    }
+    case 'adopt-shetland': {
+      if (state.shetlandAdopted) return;
+      const shetland = {...newHorse(), ...createCoat('Bay'), breed:'Shetland', name:breedName('Shetland')};
+      if (!addHorse(state,shetland)) return tell('Make room in your herd to adopt the Shetland Pony.');
+      state.shetlandAdopted = true;
+      save(); tell('Shetland Pony joined your herd.'); return open('horse/' + shetland.id);
     }
     case 'move-horse': return relocateHorse(horseById(arg));
     case 'release': return relocateHorse(horseById(arg),true);
@@ -447,7 +475,7 @@ document.addEventListener('submit', async event => {
         const foal = breed(horseById(fd.get('mare')),horseById(fd.get('stallion')));
         if (!foal) throw new Error('Choose two eligible horses. Parents, offspring and siblings cannot be paired.');
         addHorse(state,foal);
-        save(); tell('A ' + foal.type.toLowerCase() + ' foal joined your herd.'); return open('horse/' + foal.id);
+        save(); tell(foal.name + ' joined your herd as a foal.'); return open('horse/' + foal.id);
       }
       case 'train-form': {
         const focus = fd.get('focus');

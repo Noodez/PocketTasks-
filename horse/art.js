@@ -1,4 +1,4 @@
-import {coatPalette, validCoat} from './coats.js';
+import {coatPalette, validCoat} from './coats.js?v=02194';
 
 const cache = new Map();
 const sourceCache = new Map();
@@ -36,24 +36,27 @@ function tint(image, coat, shade, feathered) {
     const i = (y*width+x)*4;
     const red = data[i], green = data[i+1], blue = data[i+2];
     const light = .22*red + .65*green + .13*blue;
-    if (!data[i+3] || light < 56) continue;
+    if (!data[i+3] || light < 40) continue;
     const localX = x%frameWidth, localY = y%frameHeight;
     const frame = Math.floor(y/frameHeight)*4 + Math.floor(x/frameWidth);
     if (red > blue + 31 && localY < frameHeight*.38) continue; // Golden horn.
-    const hair = Math.max(0,Math.min(1,(blue-red-4)/28));
+    const offside = localX < frameWidth*.35 || localY < frameHeight*.43;
+    const hair = Math.max(0,Math.min(1,(blue-red-7)/25)) * (offside ? .9 : .32);
     const legs = Math.max(0,Math.min(1,(localY-bottoms[frame]+7)/7));
-    const points = Math.max(hair*.78,legs*.9);
-    const feather = feathered && light > 154 ? legs*.82 : 0;
+    const points = Math.max(hair,legs*.86);
+    const feather = feathered && light > 151 ? legs*.87 : 0;
     const torso = localX > 8 && localX < 35 && localY > 12 && localY < bottoms[frame]-7;
     const speckle = (localX*17 + localY*23 + localX*localY*13)%37;
-    const roan = coat.endsWith('Roan') && torso && speckle < 13 ? .68 : 0;
-    const dapple = coat === 'Dapple Gray' && torso && speckle < 6 ? .38 : 0;
-    const detail = Math.min(1,(light-56)/50);
+    const roan = coat.endsWith('Roan') && torso && speckle < 12 ? .36 : 0;
+    const dapple = coat === 'Dapple Gray' && torso && speckle < 8 ? .23 : 0;
+    const value = Math.max(0,Math.min(1,(light-35)/212));
+    const tone = value**.86;
+    const shadow = [38,32,30];
     for (let channel=0; channel<3; channel++) {
       const base = shade[channel] * (1-points) + palette.points[channel]*points;
       const fleck = Math.max(roan,dapple,feather);
-      const lit = (base*(1-fleck) + 232*fleck)*(light/246);
-      data[i+channel] = Math.round(Math.max(0,Math.min(255,data[i+channel]*(1-detail) + lit*detail)));
+      const lit = base*(1-fleck) + 235*fleck;
+      data[i+channel] = Math.round(shadow[channel]*(1-tone) + lit*tone);
     }
   }
   ctx.putImageData(pixels,0,0);
