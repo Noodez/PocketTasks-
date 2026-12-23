@@ -1,9 +1,9 @@
 import {coatShade, createCoat, inheritCoat, normalizeCoat, validCoat, validGenes, wildCoat} from './coats.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const STORE = 'pocket-stable-horses';
 export const TYPES = ['Pony', 'Unicorn', 'Pegasus', 'Alicorn'];
-export const BREEDS = ['Shetland', 'Arabian', 'Haflinger'];
+export const BREEDS = ['Shetland', 'Arabian', 'Haflinger', 'Clydesdale'];
 export const STAT_NAMES = {
   speed: 'Run speed', endurance: 'Endurance', acceleration: 'Acceleration',
   power: 'Jump power', form: 'Jump form', swim: 'Swim speed',
@@ -31,7 +31,7 @@ export function newHorse(type = 'Pony', name, rng = Math.random) {
   const breed = pick(BREEDS, rng);
   const color = createCoat(wildCoat(rng),rng);
   return {
-    id: uid(), type, name:name ?? breed, breed, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
+    id: uid(), type, name:name ?? breed, breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
     training: Object.fromEntries(STATS.map(key => [key, 0])),
     temperament, xp: 0, parents: [], place: 'pen',
@@ -57,11 +57,23 @@ function migrateV1(raw) {
     }))],
   };
 }
+function migrateV2(raw) {
+  if (!Array.isArray(raw.horses)) return raw;
+  const byId = new Map(raw.horses.map(h => [h.id,h]));
+  return {...raw, version:3, horses:raw.horses.map(h => {
+    const breeds = Array.isArray(h.parents) ? h.parents.map(id => byId.get(id)?.breed) : [];
+    const carriedBreed = breeds.includes(h.breed) ? breeds.find(breed => BREEDS.includes(breed) && breed !== h.breed) : null;
+    return {...h, carriedBreed:carriedBreed || null};
+  })};
+}
 export function loadState(raw) {
   if (raw?.version === 1) raw = migrateV1(raw);
+  if (raw?.version === 2) raw = migrateV2(raw);
   if (!raw || raw.version !== VERSION) throw new Error('Unsupported horse save version.');
   if (!Array.isArray(raw.horses) || !raw.horses.length || !raw.horses.every(h =>
-    TYPES.includes(h.type) && validCoat(h.coat) && validGenes(h.genes) && /^[a-z0-9-]+$/i.test(h.id) && CAPACITY[h.place] &&
+    TYPES.includes(h.type) && validCoat(h.coat) && validGenes(h.genes) &&
+    (h.carriedBreed == null || (BREEDS.includes(h.carriedBreed) && h.carriedBreed !== h.breed)) &&
+    /^[a-z0-9-]+$/i.test(h.id) && CAPACITY[h.place] &&
     STATS.every(key => Number.isFinite(h.potential?.[key]) && Number.isFinite(h.training?.[key]))))
     throw new Error('This save is missing its horse records.');
   if (new Set(raw.horses.map(h => h.id)).size !== raw.horses.length ||
@@ -109,13 +121,28 @@ export function foalType(a, b, rng = Math.random) {
       ? pick(['Unicorn', 'Pegasus'], rng) : (a === 'Alicorn' ? b : a));
   return roll < .5 ? a : b;
 }
+export function inheritBreed(a,b,rng = Math.random) {
+  const first = a.breed || 'Haflinger';
+  const second = b.breed || 'Haflinger';
+  if (first !== second) {
+    return rng() < .5
+      ? {breed:first, carriedBreed:second}
+      : {breed:second, carriedBreed:first};
+  }
+
+  // Same-breed parents give an alternate grandparent breed one chance to show.
+  const carriers = [...new Set([a.carriedBreed,b.carriedBreed])]
+    .filter(value => BREEDS.includes(value) && value !== first);
+  if (carriers.length && rng() < .25) return {breed:pick(carriers,rng), carriedBreed:first};
+  return {breed:first, carriedBreed:null};
+}
 export function breed(a, b, rng = Math.random) {
   if (!a || !b || a.id === b.id || a.sex === b.sex || a.parents.includes(b.id) || b.parents.includes(a.id) ||
       a.parents.some(id => b.parents.includes(id))) return null;
   const foal = newHorse(foalType(a.type, b.type, rng), undefined, rng);
   foal.parents = [a.id, b.id];
   foal.foal = true;
-  foal.breed = pick([a.breed, b.breed], rng) || 'Haflinger';
+  Object.assign(foal,inheritBreed(a,b,rng));
   foal.name = foal.breed;
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
   foal.shade = coatShade(foal.coat, rng);

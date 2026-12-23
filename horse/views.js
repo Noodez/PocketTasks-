@@ -155,7 +155,8 @@ export function horseView(state, horse) {
     horse.sex + ' · ' + horse.coat + ' · ' + esc(horse.breed || 'Haflinger') + '</p><p>Level ' + horseLevel(horse) + ' · ' + Math.floor(horse.xp) + ' XP</p></div>' +
     '<div class="hero-pony">' + sprite(horse) + '</div></section>' + statsView(horse) +
     '<section class="panel"><h2>Family record</h2><p>Parents · ' + (parents.map(related).join(', ') || 'Unknown') +
-    '</p><p>Foals · ' + (children.map(related).join(', ') || 'None yet') + '</p></section>' +
+    '</p><p>Foals · ' + (children.map(related).join(', ') || 'None yet') + '</p>' +
+    (horse.carriedBreed ? '<p>Breed genes · ' + esc(horse.breed) + ' / ' + esc(horse.carriedBreed) + '</p>' : '') + '</section>' +
     '<form id="rename-form" class="panel row"><label>Name <input name="name" maxlength="25" required value="' +
     esc(horse.name) + '"></label><button>Rename</button></form><div class="row"><button data-action="feed-horse">Feed a treat</button>' +
     (horse.place === 'stable' ? '<button data-action="activate" ' + (state.active === horse.id ? 'disabled' : '') +
@@ -166,11 +167,15 @@ export function horseView(state, horse) {
 export function breedingView(state) {
   const mares = state.horses.filter(h => h.sex === 'Mare'), stallions = state.horses.filter(h => h.sex === 'Stallion');
   const option = h => choice(h.id, h.name + ' · ' + h.type + ' · ' + h.coat + ' · ' + (h.breed || 'Haflinger'));
+  const guide = '<details class="panel"><summary>Breed and coat inheritance</summary>' +
+    '<p>Pair Silver Bay or Silver Dapple parents for a chance at Russian Blue in a magical foal. Pair two Russian Blues, or Russian Blue with Blue, for a chance at Blue.</p>' +
+    '<p>Two different magical colors can blend. Green mixes are especially rare.</p>' +
+    '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p></details>';
   return back('stable','Horses') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
     '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
     (mares.length && stallions.length ? '<form id="breed-form"><div class="form-grid"><label>Mare<select name="mare">' +
       mares.map(option).join('') + '</select></label><label>Stallion<select name="stallion">' + stallions.map(option).join('') +
-      '</select></label></div><button>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>';
+      '</select></label></div><button>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>' + guide;
 }
 export function catchView(location, herd, selected, state) {
   if (!location) return back('stable','Horses') + '<h1>Catch-a-Horse</h1><div class="app-grid">' +

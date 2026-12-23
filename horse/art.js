@@ -15,7 +15,7 @@ function loadImage(path) {
   }
   return sourceCache.get(path);
 }
-function tint(image, coat, shade) {
+function tint(image, coat, shade, feathered) {
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
@@ -43,6 +43,7 @@ function tint(image, coat, shade) {
     const hair = Math.max(0,Math.min(1,(blue-red-4)/28));
     const legs = Math.max(0,Math.min(1,(localY-bottoms[frame]+7)/7));
     const points = Math.max(hair*.78,legs*.9);
+    const feather = feathered && light > 154 ? legs*.82 : 0;
     const torso = localX > 8 && localX < 35 && localY > 12 && localY < bottoms[frame]-7;
     const speckle = (localX*17 + localY*23 + localX*localY*13)%37;
     const roan = coat.endsWith('Roan') && torso && speckle < 13 ? .68 : 0;
@@ -50,7 +51,7 @@ function tint(image, coat, shade) {
     const detail = Math.min(1,(light-56)/50);
     for (let channel=0; channel<3; channel++) {
       const base = shade[channel] * (1-points) + palette.points[channel]*points;
-      const fleck = Math.max(roan,dapple);
+      const fleck = Math.max(roan,dapple,feather);
       const lit = (base*(1-fleck) + 232*fleck)*(light/246);
       data[i+channel] = Math.round(Math.max(0,Math.min(255,data[i+channel]*(1-detail) + lit*detail)));
     }
@@ -68,7 +69,7 @@ export function artStyle(art, coat, shade) {
     if (cache.size >= 96) cache.delete(cache.keys().next().value);
     cache.set(key,fallback);
     loadImage(path).then(image => {
-      const colored = tint(image,coat,shade);
+      const colored = tint(image,coat,shade,art.startsWith('clydesdale-'));
       if (cache.has(key)) cache.set(key,colored);
       for (const node of document.querySelectorAll('[data-pony-art="' + key + '"]'))
         node.style.setProperty('--pony-image',colored);
