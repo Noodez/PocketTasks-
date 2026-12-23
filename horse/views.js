@@ -1,18 +1,19 @@
-import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02194';
-import {RANKS, TRAINING} from './course.js?v=02194';
-import {GAMES, gameView} from './games.js?v=02194';
+import {coatLabel} from './coats.js?v=02195';
+import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02195';
+import {RANKS, TRAINING} from './course.js?v=02195';
+import {GAMES, gameView} from './games.js?v=02195';
 
-import {artStyle} from './art.js?v=02194';
+import {artStyle} from './art.js?v=02195';
 
 export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
   stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
 export function sprite(horse, pose = 'forward') {
   const [x,y] = poseCells[pose];
   const breed = (horse.breed || 'Haflinger').toLowerCase();
-  const foal = horse.foal && horseLevel(horse) < 3;
+  const foal = isFoal(horse);
   const art = breed + '-' + horse.type.toLowerCase() + '-' + (foal ? 'foal' : 'adult');
-  const {image, key} = artStyle(art,horse.coat,horse.shade);
+  const {image, key} = artStyle(art,horse.coat,horse.shade,horse.coatMix);
   return '<span class="pony' + (foal ? ' foal' : '') + '" data-pony-art="' + key +
     '" style="--pony-image:' + image + ';--pose-x:' + (x/3)*100 + '%;--pose-y:' + y*100 +
     '%" aria-hidden="true"></span>';
@@ -134,9 +135,11 @@ export function rewardsView(state, game) {
       (state.activity?.[id] === dateKey() ? 'Completed today' : 'Done · 1 treat') + '</button></article>').join('') + '</div>';
 }
 
+const foalBadge = horse => isFoal(horse) ? '<span class="foal-badge">Foal</span>' : '';
+
 export function herdView(state, sort) {
-  const horseCard = (h) => '<a class="horse-card" href="#horse/' + h.id + '">' + sprite(h,'stand') + '<strong>' + esc(h.name) +
-    '</strong><small>' + esc(breedName(h.breed)) + (h.type === 'Pony' ? '' : ' · ' + h.type) + ' · Lv ' + horseLevel(h) + (h.id === state.active ? ' · Active' : '') + '</small></a>';
+  const horseCard = (h) => '<a class="horse-card" href="#horse/' + h.id + '">' + sprite(h,'stand') + foalBadge(h) + '<strong>' + esc(h.name) +
+    '</strong><small>' + esc(breedName(h.breed)) + (h.type === 'Pony' ? '' : ' · ' + h.type) + ' · Lv ' + horseLevel(h) + (h.id === state.active ? ' · Active' : '') + '</small><small>' + esc(coatLabel(h)) + '</small></a>';
   return back('stable','Horses') + '<h1>Your herd</h1>' + (state.shetlandAdopted ? '' :
     '<section class="panel pony-adoption"><div><h2>Shetland Pony</h2><p>One pony is available to join your herd.</p></div><button data-action="adopt-shetland">Adopt pony</button></section>') + '<label>Sort <select id="herd-sort">' +
     choice('arrival','Arrival',sort) + choice('level','Level',sort) + choice('name','Name',sort) + '</select></label>' +
@@ -153,14 +156,14 @@ export function horseView(state, horse) {
   const parents = horse.parents.map(id => state.horses.find(h => h.id === id) || state.ancestors?.[id]).filter(Boolean);
   const children = state.horses.filter(h => h.parents.includes(horse.id));
   const related = (h) => state.horses.some(p => p.id === h.id) ? '<a href="#horse/' + h.id + '">' + esc(h.name) + '</a>' : esc(h.name);
-  return back('herd','Herd') + '<section class="hero"><div><h1>' + esc(horse.name) + '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · ' +
-    horse.sex + ' · ' + horse.coat + '</p><p>Level ' + horseLevel(horse) + ' · ' + Math.floor(horse.xp) + ' XP</p></div>' +
+  return back('herd','Herd') + '<section class="hero"><div>' + foalBadge(horse) + '<h1>' + esc(horse.name) + '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · ' +
+    horse.sex + ' · ' + esc(coatLabel(horse)) + '</p><p>Level ' + horseLevel(horse) + ' · ' + Math.floor(horse.xp) + ' XP</p></div>' +
     '<div class="hero-pony">' + sprite(horse,'stand') + '</div></section>' + statsView(horse) +
     '<section class="panel"><h2>Family record</h2><p>Parents · ' + (parents.map(related).join(', ') || 'Unknown') +
     '</p><p>Foals · ' + (children.map(related).join(', ') || 'None yet') + '</p>' +
     (horse.carriedBreed ? '<p>Breed genes · ' + esc(breedName(horse.breed)) + ' / ' + esc(breedName(horse.carriedBreed)) + '</p>' : '') + '</section>' +
     '<form id="rename-form" class="panel row"><label>Name <input name="name" maxlength="25" required value="' +
-    esc(horse.name) + '"></label><button>Rename</button></form><div class="row"><button data-action="feed-horse">Feed a treat</button>' +
+    esc(horse.name) + '"></label><button>Rename</button><button type="button" class="secondary" data-action="suggest-name">Suggest a name</button></form><div class="row"><button data-action="feed-horse">Feed a treat</button>' +
     (horse.place === 'pen' ? '<button data-action="activate" ' + (state.active === horse.id ? 'disabled' : '') +
     '>Set active</button>' : '') + '<button class="secondary" data-action="move-horse">' +
     (horse.place === 'stable' ? 'Move to Pen' : 'Move to Stable storage') + '</button>' +
@@ -168,10 +171,10 @@ export function horseView(state, horse) {
 }
 export function breedingView(state) {
   const mares = state.horses.filter(h => h.sex === 'Mare'), stallions = state.horses.filter(h => h.sex === 'Stallion');
-  const option = h => choice(h.id, h.name + ' · ' + breedName(h.breed) + ' · ' + typeName(h) + ' · ' + h.coat);
+  const option = h => choice(h.id, h.name + ' · ' + breedName(h.breed) + ' · ' + typeName(h) + ' · ' + coatLabel(h));
   const guide = '<details class="panel"><summary>Breed and coat inheritance</summary>' +
     '<p>Pair Silver Bay or Silver Dapple parents for a chance at Russian Blue in a magical foal. Pair two Russian Blues, or Russian Blue with Blue, for a chance at Blue.</p>' +
-    '<p>Two different magical colors can blend. Green mixes are especially rare.</p>' +
+    '<p>Foals usually copy a parent’s visible coat or blend the two. Small shade variations and magical colors can still appear. Green mixes are especially rare.</p>' +
     '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p></details>';
   return back('stable','Horses') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
     '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
@@ -189,7 +192,7 @@ export function catchView(location, herd, selected, state) {
     '" style="--wild-x:' + (5 + (i%3)*30) + '%;--wild-y:' + (21 + Math.floor(i/3)*34 + i%2*6) + '%;--wild-delay:' + (-i*1.17) +
     's">' + sprite(horse,'stand') + '<small>' + esc(breedName(horse.breed)) + (horse.type === 'Pony' ? '' : ' · ' + horse.type) + '</small></button>').join('') +
     '</div><div class="row"><button class="secondary" data-action="visit-again">Visit again</button></div>' +
-    (selected ? '<section class="panel"><h2>' + esc(breedName(selected.breed)) + ' · ' + selected.coat + '</h2><p>' + selected.sex + ' · ' + typeName(selected) +
+    (selected ? '<section class="panel"><h2>' + esc(breedName(selected.breed)) + ' · ' + esc(coatLabel(selected)) + '</h2><p>' + selected.sex + ' · ' + typeName(selected) +
     '</p><div class="row"><button data-action="catch-horse">Offer a treat</button><span>' + state.treats + ' treats available</span></div></section>' :
     '<p class="detail">Tap a horse to approach it.</p>');
 }

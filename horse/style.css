@@ -140,3 +140,6 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 .pose-preview .pony{width:min(100%,72px)}
 .pose-preview small{color:var(--muted);font-size:.72rem}
 .daily-quest{margin-top:1rem}
+
+.foal-badge{display:inline-flex;align-items:center;padding:.15rem .5rem;border-radius:.5rem;background:#f2deaa;color:#473311;font-size:.72rem;font-weight:750}
+.hero .foal-badge{margin-bottom:.35rem}

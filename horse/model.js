@@ -1,6 +1,6 @@
-import {coatShade, createCoat, inheritCoat, normalizeCoat, validCoat, validGenes, wildCoat} from './coats.js?v=02194';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02195';
 
-export const VERSION = 4;
+export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
 export const TYPES = ['Pony', 'Unicorn', 'Pegasus', 'Alicorn'];
 export const BREEDS = ['Shetland', 'Arabian', 'Haflinger', 'Clydesdale'];
@@ -32,19 +32,33 @@ export const typeName = horse => horse.type === 'Pony'
 export const activeHorse = state => state.horses.find(h => h.place === 'pen' && h.id === state.active) ||
   state.horses.find(h => h.place === 'pen') || null;
 
+const horseNames = [
+  'Ash', 'Aspen', 'Atlas', 'Birch', 'Bramble', 'Briar', 'Breeze', 'Brook', 'Cedar',
+  'Comet', 'Copper', 'Dawn', 'Dove', 'Echo', 'Ember', 'Fern', 'Flint', 'Frost',
+  'Hazel', 'Indigo', 'Ivory', 'Juniper', 'Lark', 'Laurel', 'Maple', 'Meadow', 'Mica',
+  'Mist', 'Moss', 'Nova', 'Onyx', 'Opal', 'Pebble', 'Rain', 'Reed', 'Ridge',
+  'River', 'Rowan', 'Sable', 'Sage', 'Sequoia', 'Solstice', 'Sorrel', 'Sparrow',
+  'Storm', 'Tansy', 'Thistle', 'Vale', 'Wren', 'Yarrow',
+];
+export function randomHorseName(horses = [], rng = Math.random) {
+  const used = new Set(horses.map(horse => horse.name.toLowerCase()));
+  const available = horseNames.filter(name => !used.has(name.toLowerCase()));
+  return pick(available,rng);
+}
+
 export function newHorse(type = 'Pony', name, rng = Math.random) {
   const temperament = randomInt(0, 100, rng);
   const breed = pick(BREEDS, rng);
   const color = createCoat(wildCoat(rng),rng);
   return {
-    id: uid(), type, name:name ?? breedName(breed), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
+    id: uid(), type, name:name ?? randomHorseName([],rng), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
     training: Object.fromEntries(STATS.map(key => [key, 0])),
     temperament, xp: 0, parents: [], place: 'pen',
   };
 }
 export function freshState() {
-  const starter = {...newHorse(), ...createCoat('Dapple Gray'), name:'Haflinger', breed:'Haflinger', place:'pen'};
+  const starter = {...newHorse(), ...createCoat('Dapple Gray'), breed:'Haflinger', place:'pen'};
   return {
     version: VERSION, horses: [starter], active: starter.id, treats: 3, coins: 0, tasks: [],
     lists: {work: ['Shift', 'Closing'], personal: ['Personal', 'Goals']},
@@ -80,13 +94,31 @@ function migrateV3(raw) {
     name: h.name === 'Shetland' && h.breed === 'Shetland' ? breedName(h.breed) : h.name,
   }))};
 }
+function migrateV4(raw) {
+  if (!Array.isArray(raw.horses)) return raw;
+  const originals = raw.horses.map(horse => horse.coat === 'Silver Dapple'
+    ? {...horse,shade:createCoat('Silver Dapple',() => .5).shade} : horse);
+  const known = new Map(originals.map(horse => [horse.id,horse]));
+  const gray = new Set(['Dapple Gray','Blue Roan','Silver Dapple','Russian Blue','Black']);
+  const brown = new Set(['Bay','Dark Bay','Chestnut']);
+  const horses = originals.map(horse => {
+    if (!brown.has(horse.coat) || horse.parents?.length !== 2) return horse;
+    const parents = horse.parents.map(id => known.get(id));
+    return parents.every(parent => parent && gray.has(parent.coat)) ?
+      {...horse,...blendCoats(...parents)} : horse;
+  });
+  const discovered = Array.isArray(raw.discovered) ?
+    [...new Set([...raw.discovered,...horses.map(horse => horse.type + '|' + horse.coat)])] : raw.discovered;
+  return {...raw,version:5,horses,discovered};
+}
 export function loadState(raw) {
   if (raw?.version === 1) raw = migrateV1(raw);
   if (raw?.version === 2) raw = migrateV2(raw);
   if (raw?.version === 3) raw = migrateV3(raw);
+  if (raw?.version === 4) raw = migrateV4(raw);
   if (!raw || raw.version !== VERSION) throw new Error('Unsupported horse save version.');
   if (!Array.isArray(raw.horses) || !raw.horses.length || !raw.horses.every(h =>
-    TYPES.includes(h.type) && validCoat(h.coat) && validGenes(h.genes) &&
+    TYPES.includes(h.type) && validCoat(h.coat) && validCoatMix(h.coatMix) && validGenes(h.genes) &&
     (h.carriedBreed == null || (BREEDS.includes(h.carriedBreed) && h.carriedBreed !== h.breed)) &&
     /^[a-z0-9-]+$/i.test(h.id) && CAPACITY[h.place] &&
     STATS.every(key => Number.isFinite(h.potential?.[key]) && Number.isFinite(h.training?.[key]))))
@@ -114,11 +146,14 @@ export function hiddenStats(h) {
   return {recovery: (agility + s.speed) / 2, waterEntry: (s.speed + s.swim) / 2};
 }
 export const horseLevel = (h) => 1 + Math.floor(Math.sqrt((h.xp || 0) / 30));
+export const isFoal = horse => horse.foal === true && horseLevel(horse) < 3;
 export const space = (state, place) => CAPACITY[place] - state.horses.filter(h => h.place === place).length;
 export function addHorse(state, horse) {
   const place = ['pen', 'stable'].find(p => space(state, p) > 0);
   if (!place) return false;
   horse.place = place;
+  if (state.horses.some(h => h.name.toLowerCase() === horse.name.toLowerCase()))
+    horse.name = randomHorseName(state.horses);
   state.horses.push(horse);
   state.active = activeHorse(state)?.id || null;
   const entry = horse.type + '|' + horse.coat;
@@ -158,9 +193,7 @@ export function breed(a, b, rng = Math.random) {
   foal.parents = [a.id, b.id];
   foal.foal = true;
   Object.assign(foal,inheritBreed(a,b,rng));
-  foal.name = breedName(foal.breed);
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
-  foal.shade = coatShade(foal.coat, rng);
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);
     foal.potential[key] = clamp(randomInt(...values, rng) + randomInt(-2, 2, rng), 1, 120);

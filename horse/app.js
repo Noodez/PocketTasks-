@@ -1,10 +1,10 @@
-import {createCoat, wildCoat} from './coats.js?v=02194';
-import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, typeName,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02194';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02194';
-import {GAMES, makeGame, playMove} from './games.js?v=02194';
+import {createCoat, wildCoat} from './coats.js?v=02195';
+import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02195';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02195';
+import {GAMES, makeGame, playMove} from './games.js?v=02195';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02194';
+  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02195';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -321,6 +321,8 @@ function relocateHorse(horse, release = false) {
   if (release) open('herd');
   else render();
 }
+const arrivalPlace = horse => horse.place === 'stable' ? 'Stable storage' : 'the Pen';
+
 function approachHorse() {
   const pony = wild?.selected;
   if (!pony) return;
@@ -333,7 +335,7 @@ function approachHorse() {
     addHorse(state,pony);
     save();
     open('horse/' + pony.id);
-    tell(pony.name + ' joined your herd.');
+    tell(pony.name + ' joined ' + arrivalPlace(pony) + '.');
   } else { save(); render(); tell('The ' + typeName(pony).toLowerCase() + ' wandered off.'); }
 }
 function exportSave() {
@@ -393,10 +395,15 @@ document.addEventListener('click', event => {
     }
     case 'adopt-shetland': {
       if (state.shetlandAdopted) return;
-      const shetland = {...newHorse(), ...createCoat('Bay'), breed:'Shetland', name:breedName('Shetland')};
+      const shetland = {...newHorse(), ...createCoat('Bay'), breed:'Shetland'};
       if (!addHorse(state,shetland)) return tell('Make room in your herd to adopt the Shetland Pony.');
       state.shetlandAdopted = true;
-      save(); tell('Shetland Pony joined your herd.'); return open('horse/' + shetland.id);
+      save(); tell(shetland.name + ' joined ' + arrivalPlace(shetland) + '.'); return open('horse/' + shetland.id);
+    }
+    case 'suggest-name': {
+      const field = document.querySelector('#rename-form input[name="name"]');
+      if (field) { field.value = randomHorseName(state.horses); field.focus(); }
+      return;
     }
     case 'move-horse': return relocateHorse(horseById(arg));
     case 'release': return relocateHorse(horseById(arg),true);
@@ -475,7 +482,7 @@ document.addEventListener('submit', async event => {
         const foal = breed(horseById(fd.get('mare')),horseById(fd.get('stallion')));
         if (!foal) throw new Error('Choose two eligible horses. Parents, offspring and siblings cannot be paired.');
         addHorse(state,foal);
-        save(); tell(foal.name + ' joined your herd as a foal.'); return open('horse/' + foal.id);
+        save(); tell(foal.name + ' was born and joined ' + arrivalPlace(foal) + '.'); return open('horse/' + foal.id);
       }
       case 'train-form': {
         const focus = fd.get('focus');
