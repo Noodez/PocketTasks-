@@ -1,0 +1,218 @@
+import {BREEDS, CAPACITY, COATS, LOCATIONS, STAT_NAMES, TYPES, dateKey, esc, horseLevel, taskBudget,
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js';
+import {RANKS, TRAINING} from './course.js';
+import {GAMES, gameView} from './games.js';
+
+import {artStyle} from './art.js';
+
+const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
+  stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
+export function sprite(horse, pose = 'forward') {
+  const [x,y] = poseCells[pose];
+  const breed = (horse.breed || 'Haflinger').toLowerCase();
+  const foal = horse.foal && horseLevel(horse) < 3;
+  const art = breed + '-' + horse.type.toLowerCase() + '-' + (foal ? 'foal' : 'adult');
+  const {image, key} = artStyle(art,horse.shade);
+  return '<span class="pony' + (foal ? ' foal' : '') + '" data-pony-art="' + key +
+    '" style="--pony-image:' + image + ';--pose-x:' + (x/3)*100 + '%;--pose-y:' + y*100 +
+    '%" aria-hidden="true"></span>';
+}
+export function appCard(route, icon, title, description) {
+  return '<a class="app-card" href="#' + route + '"><span class="app-icon" aria-hidden="true">' + icon +
+    '</span><strong>' + title + '</strong><small>' + description + '</small></a>';
+}
+export const back = (route, label) => '<a class="back" href="#' + route + '">‹ ' + label + '</a>';
+export const choice = (value, label, selected) => '<option value="' + esc(value) + '"' +
+  (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
+
+export function statsView(horse) {
+  const stats = statsOf(horse);
+  return '<div class="stat-grid">' + Object.entries(STAT_NAMES).map(([key,label]) =>
+    '<div><span>' + label + '</span><strong>' + stats[key] + '</strong></div>').join('') + '</div>';
+}
+export function stableHome(state, horse) {
+  return '<section class="hero"><div><p class="eyebrow">Your stable</p><h1>' + esc(horse.name) +
+    '</h1><p>' + horse.type + ' · Level ' + horseLevel(horse) + '</p><a class="button secondary" href="#horse/' + horse.id +
+    '">View horse</a></div><div class="hero-pony">' + sprite(horse) + '</div></section><div class="app-grid">' +
+    appCard('catch','♧','Catch-a-Horse','Explore the wild') + appCard('herd','⌂','Herd','Pen and stable') +
+    appCard('breed','♡','Breeding','Pair horses and raise foals') + appCard('fun','⚑','Training & races','Practice and compete') + '</div>';
+}
+export const tasksHome = state => '<h1>Tasks</h1><div class="app-grid">' +
+  appCard('work','▤','Work Tasks','Shift checklists and routines') +
+  appCard('personal','✓','Personal Tasks & Goals','Habits, projects and milestones') +
+  appCard('rewards','✦','Rewards','Brain games, breaks and movement') + '</div>' + dailyQuest(state);
+function dailyQuest(state) {
+  const daily = state.daily?.date === dateKey() ? state.daily : {count:0, claimed:false};
+  const count = Math.min(daily.count,3);
+  return '<section class="panel daily-quest"><h2>Daily quest</h2><p>Complete three tasks today · ' +
+    count + ' / 3</p><button class="secondary" data-action="daily-quest"' +
+    (count < 3 || daily.claimed ? ' disabled' : '') + '>' + (daily.claimed ? 'Claimed' : 'Claim 3 treats') + '</button></section>';
+}
+export const utilitiesHome = () => '<h1>Utilities</h1><div class="app-grid">' +
+  appCard('settings','⚙','Settings','Display and reminders') +
+  appCard('collection','▦','Collection','Discovered horses and coats') +
+  appCard('save','⇅','Save data','Export or import progress') + '</div>';
+
+export function taskList(state, group, currentList) {
+  const label = group === 'work' ? 'Work Tasks' : 'Personal Tasks & Goals';
+  const tasks = state.tasks.filter(t => t.group === group && (!currentList || t.list === currentList));
+  const now = new Date();
+  const cards = tasks.map(t => ({t, progress:taskProgress(t, now)}))
+    .sort((a,b) => (Number((a.progress.count || 0) >= a.t.target) - Number((b.progress.count || 0) >= b.t.target)))
+    .map(({t,progress}) => {
+      const enabled = taskDue(t, now) && taskPeriod(t, now) !== null, count = progress.count || 0;
+      const details = [t.list, t.kind === 'goal' ? 'Goal' : '', t.repeat === 'once' ? '' :
+        ({daily:'Daily', weekdays:'Selected days', interval:'Every ' + t.every + ' days', shift:'Hourly during shift'})[t.repeat],
+        t.dueDate ? 'Due ' + t.dueDate : '', t.reminder ? 'Reminder ' + t.reminder : ''].filter(Boolean);
+      return '<article class="panel"><div class="row spread"><h2>' + esc(t.title) + '</h2><button class="secondary small" data-action="task-edit" data-id="' +
+        t.id + '">Edit</button></div><p class="detail">' + esc(details.join(' · ')) + '</p>' +
+        (t.notes ? '<p class="notes">' + esc(t.notes) + '</p>' : '') +
+        (t.steps.length ? '<ul class="checks">' + t.steps.map((step,i) => '<li><label><input type="checkbox" data-step="' + i +
+          '" data-id="' + t.id + '"' + ((progress.steps || []).includes(i) ? ' checked' : '') + (!enabled ? ' disabled' : '') +
+          '> ' + esc(step) + '</label></li>').join('') + '</ul>' : '') +
+        '<div class="row"><button data-action="task-done" data-id="' + t.id + '"' + (!enabled || count >= t.target ? ' disabled' : '') +
+        '>' + (count >= t.target ? 'Completed' : t.target === 1 ? 'Complete' : 'Log one · ' + count + '/' + t.target) +
+        '</button>' + (t.target === 1 && !progress.started && count === 0 ? '<button class="secondary" data-action="task-start" data-id="' +
+        t.id + '"' + (!enabled ? ' disabled' : '') + '>Start small</button>' : '') +
+        '<span class="detail">' + taskBudget(t) + ' treats ' + (t.repeat === 'shift' ? 'per shift' : 'total') + '</span></div></article>';
+    });
+  return back('tasks','Tasks') + '<h1>' + label + '</h1><div class="row">' +
+    '<label>List <select id="list-filter">' + choice('', 'All lists', currentList) +
+    state.lists[group].map(l => choice(l,l,currentList)).join('') + '</select></label>' +
+    '<button data-action="task-edit">New task</button></div><form id="list-form" class="list-entry">' +
+    '<label>New list <input name="name" required maxlength="35"></label><button class="secondary">Add list</button></form>' +
+    (cards.join('') || '<p class="empty">This list is ready for its first task.</p>');
+}
+export function taskEditor(state, group, task, currentList) {
+  const t = task || {title:'', kind:'task', notes:'', steps:[], difficulty:2, avoidance:0, repeat:'once',
+    target:1, start:dateKey(), dueDate:'', reminder:'', from:16, to:23, every:7, weekdays:[1,2,3,4,5],
+    list:currentList || state.lists[group][0]};
+  const ratings = ['Very easy','Easy','Normal','Hard','Very hard'].map((l,i) => choice(i,l,t.difficulty)).join('');
+  const avoidance = ['Ready','A little','Putting it off','Really avoiding it','Stuck on it']
+    .map((l,i) => choice(i,l,t.avoidance)).join('');
+  return '<dialog open class="task-editor"><form id="task-form"><h2>' + (task ? 'Edit task' : 'New task') + '</h2>' +
+    '<label>Task name<input name="title" required maxlength="100" value="' + esc(t.title) + '"></label>' +
+    '<div class="form-grid"><label>List<select name="list">' + state.lists[group].map(l => choice(l,l,t.list)).join('') +
+    '</select></label><label>Type<select name="kind">' + choice('task','Task',t.kind) + choice('goal','Goal',t.kind) +
+    '</select></label><label>Difficulty<select name="difficulty">' + ratings + '</select></label>' +
+    '<label>How much are you putting it off?<select name="avoidance">' + avoidance + '</select></label>' +
+    '<label>Repeats<select name="repeat">' + Object.entries({once:'Never',daily:'Daily', weekdays:'Selected weekdays',
+      interval:'Every N days',shift:'Every hour during shift'}).map(([k,l]) => choice(k,l,t.repeat)).join('') + '</select></label>' +
+    '<label>Completions per period<input name="target" type="number" min="1" max="100" value="' + t.target + '"></label>' +
+    '<label>Start date<input name="start" type="date" value="' + esc(t.start) + '"></label>' +
+    '<label>Due date<input name="dueDate" type="date" value="' + esc(t.dueDate) + '"></label>' +
+    '<label>Reminder time<input name="reminder" type="time" value="' + esc(t.reminder) + '"></label>' +
+    '<label data-schedule="interval">Repeat every (days)<input name="every" type="number" min="1" max="365" value="' + t.every + '"></label>' +
+    '<label data-schedule="shift">Shift starts (hour)<input name="from" type="number" min="0" max="23" value="' + t.from + '"></label>' +
+    '<label data-schedule="shift">Shift ends (hour, 24 = midnight)<input name="to" type="number" min="1" max="24" value="' + t.to + '"></label></div>' +
+    '<fieldset data-schedule="shift weekdays"><legend>Days</legend>' +
+    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,i) => '<label><input name="weekdays" value="' + i + '" type="checkbox"' +
+      (t.weekdays.includes(i) ? ' checked' : '') + '> ' + day + '</label>').join('') + '</fieldset>' +
+    '<label>Notes<textarea name="notes" maxlength="800">' + esc(t.notes) + '</textarea></label>' +
+    '<label>Subtasks or milestones (one per line)<textarea name="steps" maxlength="1000">' + esc(t.steps.join('\n')) + '</textarea></label>' +
+    '<output id="reward-quote"></output><div class="row"><button>Save task</button><button type="button" class="secondary" data-action="task-close">Cancel</button>' +
+    (task ? '<button type="button" class="secondary" data-action="task-delete" data-id="' + task.id + '">Delete</button>' : '') +
+    '</div></form></dialog>';
+}
+
+export function rewardsView(state, game) {
+  if (game) return '<button class="link" data-action="games-back">‹ Rewards</button><section class="panel game">' + gameView(game) + '</section>';
+  return back('tasks','Tasks') + '<h1>Rewards</h1><h2>Brain games</h2><div class="game-list">' +
+    Object.entries(GAMES).map(([key,label]) => {
+      const tier = state.games[key]?.rating || 1;
+      return '<article class="panel"><h3>' + label + '</h3><p class="detail">Difficulty ' + tier +
+        ' / 1,000</p><div class="row"><button data-action="game" data-key="' + key + '">Play</button>' +
+        (tier > 1 ? '<button class="secondary" data-action="game" data-key="' + key + '" data-easy="yes">Easier round</button>' : '') +
+        '</div></article>';
+    }).join('') + '</div><h2>Reset & movement</h2><div class="game-list">' +
+    [['reset','Take a quiet minute','Set your work down and take a minute to pause.'],
+      ['stretch','Stretch break','Try a brief stretch or walk that feels comfortable.'],
+      ['reflect','One good thing','Think of one thing that went okay today.']].map(([id,title,copy]) =>
+      '<article class="panel"><h3>' + title + '</h3><p>' + copy + '</p><button class="secondary" data-action="break-done" data-id="' + id +
+      '"' + (state.activity?.[id] === dateKey() ? ' disabled' : '') + '>' +
+      (state.activity?.[id] === dateKey() ? 'Completed today' : 'Done · 1 treat') + '</button></article>').join('') + '</div>';
+}
+
+export function herdView(state, sort) {
+  const horseCard = (h) => '<a class="horse-card" href="#horse/' + h.id + '">' + sprite(h) + '<strong>' + esc(h.name) +
+    '</strong><small>' + h.type + ' · Lv ' + horseLevel(h) + (h.id === state.active ? ' · Active' : '') + '</small></a>';
+  return back('stable','Horses') + '<h1>Your herd</h1><label>Sort <select id="herd-sort">' +
+    choice('arrival','Arrival',sort) + choice('level','Level',sort) + choice('name','Name',sort) + '</select></label>' +
+    ['stable','pen'].map(place => {
+      const horses = state.horses.filter(h => h.place === place);
+      if (sort === 'level') horses.sort((a,b) => b.xp - a.xp);
+      if (sort === 'name') horses.sort((a,b) => a.name.localeCompare(b.name));
+      return '<h2>' + (place === 'stable' ? 'Stable' : 'Pen') + ' <small>' + horses.length + ' / ' + CAPACITY[place] +
+        '</small></h2><div class="horse-grid">' + (horses.map(horseCard).join('') || '<p class="empty">There’s room for a horse here.</p>') + '</div>';
+    }).join('');
+}
+export function horseView(state, horse) {
+  if (!horse) return herdView(state, 'arrival');
+  const parents = horse.parents.map(id => state.horses.find(h => h.id === id) || state.ancestors?.[id]).filter(Boolean);
+  const children = state.horses.filter(h => h.parents.includes(horse.id));
+  const related = (h) => state.horses.some(p => p.id === h.id) ? '<a href="#horse/' + h.id + '">' + esc(h.name) + '</a>' : esc(h.name);
+  return back('herd','Herd') + '<section class="hero"><div><h1>' + esc(horse.name) + '</h1><p>' + horse.type + ' · ' +
+    horse.sex + ' · ' + horse.coat + ' · ' + esc(horse.breed || 'Haflinger') + '</p><p>Level ' + horseLevel(horse) + ' · ' + Math.floor(horse.xp) + ' XP</p></div>' +
+    '<div class="hero-pony">' + sprite(horse) + '</div></section>' + statsView(horse) +
+    '<section class="panel"><h2>Family record</h2><p>Parents · ' + (parents.map(related).join(', ') || 'Unknown') +
+    '</p><p>Foals · ' + (children.map(related).join(', ') || 'None yet') + '</p></section>' +
+    '<form id="rename-form" class="panel row"><label>Name <input name="name" maxlength="25" required value="' +
+    esc(horse.name) + '"></label><button>Rename</button></form><div class="row"><button data-action="feed-horse">Feed a treat</button>' +
+    (horse.place === 'stable' ? '<button data-action="activate" ' + (state.active === horse.id ? 'disabled' : '') +
+    '>Set active</button>' : '') + '<button class="secondary" data-action="move-horse">' +
+    (horse.place === 'stable' ? 'Move to pen' : 'Move to stable') + '</button>' +
+    (state.horses.length > 1 ? '<button class="secondary danger" data-action="release">Set free</button>' : '') + '</div>';
+}
+export function breedingView(state) {
+  const mares = state.horses.filter(h => h.sex === 'Mare'), stallions = state.horses.filter(h => h.sex === 'Stallion');
+  const option = h => choice(h.id, h.name + ' · ' + h.type + ' · ' + h.coat + ' · ' + (h.breed || 'Haflinger'));
+  return back('stable','Horses') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
+    '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
+    (mares.length && stallions.length ? '<form id="breed-form"><div class="form-grid"><label>Mare<select name="mare">' +
+      mares.map(option).join('') + '</select></label><label>Stallion<select name="stallion">' + stallions.map(option).join('') +
+      '</select></label></div><button>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>';
+}
+export function catchView(location, herd, selected, state) {
+  if (!location) return back('stable','Horses') + '<h1>Catch-a-Horse</h1><div class="app-grid">' +
+    Object.keys(LOCATIONS).map((name,i) => appCard('catch/' + name, ['♣','✿','≈'][i],name,
+      ['Quiet woodland clearing','Open grasslands','Reeds and shallow water'][i])).join('') + '</div>';
+  return back('catch','Locations') + '<h1>' + esc(location) + '</h1><div class="clearing ' + location.toLowerCase() +
+    '" aria-label="Horses wandering in ' + esc(location) + '">' + herd.map((horse,i) =>
+    '<button class="wild-horse" data-action="approach" data-id="' + horse.id + '" aria-label="Approach ' + horse.type +
+    '" style="--wild-x:' + (9 + (i%3)*29) + '%;--wild-y:' + (31 + Math.floor(i/3)*40 + i%2*8) + '%;--wild-delay:' + (-i*1.17) +
+    's">' + sprite(horse,'walk') + '<small>' + horse.type + '</small></button>').join('') +
+    '</div><div class="row"><button class="secondary" data-action="visit-again">Visit again</button></div>' +
+    (selected ? '<section class="panel"><h2>' + selected.type + ' · ' + selected.coat + '</h2><p>' + selected.sex + ' · ' + esc(selected.breed) +
+    '</p><div class="row"><button data-action="catch-horse">Offer a treat</button><span>' + state.treats + ' treats available</span></div></section>' :
+    '<p class="detail">Tap a horse to approach it.</p>');
+}
+export const funView = (state, horse) => back('stable','Horses') + '<h1>Training & races</h1><p>Active horse · ' +
+  esc(horse.name) + '</p>' + statsView(horse) + '<section class="panel"><h2>Level 0 · Training</h2><form id="train-form">' +
+  '<label>Focus<select name="focus">' + TRAINING.map(key => choice(key,STAT_NAMES[key])).join('') +
+  '</select></label><button>Start training</button></form></section><section class="panel"><h2>Races</h2><div class="row">' +
+  RANKS.slice(1).map((name,i) => '<button data-action="start-race" data-rank="' + (i+1) + '"' +
+  (i > 0 && !(state.ranks[i] >= 1) ? ' disabled' : '') + '>' + name + '</button>').join('') +
+  '</div><p class="detail">Win a rank to unlock the next one.</p></section>';
+
+export function courseView(course) {
+  const terrain = course.sections.map(s => '<span class="' + s.type + '" style="flex:' + (s.end-s.start) +
+    '" title="' + s.type + '"></span>').join('');
+  return '<h1>' + RANKS[course.rank] + '</h1>' + statsView(course.racers[0].horse) +
+    '<div class="row playback" aria-label="Playback speed">' + [1,2,3,5].map(speed =>
+    '<button data-action="pace" data-speed="' + speed + '" aria-pressed="' + (speed === course.speed) + '">' + speed + '×</button>').join('') +
+    '<button class="secondary" data-action="finish-course">' + (course.rank ? 'Leave race' : 'Finish training') + '</button></div>' +
+    '<div class="course" style="--lanes:' + course.racers.length + '">' + course.racers.map((r,i) =>
+    '<div class="lane"><div class="lane-name"><b>' + (i+1) + '</b> ' + esc(r.horse.name) + '</div><div class="lane-track"><div class="terrain">' +
+    terrain + '</div>' + course.sections.map(s => '<span class="hurdle" style="left:' + s.hurdle/course.total*100 +
+    '%" title="' + esc(s.name) + '">▥</span>').join('') + '<span class="runner" id="lane-' + i +
+    '">' + sprite(r.horse,'stand') + '</span></div></div>').join('') + '</div><p id="course-status" class="detail">Ready</p>';
+}
+export function resultView(result) {
+  return back('fun','Training & races') + '<section class="panel"><h1>' +
+    (result.rank ? 'Finished #' + result.place : 'Training finished') + '</h1><p>' +
+    result.distance + ' m · +' + result.xp + ' horse XP · +' + result.coins + ' coins</p>' +
+    (result.gain ? '<p>+' + result.gain + ' ' + STAT_NAMES[result.focus] + '</p>' : '') +
+    '<p>' + esc(result.events.slice(0, 8).reverse().join(' · ')) + '</p><div class="row">' +
+    '<a class="button" href="#fun">Continue</a><button class="secondary" data-action="feed-result"' +
+    (result.fed ? ' disabled' : '') + '>Feed ' + esc(result.horse.name) + ' a treat</button></div></section>';
+}

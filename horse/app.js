@@ -1,0 +1,501 @@
+import {BREEDS, COATS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, addHorse, breed, clamp, coatShade, dateKey, esc,
+  freshState, loadState, pick, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js';
+import {GAMES, makeGame, playMove} from './games.js';
+import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
+  sprite, stableHome, taskEditor, taskList, tasksHome, utilitiesHome} from './views.js';
+
+const app = document.querySelector('#app');
+const dock = document.querySelector('#dock');
+const notice = document.querySelector('#notice');
+let state;
+let loadIssue = '';
+try {
+  const data = localStorage.getItem(STORE);
+  state = data ? loadState(JSON.parse(data)) : freshState();
+} catch {
+  state = freshState();
+  loadIssue = 'This browser has unreadable horse data. Import a backup to restore it.';
+}
+const homeRoutes = ['tasks','stable','utilities'];
+let groupList = {work:'', personal:''};
+let editor = null, game = null, course = null, result = null, wild = null, herdSort = 'arrival';
+let noticeTimer;
+let previewHorse = {type:'Pony', breed:'Haflinger', coat:'Snow', shade:coatShade('Snow')};
+const page = () => (location.hash.slice(1) || 'stable').split('/');
+const active = () => state.horses.find(h => h.id === state.active) || state.horses[0];
+const horseById = id => state.horses.find(h => h.id === id);
+const open = route => { if (location.hash !== '#' + route) location.hash = route; else render(); };
+const getEditor = () => document.getElementById('task-form');
+
+function tell(message) {
+  notice.textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6200);
+}
+function save() {
+  if (loadIssue) { tell(loadIssue); return; }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); }
+  catch { tell('Progress could not save in this browser. Export a backup from Utilities.'); }
+}
+function addTreats(amount) {
+  state.treats += amount;
+  save();
+  tell('+' + amount + ' pony ' + (amount === 1 ? 'treat' : 'treats'));
+}
+
+function render() {
+  const [route,arg] = page();
+  const section = ['tasks','work','personal','rewards'].includes(route) ? 'tasks' :
+    ['utilities','settings','collection','save'].includes(route) ? 'utilities' : 'stable';
+  dock.querySelectorAll('a').forEach(a => {
+    if (a.hash === '#' + section) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  });
+  document.querySelector('#wallet').textContent = state.treats + ' treats · ' + state.coins + ' coins';
+  document.body.classList.toggle('reduce-motion', !state.settings.motion);
+  switch (route) {
+    case 'tasks': app.innerHTML = tasksHome(state); break;
+    case 'work': case 'personal':
+      app.innerHTML = taskList(state,route,groupList[route]) +
+        (editor ? taskEditor(state,route,editor.task,groupList[route]) : '');
+      if (editor) syncTaskEditor();
+      break;
+    case 'rewards': app.innerHTML = rewardsView(state,game); break;
+    case 'herd': app.innerHTML = herdView(state,herdSort); break;
+    case 'horse': app.innerHTML = horseView(state,horseById(arg)); break;
+    case 'breed': app.innerHTML = breedingView(state); break;
+    case 'catch':
+      if (Object.hasOwn(LOCATIONS,arg) && wild?.location !== arg) wild = {location:arg, herd:visitLocation(arg)};
+      app.innerHTML = Object.hasOwn(LOCATIONS,arg) ? catchView(arg,wild.herd,wild.selected,state) : catchView();
+      break;
+    case 'fun': app.innerHTML = funView(state,active()); break;
+    case 'course': app.innerHTML = course ? courseView(course) : funView(state,active()); break;
+    case 'results': app.innerHTML = result ? resultView(result) : funView(state,active()); break;
+    case 'utilities': app.innerHTML = utilitiesHome(); break;
+    case 'settings':
+      app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +
+        '<label>Trainer name<input name="name" maxlength="30" value="' + esc(state.settings.name) +
+        '"></label><label><input name="motion" type="checkbox"' + (state.settings.motion ? ' checked' : '') +
+        '> Animate horses in the clearing</label><label><input name="reminders" type="checkbox"' +
+        (state.settings.reminders ? ' checked' : '') + '> Show task reminders while Pocket Stable is open</label><button>Save settings</button></form>';
+      break;
+    case 'collection':
+      app.innerHTML = back('utilities','Utilities') + '<h1>Collection</h1><div class="horse-grid">' +
+        state.discovered.map(entry => {
+          const [type,coat] = entry.split('|');
+          return '<article class="horse-card">' + sprite({type,coat}) + '<strong>' + esc(type) +
+            '</strong><small>' + esc(coat) + '</small></article>';
+        }).join('') + '</div><section class="panel coat-preview"><h2>Sprite preview</h2>' +
+        '<div class="form-grid"><label>Type<select id="preview-type">' +
+        TYPES.map(type => choice(type,type,previewHorse.type)).join('') +
+        '</select></label><label>Breed<select id="preview-breed">' +
+        BREEDS.map(breed => choice(breed,breed,previewHorse.breed)).join('') +
+        '</select></label><label><input type="checkbox" id="preview-foal"' +
+        (previewHorse.foal ? ' checked' : '') + '> Foal</label><button data-action="random-color">Roll a color</button></div>' +
+        '<p class="detail">' + previewHorse.coat + '</p><div class="pose-preview">' +
+        Object.entries({forward:'Forward',stand:'Stand',walk:'Walk',run:'Run',stride:'Stride',jump:'Jump',strokeA:'Stroke A',strokeB:'Stroke B'})
+        .map(([pose,label]) => '<div>' + sprite(previewHorse,pose) + '<small>' + label + '</small></div>').join('') +
+        '</div></section>';
+      break;
+    case 'save':
+      app.innerHTML = back('utilities','Utilities') + '<h1>Save data</h1><section class="panel"><p>Progress saves in this browser. Keep a copy to move your herd or restore it later.</p>' +
+        '<button data-action="export">Export horse save</button><form id="import-form"><label>Import a horse save<input name="file" type="file" accept=".json,application/json" required></label>' +
+        '<button class="secondary">Import</button></form></section>';
+      break;
+    default: app.innerHTML = stableHome(state,active());
+  }
+}
+function syncTaskEditor() {
+  const form = getEditor();
+  if (!form) return;
+  const repeat = form.elements.repeat.value;
+  form.querySelectorAll('[data-schedule]').forEach(el => {
+    el.hidden = !el.dataset.schedule.split(' ').includes(repeat);
+  });
+  const inputs = form.elements;
+  const quote = taskBudget({repeat, difficulty:+inputs.difficulty.value, avoidance:+inputs.avoidance.value,
+    target:Math.max(1,+inputs.target.value), from:+inputs.from.value, to:+inputs.to.value});
+  form.querySelector('#reward-quote').textContent = quote + ' pony treats ' + (repeat === 'shift' ? 'per shift' : 'on completion');
+}
+function taskFromForm(form, group) {
+  const fd = new FormData(form), old = editor.task;
+  const schedule = {
+    repeat:fd.get('repeat'), every:clamp(Number(fd.get('every')) || 1, 1, 365),
+    from:clamp(Number(fd.get('from')), 0, 23), to:clamp(Number(fd.get('to')), 1, 24),
+    weekdays:fd.getAll('weekdays').map(Number), start:fd.get('start') || dateKey(),
+  };
+  if (['weekdays','shift'].includes(schedule.repeat) && !schedule.weekdays.length) throw new Error('Choose at least one day.');
+  if (schedule.repeat === 'shift' && schedule.to === schedule.from) throw new Error('Choose different shift start and end hours.');
+  const title = fd.get('title').trim();
+  if (!title) throw new Error('Enter a task name.');
+  return {
+    ...schedule, id:old?.id || uid(), group, list:fd.get('list'), title, kind:fd.get('kind'),
+    notes:fd.get('notes').trim(), steps:fd.get('steps').split('\n').map(s => s.trim()).filter(Boolean),
+    target:clamp(Number(fd.get('target')) || 1, 1, 100), dueDate:fd.get('dueDate'), reminder:fd.get('reminder'),
+    difficulty:Number(fd.get('difficulty')), avoidance:Number(fd.get('avoidance')), progress:old?.progress || {},
+  };
+}
+function completeTask(id, starting) {
+  const t = state.tasks.find(task => task.id === id);
+  const period = t && taskPeriod(t);
+  if (!t || !period || !taskDue(t)) return;
+  const progress = t.progress[period] ??= {};
+  const count = progress.count || 0;
+  if (count >= t.target || (starting && (count || progress.started))) return;
+  const total = taskBudget(t);
+  const hour = (new Date().getHours() - t.from + 24) % 24;
+  const payout = t.repeat === 'shift' ? Math.floor(total * (hour+1) / shiftHours(t)) -
+    Math.floor(total * hour / shiftHours(t)) : total;
+  if (starting) progress.started = true;
+  else progress.count = count + 1;
+  const targetAward = starting ? 1 : Math.max(1, Math.floor(payout * progress.count / t.target));
+  const award = Math.max(0,targetAward - (progress.paid || 0));
+  progress.paid = (progress.paid || 0) + award;
+  if (!starting && progress.count === t.target) {
+    if (state.daily?.date !== dateKey()) state.daily = {date:dateKey(), count:0, claimed:false};
+    state.daily.count++;
+  }
+  if (award) addTreats(award);
+  else { save(); tell('Progress saved'); }
+  render();
+}
+function checkReminders() {
+  if (!state.settings.reminders || document.hidden || notice.textContent) return;
+  const now = new Date();
+  const time = [now.getHours(),now.getMinutes()].map(n => String(n).padStart(2,'0')).join(':');
+  const task = state.tasks.find(t => taskPeriod(t,now) && taskDue(t,now) &&
+    (taskProgress(t,now).count || 0) < t.target &&
+    (t.repeat === 'shift' ? now.getMinutes() === Number((t.reminder || '00:00').slice(-2)) : t.reminder === time) &&
+    (t.repeat !== 'once' || (t.dueDate || t.start) === dateKey(now)) &&
+    !reminded.has(t.id + dateKey(now) + time));
+  if (task) {
+    reminded.add(task.id + dateKey(now) + time);
+    tell('Task reminder · ' + task.title);
+  }
+}
+const reminded = new Set();
+
+function showMemory(round) {
+  round.phase = 'show';
+  if (round.key === 'trail') {
+    round.sequence.forEach((tile,i) => setTimeout(() => {
+      if (game !== round) return;
+      round.lit = tile;
+      render();
+      setTimeout(() => {
+        if (game === round && round.phase === 'show' && round.lit === tile) { round.lit = -1; render(); }
+      }, Math.round(round.flashMs * .8));
+    }, i * round.flashMs));
+  }
+  render();
+  const duration = round.key === 'trail' ? round.sequence.length * round.flashMs : round.flashMs * 3.2;
+  setTimeout(() => {
+    if (game !== round) return;
+    round.phase = 'play';
+    render();
+  }, duration);
+}
+function finishGame() {
+  if (!game || game.phase !== 'play') return;
+  const progress = state.games[game.key] ??= {rating:1, clears:0};
+  progress.clears++;
+  if (game.rating === progress.rating) {
+    const gain = progress.clears % 4 === 0 && !game.misses ? 4 : 1;
+    progress.rating = clamp(progress.rating + gain,1,1000);
+  }
+  game.phase = 'done';
+  addTreats(1);
+  render();
+}
+function gameAction(index) {
+  if (!game) return;
+  const round = game;
+  const outcome = playMove(round,index);
+  if (outcome === 'win') return finishGame();
+  if (outcome === 'wrong' || outcome === 'show-again' || outcome === 'hide-pair') game.misses++;
+  if (outcome === 'wrong') tell('Try another choice.');
+  if (outcome === 'show-again') showMemory(round);
+  if (outcome === 'hide-pair') setTimeout(() => {
+    if (game !== round) return;
+    round.moves = [];
+    render();
+  }, 660);
+  render();
+}
+
+function beginCourse(rank, focus) {
+  const horse = active();
+  if (horse.place !== 'stable') return tell('Move this horse to the stable before entering a course.');
+  if (rank > 1 && !state.ranks[rank-1]) return;
+  course = makeCourse(horse,rank,focus);
+  result = null;
+  open('course');
+  let previous = performance.now();
+  const current = course;
+  function animate(now) {
+    if (course !== current) return;
+    tickCourse(current,(now-previous)/1000);
+    previous = now;
+    for (const [i,racer] of current.racers.entries()) {
+      const node = document.getElementById('lane-' + i);
+      const pose = racePose(racer,current.time);
+      if (!node) continue;
+      if (node.dataset.pose !== pose) {
+        node.innerHTML = sprite(racer.horse,pose);
+        node.dataset.pose = pose;
+      }
+      node.style.left = 3 + 91 * racer.distance / current.total + '%';
+      node.style.setProperty('--lift',(racer.jump ? -15*Math.sin(Math.PI*racer.jump/.55) : 0) + 'px');
+    }
+    const status = document.getElementById('course-status');
+    if (status) {
+      const latest = Math.floor(current.racers[0].distance) + ' / ' + current.total + ' m · ' +
+        (current.events[0] || 'On course');
+      if (status.textContent !== latest) status.textContent = latest;
+    }
+    if (current.done) finishCourse();
+    else requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+function finishCourse() {
+  if (!course) return;
+  const {rank,focus,events} = course, horse = course.racers[0].horse;
+  const {place,distance} = courseResult(course);
+  let xp = Math.round(distance * (1 + horse.temperament / 250) * (rank ? 1.12 : 1));
+  const coins = distance ? Math.round(distance / (rank && place === 1 ? 5 : 12)) : 0;
+  let gain = 0;
+  if (!rank && distance >= 20) {
+    const old = horse.training[focus];
+    const effort = Math.round(distance / (45 + horse.temperament / 2));
+    horse.training[focus] = Math.max(old, Math.min(statCap(horse) - horse.potential[focus],old + effort));
+    gain = horse.training[focus] - old;
+  }
+  if (rank && place === 1) {
+    state.wins++;
+    state.ranks[rank] = (state.ranks[rank] || 0) + 1;
+  }
+  horse.xp += xp;
+  state.coins += coins;
+  result = {rank,focus,place,distance,xp,coins,gain,horse,events};
+  course = null;
+  save();
+  open('results');
+}
+function relocateHorse(horse, release = false) {
+  if (!horse) return;
+  const next = horse.place === 'stable' ? 'pen' : 'stable';
+  if (!release && space(state,next) <= 0) return tell('The ' + next + ' is full.');
+  if (release && (state.horses.length <= 1 || !confirm('Set ' + horse.name + ' free?'))) return;
+  if (release) {
+    state.ancestors ??= {};
+    state.ancestors[horse.id] = {id:horse.id, name:horse.name, type:horse.type};
+    state.horses = state.horses.filter(h => h !== horse);
+  } else horse.place = next;
+  if (state.active === horse.id && (release || next === 'pen'))
+    state.active = (state.horses.find(h => h.place === 'stable') || state.horses[0]).id;
+  save();
+  if (release) open('herd');
+  else render();
+}
+function approachHorse() {
+  const pony = wild?.selected;
+  if (!pony) return;
+  if (state.treats < 1) return tell('Earn a pony treat from the Tasks screen first.');
+  if (!space(state,'pen') && !space(state,'stable')) return tell('Your pen and stable are full.');
+  state.treats--;
+  wild.herd = wild.herd.filter(h => h !== pony);
+  wild.selected = null;
+  if (Math.random() < (pony.type === 'Pony' ? .85 : .65)) {
+    pony.name = pony.type;
+    addHorse(state,pony);
+    save();
+    open('horse/' + pony.id);
+    tell(pony.name + ' joined your herd.');
+  } else { save(); render(); tell('The ' + pony.type.toLowerCase() + ' wandered off.'); }
+}
+function exportSave() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:'application/json'}));
+  const link = Object.assign(document.createElement('a'),{href:url,download:'pocket-stable-horse-save.json'});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),60000);
+}
+
+document.addEventListener('click', event => {
+  const tile = event.target.closest('[data-move]');
+  if (tile) return gameAction(+tile.dataset.move);
+  const button = event.target.closest('[data-action]');
+  if (!button || button.disabled) return;
+  const {action,id,key,rank,speed,easy} = button.dataset;
+  const [route,arg] = page();
+  switch (action) {
+    case 'task-edit':
+      editor = {task:state.tasks.find(t => t.id === id)};
+      render();
+      getEditor()?.elements.title.focus();
+      return;
+    case 'task-close': editor = null; break;
+    case 'task-delete':
+      if (!confirm('Delete this task?')) return;
+      state.tasks = state.tasks.filter(t => t.id !== id); editor = null; save(); break;
+    case 'task-done': return completeTask(id,false);
+    case 'task-start': return completeTask(id,true);
+    case 'game':
+      if (!Object.hasOwn(GAMES,key)) return;
+      game = makeGame(key, Math.max(1,(state.games[key]?.rating || 1) - (easy ? 50 : 0))); break;
+    case 'games-back': game = null; break;
+    case 'daily-quest':
+      if (state.daily?.date !== dateKey() || state.daily.count < 3 || state.daily.claimed) return;
+      state.daily.claimed = true; addTreats(3); break;
+    case 'game-start': if (game?.phase === 'ready') return showMemory(game); return;
+    case 'game-check':
+      if (game?.phase !== 'play' || game.key !== 'memory') return;
+      if (game.sequence.length === game.moves.length && game.moves.every(i => game.sequence.includes(i))) return finishGame();
+      game.misses++; game.moves = []; showMemory(game); return;
+    case 'break-done':
+      state.activity ??= {};
+      if (state.activity[id] === dateKey()) return;
+      state.activity[id] = dateKey(); addTreats(1); break;
+    case 'approach': wild.selected = wild.herd.find(h => h.id === id); break;
+    case 'visit-again': wild = null; break;
+    case 'catch-horse': return approachHorse();
+    case 'activate': {
+      const h = horseById(arg);
+      if (h?.place === 'stable') { state.active = h.id; save(); open('stable'); return; }
+      break;
+    }
+    case 'feed-horse': {
+      const horse = horseById(arg);
+      if (!horse || state.treats < 1) return tell('You need a pony treat.');
+      state.treats--; horse.xp += 5; save(); tell('+5 horse XP'); break;
+    }
+    case 'move-horse': return relocateHorse(horseById(arg));
+    case 'release': return relocateHorse(horseById(arg),true);
+    case 'start-race': return beginCourse(Number(rank));
+    case 'pace':
+      if (!course || ![1,2,3,5].includes(Number(speed))) return;
+      course.speed = Number(speed);
+      button.parentElement.querySelectorAll('[data-speed]').forEach(b =>
+        b.setAttribute('aria-pressed',String(b === button)));
+      return;
+    case 'finish-course':
+      if (course?.rank) { course = null; open('fun'); return; }
+      return finishCourse();
+    case 'feed-result':
+      if (!result || result.fed || state.treats < 1) return tell('You need a pony treat.');
+      result.fed = true; state.treats--; result.horse.xp += 5; save(); tell('+5 horse XP'); break;
+    case 'random-color': {
+      const coat = pick(COATS);
+      previewHorse = {...previewHorse, coat, shade:coatShade(coat)};
+      break;
+    }
+    case 'export': return exportSave();
+    default: return;
+  }
+  render();
+});
+
+document.addEventListener('change', event => {
+  const el = event.target;
+  const [route] = page();
+  if (el.id === 'list-filter') { groupList[route] = el.value; render(); }
+  if (el.id === 'preview-type') { previewHorse.type = el.value; render(); }
+  if (el.id === 'preview-breed') { previewHorse.breed = el.value; render(); }
+  if (el.id === 'preview-foal') { previewHorse.foal = el.checked; render(); }
+  if (el.id === 'herd-sort') { herdSort = el.value; render(); }
+  if (el.form?.id === 'task-form') syncTaskEditor();
+  if (el.hasAttribute('data-step')) {
+    const t = state.tasks.find(task => task.id === el.dataset.id), period = t && taskPeriod(t);
+    if (!t || !period || !taskDue(t)) return;
+    const data = t.progress[period] ??= {};
+    const index = +el.dataset.step;
+    const steps = new Set(data.steps || []);
+    if (el.checked) steps.add(index); else steps.delete(index);
+    data.steps = [...steps];
+    if (el.checked && !data.started && !data.count) completeTask(t.id,true);
+    else save();
+  }
+});
+
+document.addEventListener('submit', async event => {
+  event.preventDefault();
+  const [route,arg] = page();
+  const form = event.target, fd = new FormData(form);
+  try {
+    switch (form.id) {
+      case 'task-form': {
+        const task = taskFromForm(form,route);
+        state.tasks = [task,...state.tasks.filter(t => t.id !== task.id)];
+        editor = null;
+        break;
+      }
+      case 'list-form': {
+        const name = fd.get('name').trim();
+        if (!name || state.lists[route].includes(name)) throw new Error('Choose a new list name.');
+        state.lists[route].push(name);
+        groupList[route] = name;
+        break;
+      }
+      case 'rename-form': {
+        const horse = horseById(arg), name = fd.get('name').trim();
+        if (!horse || !name) return;
+        horse.name = name;
+        break;
+      }
+      case 'breed-form': {
+        if (!space(state,'pen') && !space(state,'stable')) throw new Error('Your herd is full.');
+        const foal = breed(horseById(fd.get('mare')),horseById(fd.get('stallion')));
+        if (!foal) throw new Error('Choose two eligible horses. Parents, offspring and siblings cannot be paired.');
+        addHorse(state,foal);
+        save(); tell('A ' + foal.type.toLowerCase() + ' foal joined your herd.'); return open('horse/' + foal.id);
+      }
+      case 'train-form': {
+        const focus = fd.get('focus');
+        if (STATS.includes(focus)) beginCourse(0,focus);
+        return;
+      }
+      case 'settings-form':
+        state.settings = {name:fd.get('name').trim(), motion:fd.has('motion'), reminders:fd.has('reminders')};
+        break;
+      case 'import-form': {
+        const imported = loadState(JSON.parse(await fd.get('file').text()));
+        if (!confirm('Replace this browser’s herd and tasks with the imported save?')) return;
+        state = imported; loadIssue = ''; result = null; wild = null; game = null; break;
+      }
+      default: return;
+    }
+    save(); render();
+  } catch (error) { tell(error.message || 'Could not complete that action.'); }
+});
+
+window.addEventListener('hashchange', () => {
+  const [route] = page();
+  if (route !== 'course') course = null;
+  if (route !== 'rewards') game = null;
+  editor = null;
+  render(); window.scrollTo(0,0);
+});
+let swipe;
+app.addEventListener('touchstart', e => {
+  swipe = homeRoutes.includes(page()[0]) && e.touches.length === 1 ? [e.touches[0].clientX,e.touches[0].clientY] : null;
+},{passive:true});
+let lastSwipe = 0;
+app.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const [x,y] = swipe, end = e.changedTouches[0];
+  swipe = null;
+  if (Math.abs(end.clientX - x) < 55 || Math.abs(end.clientY - y) > 42) return;
+  const next = homeRoutes[homeRoutes.indexOf(page()[0]) + (end.clientX < x ? 1 : -1)];
+  if (next) { lastSwipe = performance.now(); open(next); }
+},{passive:true});
+app.addEventListener('click', e => {
+  if (lastSwipe && performance.now() - lastSwipe < 350) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+},true);
+
+setInterval(checkReminders,15000);
+render();
+save();
