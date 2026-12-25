@@ -82,9 +82,15 @@ export function appearanceFor(horse){
   }
   return p;
 }
-export function inheritAppearance(a,b,rng=Math.random){
+export function inheritAppearance(a,b,rng=Math.random,breed){
   const pa=appearanceFor(a),pb=appearanceFor(b);
   const result={};
+  // A mutated body template follows its parent when that parent's breed is expressed.
+  // Normal breed throwbacks retain their original profile.
+  if(breed){
+    const matched=[a,b].filter(p=>p.breed===breed);
+    result.body=matched.length?appearanceFor(matched.length===1?matched[0]:matched[rng()<.5?0:1]).body:getDefaultProfile(breed).body;
+  }
   for(const k of TRAIT_SLOTS){const parent=rng()<.5?a:b,p=parent===a?pa:pb;result[k]=p[k]??null;if(k==='pattern'&&Number.isInteger(parent.appearance?.patternSeed))result.patternSeed=parent.appearance.patternSeed>>>0;}
   return result;
 }

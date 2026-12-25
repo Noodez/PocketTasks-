@@ -1,4 +1,4 @@
-# Wild Bloodlines — alpha.02.20.1
+# Wild Bloodlines — alpha.02.20.2
 
 Two recolorable PNG atlases for Pocket Stable. The cells have true binary alpha, neutral white/gray source art, and right-facing side profiles. Body shells have no ears, manes, tails, horns, humps, or wings. The renderer attaches those modules when composing a creature.
 
@@ -14,3 +14,11 @@ The six authored positions are idle, stand, run, swim, stride and jump; the lega
 The body atlas uses flat pixel-art frames with piecewise anatomical scaling, so extreme shapes may still need visual adjustment. Coat markings are generated and clipped to each body pose; the first-pass anatomical maps are not hand-authored exact per-limb UV maps. Trait placement is intended to be tested with the Hybrids preview.
 
 Hybrids is preview-only. Choose or randomize two parents and reroll offspring with those parents. Flag a hybrid to show a copyable report with parents, trait choices, shade, pattern seed and numeric genes, which are also stored in the current browser (last 20 flags). Reports do not alter the player's herd or economy. Existing save version 5 remains supported: absent or invalid numeric gene fields use conservative defaults or bounded values; absent appearance slots use breed defaults, and intentional null slots remain null.
+
+## Spontaneous genetic mutations (alpha.02.20.2)
+
+Each creature has 35 independent, inherited mutation rates: 17 morphology genes, body template and nine appearance slots, six potential stats, temperament, and coat. All values are stored as percentages, with a minimum of **0.0001%**, maximum **0.05%**, and legacy default **0.005%** per locus per birth. New founders receive log-uniform rates; offspring inherit each between their parents' values on a logarithmic scale. Rates are bounded and restored for old saves without changing the save version.
+
+After ordinary inheritance, each locus rolls once at its inherited rate / 100. A successful mutation changes the inherited value within its legal bounds and records the locus, before and after values, exact probability, and whether it was simulated. Numeric changes can be positive or negative. Categorical mutations can add, remove, or exchange an available trait; a coat mutation selects a different natural coat. Existing magical-form and magical-coat rules are unchanged. Mutation rates and birth records are available in the creature's genetic details and Hybrids flag reports. The displayed aggregate chance is the probability of at least one independent mutation among the 35 loci (not an additional roll).
+
+Hybrids offers a clearly marked test-only simulation that forces a single mutation on the currently generated hybrid without changing parents, other genes, the real breeding odds, or the player's saved herd. Each simulation starts from the original offspring, not from the previous simulation. Normal Randomize hybrid continues to use real spontaneous mutation probabilities.

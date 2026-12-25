@@ -1,4 +1,4 @@
-import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02201';
+import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02202';
 
 export const RANKS = ['Training', 'Rookie', 'Challenger', 'Elite'];
 export const TRAINING = ['speed', 'endurance', 'acceleration', 'power', 'form', 'swim'];

@@ -1,5 +1,6 @@
-import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02201';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02201';
+import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02202';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02202';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations} from './mutations.js?v=02202';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -54,12 +55,12 @@ export function newHorse(type = 'Pony', name, rng = Math.random, selectedBreed) 
   const temperament = randomInt(0, 100, rng);
   const breed = BREEDS.includes(selectedBreed) ? selectedBreed : pick(BREEDS, rng);
   const color = createCoat(wildCoat(rng),rng);
-  return normalizedHorseAppearance({
+  return normalizeMutationData(normalizedHorseAppearance({
     id: uid(), type, name:name ?? randomHorseName([],rng), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
     training: Object.fromEntries(STATS.map(key => [key, 0])),
-    temperament, xp: 0, parents: [], place: 'pen', morphology:rollMorphology(rng),
-  });
+    temperament, xp: 0, parents: [], place: 'pen', morphology:rollMorphology(rng),mutationRates:rollMutationRates(rng),
+  }));
 }
 export function freshState() {
   const starter = {...newHorse('Pony',undefined,Math.random,'Haflinger'), ...createCoat('Dapple Gray'), place:'pen'};
@@ -139,7 +140,7 @@ export function loadState(raw) {
       }) || !raw.games || !raw.settings ||
       ![raw.treats, raw.coins, raw.wins].every(value => Number.isFinite(value) && value >= 0))
     throw new Error('This save has incomplete progress records.');
-  const normalized={...raw,horses:raw.horses.map(normalizedHorseAppearance),ranks:raw.ranks || {}};
+  const normalized={...raw,horses:raw.horses.map(h=>normalizeMutationData(normalizedHorseAppearance(h))),ranks:raw.ranks || {}};
   return {...normalized,active:activeHorse(normalized)?.id || null};
 }
 export const statCap = (h) => 90 + Math.round(.3 * h.temperament);
@@ -198,14 +199,15 @@ export function breed(a, b, rng = Math.random) {
   foal.parents = [a.id, b.id];
   foal.foal = true;
   Object.assign(foal,inheritBreed(a,b,rng));
-  foal.appearance=inheritAppearance(a,b,rng);
+  foal.appearance=inheritAppearance(a,b,rng,foal.breed);
   foal.morphology=inheritMorphology(a,b,rng);
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);
     foal.potential[key] = clamp(randomInt(...values, rng) + randomInt(-2, 2, rng), 1, 120);
   }
-  return normalizedHorseAppearance(foal);
+  foal.mutationRates=inheritMutationRates(a,b,rng);
+  return applyMutations(normalizedHorseAppearance(foal),rng);
 }
 export function visitLocation(location, rng = Math.random) {
   const weights = LOCATIONS[location];

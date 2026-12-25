@@ -24,7 +24,7 @@ const coats = {
   Orchid:             {body:[184,108,183], points:[120,63,123], hue:300, lineage:'Silver Dapple'},
   Rose:               {body:[213,109,143], points:[148,62,94], hue:333, lineage:'Chestnut'},
 };
-const founders = Object.keys(coats).filter(coat => coats[coat].weight);
+export const NATURAL_COATS = Object.keys(coats).filter(coat => coats[coat].weight);
 const spectrum = Object.entries(coats).filter(([,coat]) => Number.isFinite(coat.hue));
 const silverCoats = ['Silver Bay','Silver Dapple'];
 const blueLine = ['Russian Blue','Blue'];
@@ -44,7 +44,7 @@ function alleles(coat) {
 }
 export function wildCoat(rng = Math.random) {
   let roll = rng()*100;
-  return founders.find(coat => (roll -= coats[coat].weight) < 0) || 'Bay';
+  return NATURAL_COATS.find(coat => (roll -= coats[coat].weight) < 0) || 'Bay';
 }
 function inheritGene(a,b,rng) {
   return [a[Math.floor(rng()*2)], b[Math.floor(rng()*2)]].sort().join('');
@@ -123,3 +123,4 @@ export function validGenes(genes) {
     ['AA','Aa','aa'].includes(genes[1]) && [0,1,2].includes(genes[2]) &&
     [null,undefined,'gray','roan','silver'].includes(genes[3]);
 }
+

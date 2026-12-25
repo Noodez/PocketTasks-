@@ -1,10 +1,11 @@
-import {coatLabel} from './coats.js?v=02201';
+import {coatLabel} from './coats.js?v=02202';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02202';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02201';
-import {RANKS, TRAINING} from './course.js?v=02201';
-import {GAMES, gameView} from './games.js?v=02201';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02202';
+import {RANKS, TRAINING} from './course.js?v=02202';
+import {GAMES, gameView} from './games.js?v=02202';
 
-import {artStyle} from './art.js?v=02201';
+import {artStyle} from './art.js?v=02202';
 
 export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
   stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
@@ -154,12 +155,16 @@ export function horseView(state, horse) {
   const parents = horse.parents.map(id => state.horses.find(h => h.id === id) || state.ancestors?.[id]).filter(Boolean);
   const children = state.horses.filter(h => h.parents.includes(horse.id));
   const related = (h) => state.horses.some(p => p.id === h.id) ? '<a href="#horse/' + h.id + '">' + esc(h.name) + '</a>' : esc(h.name);
+  const mutationName=k=>k.replaceAll('.',' · ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
+  const mutationPanel='<details class="panel"><summary>Genetic mutation rates</summary><p>Chance of at least one spontaneous mutation in a birth with these gene rates: '+mutationChanceLabel(anyMutationChance(horse))+'. Individual gene rates are inherited and range from '+MUTATION_RATE_SCHEMA.min+'% to '+MUTATION_RATE_SCHEMA.max+'%.</p>'+
+    (horse.mutations?.length?'<h3>Mutations at birth</h3>'+horse.mutations.map(e=>'<p>'+esc(mutationName(e.gene))+': '+esc(e.before??'None')+' → '+esc(e.after??'None')+'</p>').join(''):'<p>No recorded mutations at birth.</p>')+
+    '<div class="mutation-rate-list">'+Object.entries(mutationRatesFor(horse)).map(([k,p])=>'<div><span>'+esc(mutationName(k))+'</span><strong>'+mutationChanceLabel(p)+'</strong></div>').join('')+'</div></details>';
   return back('herd','Herd') + '<section class="hero"><div>' + foalBadge(horse) + '<h1>' + esc(horse.name) + '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · ' +
     horse.sex + ' · ' + esc(coatLabel(horse)) + '</p><p>Level ' + horseLevel(horse) + ' · ' + Math.floor(horse.xp) + ' XP</p></div>' +
     '<div class="hero-pony">' + sprite(horse,'stand') + '</div></section>' + statsView(horse) +
     '<section class="panel"><h2>Family record</h2><p>Parents · ' + (parents.map(related).join(', ') || 'Unknown') +
     '</p><p>Foals · ' + (children.map(related).join(', ') || 'None yet') + '</p>' +
-    (horse.carriedBreed ? '<p>Breed genes · ' + esc(breedName(horse.breed)) + ' / ' + esc(breedName(horse.carriedBreed)) + '</p>' : '') + '</section>' +
+    (horse.carriedBreed ? '<p>Breed genes · ' + esc(breedName(horse.breed)) + ' / ' + esc(breedName(horse.carriedBreed)) + '</p>' : '') + '</section>' + mutationPanel +
     '<form id="rename-form" class="panel row"><label>Name <input name="name" maxlength="25" required value="' +
     esc(horse.name) + '"></label><button>Rename</button><button type="button" class="secondary" data-action="suggest-name">Suggest a name</button></form><div class="row"><button data-action="feed-horse">Feed a treat</button>' +
     (horse.place === 'pen' ? '<button data-action="activate" ' + (state.active === horse.id ? 'disabled' : '') +
@@ -173,7 +178,7 @@ export function breedingView(state) {
   const guide = '<details class="panel"><summary>Breed and coat inheritance</summary>' +
     '<p>Pair Silver Bay or Silver Dapple parents for a chance at Russian Blue in a magical foal. Pair two Russian Blues, or Russian Blue with Blue, for a chance at Blue.</p>' +
     '<p>Foals usually copy a parent’s visible coat or blend the two. Small shade variations and magical colors can still appear. Green mixes are especially rare.</p>' +
-    '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p></details>';
+    '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p><p>Each inherited mutation rate gives its gene a small independent chance of spontaneous change. These rates are separate from normal inherited variation and existing magical lineage rules.</p></details>';
   return back('stable','Creatures') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
     '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
     (mares.length && stallions.length ? '<form id="breed-form"><div class="form-grid"><label>Mare<select name="mare">' +
