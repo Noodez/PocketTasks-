@@ -1,9 +1,10 @@
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02195';
+import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02200';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02200';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
 export const TYPES = ['Pony', 'Unicorn', 'Pegasus', 'Alicorn'];
-export const BREEDS = ['Shetland', 'Arabian', 'Haflinger', 'Clydesdale'];
+export const BREEDS = BREED_NAMES;
 export const STAT_NAMES = {
   speed: 'Run speed', endurance: 'Endurance', acceleration: 'Acceleration',
   power: 'Jump power', form: 'Jump form', swim: 'Swim speed',
@@ -26,9 +27,12 @@ export const dayNumber = (key) => Date.parse(key + 'T00:00:00Z') / 86400000;
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
 
-export const breedName = breed => breed === 'Shetland' ? 'Shetland Pony' : breed || 'Haflinger';
-export const typeName = horse => horse.type === 'Pony'
-  ? (horse.breed === 'Shetland' ? 'Pony' : 'Horse') : horse.type;
+export const breedName = profileName;
+export const typeName = horse => horse.type !== 'Pony' ? horse.type :
+  horse.breed==='Shetland'||horse.breed==='Icelandic'?'Pony':
+  BREEDS.indexOf(horse.breed)<18?'Horse':BREEDS.indexOf(horse.breed)<22?'Equine':
+  BREEDS.indexOf(horse.breed)<29?'Deer':BREEDS.indexOf(horse.breed)<38?'Antelope':
+  BREEDS.indexOf(horse.breed)<43?'Camelid':'Giraffid';
 export const activeHorse = state => state.horses.find(h => h.place === 'pen' && h.id === state.active) ||
   state.horses.find(h => h.place === 'pen') || null;
 
@@ -46,19 +50,19 @@ export function randomHorseName(horses = [], rng = Math.random) {
   return pick(available,rng);
 }
 
-export function newHorse(type = 'Pony', name, rng = Math.random) {
+export function newHorse(type = 'Pony', name, rng = Math.random, selectedBreed) {
   const temperament = randomInt(0, 100, rng);
-  const breed = pick(BREEDS, rng);
+  const breed = BREEDS.includes(selectedBreed) ? selectedBreed : pick(BREEDS, rng);
   const color = createCoat(wildCoat(rng),rng);
-  return {
+  return normalizedHorseAppearance({
     id: uid(), type, name:name ?? randomHorseName([],rng), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
     training: Object.fromEntries(STATS.map(key => [key, 0])),
-    temperament, xp: 0, parents: [], place: 'pen',
-  };
+    temperament, xp: 0, parents: [], place: 'pen', morphology:rollMorphology(rng),
+  });
 }
 export function freshState() {
-  const starter = {...newHorse(), ...createCoat('Dapple Gray'), breed:'Haflinger', place:'pen'};
+  const starter = {...newHorse('Pony',undefined,Math.random,'Haflinger'), ...createCoat('Dapple Gray'), place:'pen'};
   return {
     version: VERSION, horses: [starter], active: starter.id, treats: 3, coins: 0, tasks: [],
     lists: {work: ['Shift', 'Closing'], personal: ['Personal', 'Goals']},
@@ -135,7 +139,8 @@ export function loadState(raw) {
       }) || !raw.games || !raw.settings ||
       ![raw.treats, raw.coins, raw.wins].every(value => Number.isFinite(value) && value >= 0))
     throw new Error('This save has incomplete progress records.');
-  return {...raw, ranks:raw.ranks || {}, active:activeHorse(raw)?.id || null};
+  const normalized={...raw,horses:raw.horses.map(normalizedHorseAppearance),ranks:raw.ranks || {}};
+  return {...normalized,active:activeHorse(normalized)?.id || null};
 }
 export const statCap = (h) => 90 + Math.round(.3 * h.temperament);
 export const statsOf = (h) => Object.fromEntries(STATS.map(key =>
@@ -193,12 +198,14 @@ export function breed(a, b, rng = Math.random) {
   foal.parents = [a.id, b.id];
   foal.foal = true;
   Object.assign(foal,inheritBreed(a,b,rng));
+  foal.appearance=inheritAppearance(a,b,rng);
+  foal.morphology=inheritMorphology(a,b,rng);
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);
     foal.potential[key] = clamp(randomInt(...values, rng) + randomInt(-2, 2, rng), 1, 120);
   }
-  return foal;
+  return normalizedHorseAppearance(foal);
 }
 export function visitLocation(location, rng = Math.random) {
   const weights = LOCATIONS[location];
@@ -237,3 +244,4 @@ export function taskPeriod(t, date = new Date()) {
   return dateKey(date);
 }
 export const taskProgress = (t, date = new Date()) => t.progress[taskPeriod(t, date)] || {};
+

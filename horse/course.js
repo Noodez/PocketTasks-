@@ -1,4 +1,4 @@
-import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02195';
+import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02200';
 
 export const RANKS = ['Training', 'Rookie', 'Challenger', 'Elite'];
 export const TRAINING = ['speed', 'endurance', 'acceleration', 'power', 'form', 'swim'];
@@ -97,3 +97,4 @@ export function courseResult(course) {
     distance: Math.round(player.distance),
   };
 }
+

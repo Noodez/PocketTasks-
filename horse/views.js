@@ -1,19 +1,17 @@
-import {coatLabel} from './coats.js?v=02195';
+import {coatLabel} from './coats.js?v=02200';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02195';
-import {RANKS, TRAINING} from './course.js?v=02195';
-import {GAMES, gameView} from './games.js?v=02195';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02200';
+import {RANKS, TRAINING} from './course.js?v=02200';
+import {GAMES, gameView} from './games.js?v=02200';
 
-import {artStyle} from './art.js?v=02195';
+import {artStyle} from './art.js?v=02200';
 
 export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
   stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
 export function sprite(horse, pose = 'forward') {
   const [x,y] = poseCells[pose];
-  const breed = (horse.breed || 'Haflinger').toLowerCase();
   const foal = isFoal(horse);
-  const art = breed + '-' + horse.type.toLowerCase() + '-' + (foal ? 'foal' : 'adult');
-  const {image, key} = artStyle(art,horse.coat,horse.shade,horse.coatMix);
+  const {image, key} = artStyle(horse);
   return '<span class="pony' + (foal ? ' foal' : '') + '" data-pony-art="' + key +
     '" style="--pony-image:' + image + ';--pose-x:' + (x/3)*100 + '%;--pose-y:' + y*100 +
     '%" aria-hidden="true"></span>';
@@ -36,8 +34,8 @@ export function stableHome(state, horse) {
     '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · Level ' + horseLevel(horse) + '</p><a class="button secondary" href="#horse/' + horse.id +
     '">View horse</a></div><div class="hero-pony">' + sprite(horse,'stand') + '</div></section>' :
     '<section class="panel"><h1>Your Pen</h1><p>Bring a horse into the Pen to set your active racer.</p><a href="#herd">Open herd</a></section>') + '<div class="app-grid">' +
-    appCard('catch','♧','Catch-a-Horse','Explore the wild') + appCard('herd','⌂','Herd','Pen party and Stable storage') +
-    appCard('breed','♡','Breeding','Pair horses and raise foals') + appCard('fun','⚑','Training & races','Practice and compete') + '</div>';
+    appCard('catch','♧','Catch-a-Creature','Explore the wild') + appCard('herd','⌂','Herd','Pen party and Stable storage') +
+    appCard('breed','♡','Breeding','Pair creatures and raise foals') + appCard('fun','⚑','Training & races','Practice and compete') + appCard('hybrids','✧','Hybrids','Generate and flag random hybrids') + '</div>';
 }
 export const tasksHome = state => '<h1>Tasks</h1><div class="app-grid">' +
   appCard('work','▤','Work Tasks','Shift checklists and routines') +
@@ -52,7 +50,7 @@ function dailyQuest(state) {
 }
 export const utilitiesHome = () => '<h1>Utilities</h1><div class="app-grid">' +
   appCard('settings','⚙','Settings','Display and reminders') +
-  appCard('collection','▦','Collection','Discovered horses and coats') +
+  appCard('collection','▦','Collection','Discovered creatures and coats') +
   appCard('save','⇅','Save data','Export or import progress') + '</div>';
 
 export function taskList(state, group, currentList) {
@@ -140,7 +138,7 @@ const foalBadge = horse => isFoal(horse) ? '<span class="foal-badge">Foal</span>
 export function herdView(state, sort) {
   const horseCard = (h) => '<a class="horse-card" href="#horse/' + h.id + '">' + sprite(h,'stand') + foalBadge(h) + '<strong>' + esc(h.name) +
     '</strong><small>' + esc(breedName(h.breed)) + (h.type === 'Pony' ? '' : ' · ' + h.type) + ' · Lv ' + horseLevel(h) + (h.id === state.active ? ' · Active' : '') + '</small><small>' + esc(coatLabel(h)) + '</small></a>';
-  return back('stable','Horses') + '<h1>Your herd</h1>' + (state.shetlandAdopted ? '' :
+  return back('stable','Creatures') + '<h1>Your herd</h1>' + (state.shetlandAdopted ? '' :
     '<section class="panel pony-adoption"><div><h2>Shetland Pony</h2><p>One pony is available to join your herd.</p></div><button data-action="adopt-shetland">Adopt pony</button></section>') + '<label>Sort <select id="herd-sort">' +
     choice('arrival','Arrival',sort) + choice('level','Level',sort) + choice('name','Name',sort) + '</select></label>' +
     ['pen','stable'].map(place => {
@@ -176,28 +174,28 @@ export function breedingView(state) {
     '<p>Pair Silver Bay or Silver Dapple parents for a chance at Russian Blue in a magical foal. Pair two Russian Blues, or Russian Blue with Blue, for a chance at Blue.</p>' +
     '<p>Foals usually copy a parent’s visible coat or blend the two. Small shade variations and magical colors can still appear. Green mixes are especially rare.</p>' +
     '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p></details>';
-  return back('stable','Horses') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
+  return back('stable','Creatures') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
     '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
     (mares.length && stallions.length ? '<form id="breed-form"><div class="form-grid"><label>Mare<select name="mare">' +
       mares.map(option).join('') + '</select></label><label>Stallion<select name="stallion">' + stallions.map(option).join('') +
       '</select></label></div><button>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>' + guide;
 }
 export function catchView(location, herd, selected, state) {
-  if (!location) return back('stable','Horses') + '<h1>Catch-a-Horse</h1><div class="app-grid">' +
+  if (!location) return back('stable','Creatures') + '<h1>Catch-a-Creature</h1><div class="app-grid">' +
     Object.keys(LOCATIONS).map((name,i) => appCard('catch/' + name, ['♣','✿','≈'][i],name,
       ['Quiet woodland clearing','Open grasslands','Reeds and shallow water'][i])).join('') + '</div>';
   return back('catch','Locations') + '<h1>' + esc(location) + '</h1><div class="clearing ' + location.toLowerCase() +
-    '" aria-label="Horses wandering in ' + esc(location) + '">' + herd.map((horse,i) =>
+    '" aria-label="Creatures wandering in ' + esc(location) + '">' + herd.map((horse,i) =>
     '<button class="wild-horse" data-action="approach" data-id="' + horse.id + '" aria-label="Approach ' + esc(breedName(horse.breed)) + (horse.type === 'Pony' ? '' : ' ' + horse.type) +
     '" style="--wild-x:' + (5 + (i%3)*30) + '%;--wild-y:' + (21 + Math.floor(i/3)*34 + i%2*6) + '%;--wild-delay:' + (-i*1.17) +
     's">' + sprite(horse,'stand') + '<small>' + esc(breedName(horse.breed)) + (horse.type === 'Pony' ? '' : ' · ' + horse.type) + '</small></button>').join('') +
     '</div><div class="row"><button class="secondary" data-action="visit-again">Visit again</button></div>' +
     (selected ? '<section class="panel"><h2>' + esc(breedName(selected.breed)) + ' · ' + esc(coatLabel(selected)) + '</h2><p>' + selected.sex + ' · ' + typeName(selected) +
     '</p><div class="row"><button data-action="catch-horse">Offer a treat</button><span>' + state.treats + ' treats available</span></div></section>' :
-    '<p class="detail">Tap a horse to approach it.</p>');
+    '<p class="detail">Tap a creature to approach it.</p>');
 }
-export const funView = (state, horse) => !horse ? back('stable','Horses') +
-  '<h1>Training & races</h1><p>Move a horse from Stable storage into the Pen to race.</p><a class="button" href="#herd">Open herd</a>' : back('stable','Horses') + '<h1>Training & races</h1><p>Active horse · ' +
+export const funView = (state, horse) => !horse ? back('stable','Creatures') +
+  '<h1>Training & races</h1><p>Move a horse from Stable storage into the Pen to race.</p><a class="button" href="#herd">Open herd</a>' : back('stable','Creatures') + '<h1>Training & races</h1><p>Active horse · ' +
   esc(horse.name) + '</p>' + statsView(horse) + '<section class="panel"><h2>Level 0 · Training</h2><form id="train-form">' +
   '<label>Focus<select name="focus">' + TRAINING.map(key => choice(key,STAT_NAMES[key])).join('') +
   '</select></label><button>Start training</button></form></section><section class="panel"><h2>Races</h2><div class="row">' +
@@ -245,3 +243,4 @@ export function resultView(result) {
     '<a class="button" href="#fun">Continue</a><button class="secondary" data-action="feed-result"' +
     (result.fed ? ' disabled' : '') + '>Feed ' + esc(result.horse.name) + ' a treat</button></div></section>';
 }
+
