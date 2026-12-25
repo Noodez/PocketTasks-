@@ -1,4 +1,4 @@
-# Wild Bloodlines — alpha.02.20.0
+# Wild Bloodlines — alpha.02.20.1
 
 Two recolorable PNG atlases for Pocket Stable. The cells have true binary alpha, neutral white/gray source art, and right-facing side profiles. Body shells have no ears, manes, tails, horns, humps, or wings. The renderer attaches those modules when composing a creature.
 

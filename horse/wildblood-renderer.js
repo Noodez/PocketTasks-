@@ -1,13 +1,13 @@
 // Canvas assembly of the two neutral-grayscale Wild Bloodlines atlases.
 // Compatible with Pocket Stable's existing 4x2 CSS sprite grid.
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02200';
+import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02201';
 const W=96,H=80, PAD=48, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02200',ROOT).href;
+const url=f=>new URL(f+'?v=02201',ROOT).href;
 let loading;
 export function loadWildbloodAtlas(){
   return loading??=Promise.all([fetch(url('wildblood_atlas.json')).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();}),
