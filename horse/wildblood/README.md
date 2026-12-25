@@ -1,9 +1,9 @@
-# Wild Bloodlines — alpha.02.20.3
+# Wild Bloodlines — alpha.02.20.4
 
 Two recolorable PNG atlases for Pocket Stable. The cells have true binary alpha, neutral white/gray source art, and right-facing side profiles. Body shells have no ears, manes, tails, horns, humps, or wings. The renderer attaches those modules when composing a creature.
 
 - **wildblood_bodies.png:** 1728 × 2160 px, 6 columns × 9 body-family rows, each cell 288 × 240 px. Rows: standard equine, stocky equine, slender hoofed, heavy hoofed, camelid, miniature pony, refined equine, large camel, okapi.
-- **wildblood_traits.png:** 1440 × 1296 px, 6 × 6 cells of 240 × 216 px, 36 isolated modular parts.
+- **wildblood_traits.png:** 1440 × 1296 px, 6 × 6 cells of 240 × 216 px, 36 logical modular parts plus 10 independently layered single-ear subparts.
 - **wildblood_atlas.json:** exact source rectangles, per-pose attachment coordinates, curved necklines, and trait pivot coordinates.
 - **wildblood-profiles.js:** 44 breed/species defaults, enumerated trait choices, 17 numeric genes with defaults, hard min/max and starting ranges, save normalization and inheritance.
 - **wildblood-renderer.js:** canvas compositing, grayscale palette tint, clipped procedural coat patterns, basic anatomical-zone scaling and pose-specific attachment transforms.
@@ -26,3 +26,7 @@ Hybrids offers a clearly marked test-only simulation that forces a single mutati
 ## High-detail sprite and mane pass (alpha.02.20.3)
 
 Both atlases are packed at 3× their original dimensions directly from the higher-resolution neutral source artwork, not enlarged from the old 96 × 80 game sprites. The 4×2 CSS layout and aspect ratio are unchanged, with 288 × 240-pixel composed frames (1152 × 480 output). The renderer retains continuous grayscale source shading, more delicate coat flecks, and a warmer neutral horn/antler tint. For each authored body pose the metadata now stores a sampled silhouette neckline from withers to poll. The mane source is warped along that neckline, after morphology transforms, with a small overlap so it stays attached; longer mane varieties drape across the neck. The actual hair designs are still shared across breeds. Hybrid previews are larger and use smooth downsampling; small race sprites remain pixel-art style.
+
+## Attachment and shared-outline pass (alpha.02.20.4)
+
+All 54 authored body poses now define a separate upper shoulder-blade wing root, rather than using the lower general shoulder anchor. Pegasus and the larger Alicorn wings remain open. The five logical ear designs retain their existing genetic IDs and defaults, but each has two individually packed ear sprites: the far ear renders behind the body and mane, the near ear after the mane. The two ear roots are independently mapped through the body morph transform. The renderer applies the same warm dark ink palette and a common nominal source contour width to shells and detachable traits, preserving internal shading; final contour thickness can still vary with inherited feature scale and anatomical deformation. Existing ear art was separated and repacked rather than entirely redrawn. No save schema, mutation rates, breed selection, or economy changes.
