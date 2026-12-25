@@ -1,6 +1,6 @@
-import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02202';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02202';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations} from './mutations.js?v=02202';
+import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02203';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02203';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations} from './mutations.js?v=02203';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';

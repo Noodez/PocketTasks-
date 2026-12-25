@@ -1,13 +1,14 @@
 // Canvas assembly of the two neutral-grayscale Wild Bloodlines atlases.
 // Compatible with Pocket Stable's existing 4x2 CSS sprite grid.
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02202';
-const W=96,H=80, PAD=48, SX=W+PAD*2,SY=H+PAD*2;
+import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02203';
+// Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
+const R=3,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02202',ROOT).href;
+const url=f=>new URL(f+'?v=02203',ROOT).href;
 let loading;
 export function loadWildbloodAtlas(){
   return loading??=Promise.all([fetch(url('wildblood_atlas.json')).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();}),
@@ -18,14 +19,14 @@ const lum=(d,i)=>d[i]; // Packed atlas source is strictly grayscale.
 function recolor(d,i,color){
   const v=lum(d,i);
   if(v<=42){d[i]=d[i+1]=d[i+2]=v;return;}
-  const t=clamp((v-28)/227,0,1);
-  for(let k=0;k<3;k++)d[i+k]=Math.round(28*(1-t)+color[k]*t);
+  const t=clamp((v-28)/203,0,1),highlight=clamp((v-231)/24,0,1)*.10;
+  for(let k=0;k<3;k++){const shade=28*(1-t)+color[k]*t;d[i+k]=Math.round(shade*(1-highlight)+255*highlight);}
 }
 const random=(s,i)=>{let x=(s^Math.imul(i+1,0x9e3779b1))>>>0;x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;x=Math.imul(x,0x846ca68b);return ((x^x>>>16)>>>0)/4294967296;};
 function bodyCoordinates(x,y,f){
   const a=f.anchors, r=a.rump,s=a.shoulder,c=a.crown,b=f.bounds;
   const dx=s[0]-r[0],dy=s[1]-r[1],len2=Math.max(1,dx*dx+dy*dy),u=((x-r[0])*dx+(y-r[1])*dy)/len2,
-    v=((y-r[1])*dx-(x-r[0])*dy)/Math.sqrt(len2) / Math.max(8,b[3]*.34);
+    v=((y-r[1])*dx-(x-r[0])*dy)/Math.sqrt(len2) / Math.max(8*R,b[3]*.34);
   const nx=c[0]-s[0],ny=c[1]-s[1],n2=Math.max(1,nx*nx+ny*ny);
   const neck=((x-s[0])*nx+(y-s[1])*ny)/n2;
   const leg= v>0.8 && y>Math.min(a.hoofRear[1],a.hoofFront[1])-b[3]*.28;
@@ -64,8 +65,10 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
     if(p.leg)color=mix(color,points,clamp((p.bodyY-.65)*2,.0,.75));
     if(profile.pattern)color=patternPixel(p,profile.pattern,seed,color,points,morph);
     // Preserve existing roan and dapple genetics without adding a separate colored atlas.
-    if(!profile.pattern&&p.torso&&horse.coat?.endsWith('Roan')&&random(seed,x+y*W)>.73)color=mix(color,[236,236,236],.27);
-    if(!profile.pattern&&p.torso&&horse.coat==='Dapple Gray'&&random(seed,x+y*W)>.91)color=mix(color,[238,238,238],.26);
+    // Finer, softer flecks rather than the old noisy blocks of bright pixels.
+    const grain=Math.floor(x/2)+Math.floor(y/2)*Math.ceil(W/2);
+    if(!profile.pattern&&p.torso&&horse.coat?.endsWith('Roan')&&random(seed,grain)>.72)color=mix(color,[236,236,236],.16);
+    if(!profile.pattern&&p.torso&&horse.coat==='Dapple Gray'&&random(seed,grain)>.90)color=mix(color,[238,238,238],.22);
     recolor(d,i,color);
   }
   ctx.putImageData(im,0,0);return c;
@@ -100,7 +103,8 @@ function makeWarp(f,morph){
   };
   const ax=axis(xSource,xScale,'center'),ay=axis(ySource,yScale,'end');
   const anchors=Object.fromEntries(Object.entries(f.anchors).map(([key,[px,py]])=>[key,[Math.round(ax.map(px)),Math.round(ay.map(py))]]));
-  return {frame:{...f,anchors},paint(ctx,body){
+  const neckline=f.neckline?.map(([px,py])=>[ax.map(px),ay.map(py)]);
+  return {frame:{...f,anchors,neckline},paint(ctx,body){
     ctx.imageSmoothingEnabled=false;
     for(let i=0;i<ax.src.length-1;i++)for(let j=0;j<ay.src.length-1;j++){
       const sw=ax.src[i+1]-ax.src[i],sh=ay.src[j+1]-ay.src[j];
@@ -125,6 +129,43 @@ function drawPart(ctx,atlas,f,name,color,pose,scale,attachOverride,morph){
   ctx.save();ctx.translate(PAD+anchor[0],PAD+anchor[1]);ctx.rotate(rotation*Math.PI/180);
   scale*=traitGene(part,morph,name);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,-part.pivot[0],-part.pivot[1]);ctx.restore();
 }
+// The mane is a ribbon whose roots follow the actual back of the neck.
+// Map the neutral source art's lower edge to the pose-specific crest, using
+// a smooth column warp. Long hair overlaps and hangs down the side of the neck.
+const maneEdges=new WeakMap();
+function drawMane(ctx,atlas,f,name,color,scale,morph){
+  if(!name||!f.neckline?.length)return;
+  const im=tintedPart(atlas,name,color);if(!im)return;
+  let edges=maneEdges.get(im);
+  if(!edges){
+    const d=im.getContext('2d',{willReadFrequently:true}).getImageData(0,0,im.width,im.height).data;
+    edges=Array.from({length:im.width},(_,x)=>{
+      let lo=im.height,hi=-1;
+      for(let y=0;y<im.height;y++)if(d[(y*im.width+x)*4+3]>=128){lo=Math.min(lo,y);hi=y;}
+      return [lo,hi];
+    });
+    maneEdges.set(im,edges);
+  }
+  const path=f.neckline,first=path[0],last=path.at(-1);
+  const long=name==='long-mane'||name==='curly-mane';
+  const rootFraction=name==='upright-mane'?.96:name==='short-mane'?.88:.50;
+  const start=Math.round(first[0]-(long?R*1.6:R*.45)),end=Math.round(last[0]+R*.5);
+  const width=Math.max(2,end-start+1);
+  const depth=(long?clamp(width/im.width,.88,1.22)*1.18:clamp(width/im.width,.78,1.20))*scale*morph.maneLength;
+  function crest(x){
+    let j=0;while(j<path.length-2&&path[j+1][0]<x)j++;
+    const a=path[j],b=path[j+1],q=clamp((x-a[0])/Math.max(1,b[0]-a[0]),0,1);
+    return a[1]+q*(b[1]-a[1]);
+  }
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  for(let dx=0;dx<width;dx++){
+    const sx=Math.min(im.width-1,Math.floor((dx+.5)*im.width/width)),[lo,hi]=edges[sx];if(hi<lo)continue;
+    const t=dx/Math.max(1,width-1),root=lo+(hi-lo)*rootFraction;
+    const overlap=R*(long?1.3:.7)*(1-.65*t),y=crest(start+dx)+overlap-root*depth;
+    ctx.drawImage(im,sx,0,1,im.height,PAD+start+dx,PAD+Math.round(y),1,Math.max(1,Math.round(im.height*depth)));
+  }
+  ctx.restore();
+}
 function bounds(c){
   const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data;
   let left=c.width,right=-1,top=c.height,bottom=-1;
@@ -136,11 +177,14 @@ export function composeWildblood(atlas,horse,base,points){
   const seed=Number.isInteger(horse.appearance?.patternSeed)?horse.appearance.patternSeed:stableHash(horse.id||horse.breed||'Pocket Stable');
   const {manifest}=atlas,frames=[],scale=sizes[family]??1,magicHorn=horse.type==='Alicorn'||horse.type==='Unicorn';
   const magicWing=horse.type==='Alicorn'?'alicorn-wing':horse.type==='Pegasus'?'pegasus-wing':null;
-  const antlerColor=[232,232,230],hornColor=[245,245,244];
+  const antlerColor=[193,184,167],hornColor=[242,235,214];
   const baseline=manifest.bodyBaseline+PAD, center=W/2+PAD;
   let ext={left:0,right:0,above:0,below:0};
+  const poseCache=new Map();
   for(const id of manifest.gamePoseOrder){
-    const pose=manifest.gamePoseMap[id],f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
+    const pose=manifest.gamePoseMap[id];
+    if(poseCache.has(pose)){frames.push(poseCache.get(pose));continue;}
+    const f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
     const warp=makeWarp(f,morph);
     const draw=(name,col,anchor)=>drawPart(ctx,atlas,warp.frame,name,col,pose,scale,anchor,morph);
     // Back layers first, then the actual body; paint masks are clipped to the white body silhouette.
@@ -149,14 +193,14 @@ export function composeWildblood(atlas,horse,base,points){
     if(profile.feathering){draw(profile.feathering,points,'hoofRear');draw(profile.feathering,points,'hoofFront');}
     draw(profile.ruff,base);draw(profile.beard,points);
     draw(magicWing,mix(base,[248,248,248],.32));
-    draw(profile.mane,points);draw(profile.ears,base);
+    drawMane(ctx,atlas,warp.frame,profile.mane,points,scale,morph);draw(profile.ears,base);
     draw(profile.head,antlerColor);if(magicHorn)draw('unicorn-horn',hornColor);
-    frames.push(c);const q=bounds(c);
+    frames.push(c);poseCache.set(pose,c);const q=bounds(c);
     ext.left=Math.max(ext.left,center-q.left);ext.right=Math.max(ext.right,q.right-center);
     ext.above=Math.max(ext.above,baseline-q.top);ext.below=Math.max(ext.below,q.bottom-baseline);
   }
-  const outputBaseline=70;
-  const fit=Math.min(1,(W/2-4)/Math.max(1,Math.max(ext.left,ext.right)),(outputBaseline-4)/Math.max(1,ext.above),(H-outputBaseline-4)/Math.max(1,ext.below));
+  const outputBaseline=70*R;
+  const fit=Math.min(1,(W/2-4*R)/Math.max(1,Math.max(ext.left,ext.right)),(outputBaseline-4*R)/Math.max(1,ext.above),(H-outputBaseline-4*R)/Math.max(1,ext.below));
   const output=makeCanvas(W*4,H*2),ctx=output.getContext('2d');ctx.imageSmoothingEnabled=false;
   frames.forEach((frame,i)=>{
     const x=(i%4)*W+(W/2-center*fit),y=Math.floor(i/4)*H+(outputBaseline-baseline*fit);

@@ -1,12 +1,12 @@
-import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02202';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02202';
-import {createCoat, wildCoat} from './coats.js?v=02202';
+import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02203';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02203';
+import {createCoat, wildCoat} from './coats.js?v=02203';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02202';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02202';
-import {GAMES, makeGame, playMove} from './games.js?v=02202';
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02203';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02203';
+import {GAMES, makeGame, playMove} from './games.js?v=02203';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02202';
+  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02203';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -87,7 +87,7 @@ function simulateHybridMutation(){
 }
 function hybridReport(){
   const h=hybrid.creature,genes=morphologyFor(h);
-  return {version:'alpha.02.20.2',testId:h.id,parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
+  return {version:'alpha.02.20.3',testId:h.id,parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
 }
 function flagHybrid(){
   if(!hybrid)return;hybridFlagged=true;

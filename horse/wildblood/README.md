@@ -1,13 +1,13 @@
-# Wild Bloodlines — alpha.02.20.2
+# Wild Bloodlines — alpha.02.20.3
 
 Two recolorable PNG atlases for Pocket Stable. The cells have true binary alpha, neutral white/gray source art, and right-facing side profiles. Body shells have no ears, manes, tails, horns, humps, or wings. The renderer attaches those modules when composing a creature.
 
-- **wildblood_bodies.png:** 576 × 720 px, 6 columns × 9 body-family rows, each cell 96 × 80 px. Rows: standard equine, stocky equine, slender hoofed, heavy hoofed, camelid, miniature pony, refined equine, large camel, okapi.
-- **wildblood_traits.png:** 480 × 432 px, 6 × 6 cells of 80 × 72 px, 36 isolated modular parts.
-- **wildblood_atlas.json:** exact source rectangles, per-pose attachment coordinates, and trait pivot coordinates.
+- **wildblood_bodies.png:** 1728 × 2160 px, 6 columns × 9 body-family rows, each cell 288 × 240 px. Rows: standard equine, stocky equine, slender hoofed, heavy hoofed, camelid, miniature pony, refined equine, large camel, okapi.
+- **wildblood_traits.png:** 1440 × 1296 px, 6 × 6 cells of 240 × 216 px, 36 isolated modular parts.
+- **wildblood_atlas.json:** exact source rectangles, per-pose attachment coordinates, curved necklines, and trait pivot coordinates.
 - **wildblood-profiles.js:** 44 breed/species defaults, enumerated trait choices, 17 numeric genes with defaults, hard min/max and starting ranges, save normalization and inheritance.
 - **wildblood-renderer.js:** canvas compositing, grayscale palette tint, clipped procedural coat patterns, basic anatomical-zone scaling and pose-specific attachment transforms.
-- **art.js:** async cache and backwards-compatible 4 × 2 CSS sprite output (96 × 80 per composed frame). If asset loading fails, the old art remains the temporary fallback.
+- **art.js:** async cache and backwards-compatible 4 × 2 CSS sprite output (288 × 240 per composed frame). If asset loading fails, the old art remains the temporary fallback.
 
 The six authored positions are idle, stand, run, swim, stride and jump; the legacy front-facing slot uses side idle, walk currently uses stride, and both swim slots use the same swim pose. This is a first playable asset test, not yet a multi-frame swim/walk cycle. Foal scale is still the existing CSS scaling, not a separate infant body atlas.
 
@@ -22,3 +22,7 @@ Each creature has 35 independent, inherited mutation rates: 17 morphology genes,
 After ordinary inheritance, each locus rolls once at its inherited rate / 100. A successful mutation changes the inherited value within its legal bounds and records the locus, before and after values, exact probability, and whether it was simulated. Numeric changes can be positive or negative. Categorical mutations can add, remove, or exchange an available trait; a coat mutation selects a different natural coat. Existing magical-form and magical-coat rules are unchanged. Mutation rates and birth records are available in the creature's genetic details and Hybrids flag reports. The displayed aggregate chance is the probability of at least one independent mutation among the 35 loci (not an additional roll).
 
 Hybrids offers a clearly marked test-only simulation that forces a single mutation on the currently generated hybrid without changing parents, other genes, the real breeding odds, or the player's saved herd. Each simulation starts from the original offspring, not from the previous simulation. Normal Randomize hybrid continues to use real spontaneous mutation probabilities.
+
+## High-detail sprite and mane pass (alpha.02.20.3)
+
+Both atlases are packed at 3× their original dimensions directly from the higher-resolution neutral source artwork, not enlarged from the old 96 × 80 game sprites. The 4×2 CSS layout and aspect ratio are unchanged, with 288 × 240-pixel composed frames (1152 × 480 output). The renderer retains continuous grayscale source shading, more delicate coat flecks, and a warmer neutral horn/antler tint. For each authored body pose the metadata now stores a sampled silhouette neckline from withers to poll. The mane source is warped along that neckline, after morphology transforms, with a small overlap so it stays attached; longer mane varieties drape across the neck. The actual hair designs are still shared across breeds. Hybrid previews are larger and use smooth downsampling; small race sprites remain pixel-art style.

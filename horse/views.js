@@ -1,11 +1,11 @@
-import {coatLabel} from './coats.js?v=02202';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02202';
+import {coatLabel} from './coats.js?v=02203';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02203';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02202';
-import {RANKS, TRAINING} from './course.js?v=02202';
-import {GAMES, gameView} from './games.js?v=02202';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02203';
+import {RANKS, TRAINING} from './course.js?v=02203';
+import {GAMES, gameView} from './games.js?v=02203';
 
-import {artStyle} from './art.js?v=02202';
+import {artStyle} from './art.js?v=02203';
 
 export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
   stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};

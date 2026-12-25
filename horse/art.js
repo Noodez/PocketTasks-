@@ -1,6 +1,6 @@
-import {coatPalette, validCoat, validShade} from './coats.js?v=02202';
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02202';
-import {composeWildblood,loadWildbloodAtlas,stableHash} from './wildblood-renderer.js?v=02202';
+import {coatPalette, validCoat, validShade} from './coats.js?v=02203';
+import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02203';
+import {composeWildblood,loadWildbloodAtlas,stableHash} from './wildblood-renderer.js?v=02203';
 
 const cache=new Map();
 const legacyFamilies={'standard-equine':'arabian','stocky-equine':'clydesdale','miniature-pony':'shetland','refined-equine':'arabian','slender-hoofed':'arabian','heavy-hoofed':'clydesdale',camelid:'haflinger','large-camel':'haflinger',okapi:'arabian'};
