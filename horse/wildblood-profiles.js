@@ -51,6 +51,16 @@ export const PROFILES = {
   Okapi:{body:'okapi',head:'okapi-ossicones',ears:'deer-ears',mane:'upright-mane',tail:'zebra-tail',pattern:'okapi'},
 };
 export const BREED_NAMES = Object.keys(PROFILES);
+// Presentation and encounters are classified without changing persisted breed IDs.
+export const BREED_GROUPS = Object.freeze([
+  {label:'Domestic horses', breeds:['Arabian','Clydesdale','Haflinger','Shetland','Friesian','Norwegian Fjord','Akhal-Teke','Appaloosa','Quarter Horse','Thoroughbred','Shire','Andalusian','Icelandic','Gypsy Vanner','Marwari','Paint Horse']},
+  {label:'Wild-caught equines', breeds:['Mustang','Przewalski','Plains Zebra',"Grevy's Zebra",'Donkey','Mule']},
+  {label:'Deer', breeds:BREED_NAMES.slice(22,29)},
+  {label:'Antelope & pronghorn', breeds:BREED_NAMES.slice(29,38)},
+  {label:'Camelids & okapi', breeds:BREED_NAMES.slice(38)}
+]);
+export const DOMESTIC_EQUINES=BREED_GROUPS[0].breeds;
+export const WILD_BREEDS=BREED_NAMES.filter(id=>!DOMESTIC_EQUINES.includes(id));
 const displayNames={
   Shetland:'Shetland Pony',Przewalski:"Przewalski’s Horse",'Quarter Horse':'American Quarter Horse',
   'Paint Horse':'American Paint Horse',Icelandic:'Icelandic Horse',Vicuna:'Vicuña',"Grevy's Zebra":"Grévy’s Zebra",

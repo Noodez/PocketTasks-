@@ -1,18 +1,31 @@
 // Canvas assembly of the two neutral-grayscale Wild Bloodlines atlases.
 // Compatible with Pocket Stable's existing 4x2 CSS sprite grid.
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02205';
+import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02206';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
-const R=3,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
+const R=4,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02205',ROOT).href;
+const url=f=>new URL(f+'?v=02206',ROOT).href;
 let loading;
 export function loadWildbloodAtlas(){
-  return loading??=Promise.all([fetch(url('wildblood_atlas.json')).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();}),
-    readImage(url('wildblood_bodies.png')),readImage(url('wildblood_traits.png'))]).then(([manifest,bodies,traits])=>({manifest,bodies,traits,partCache:new Map()}));
+  const read=async(name)=>{
+    const manifest=await fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});
+    const [bodies,traits]=await Promise.all([readImage(url(manifest.bodies.file)),readImage(url(manifest.traits.file))]);
+    return {manifest,bodies,traits,partCache:new Map()};
+  };
+  return loading??=read('storybook-atlas.json').catch(async error=>{
+    console.warn('Storybook atlas unavailable; using compatibility atlas.',error);
+    const atlas=await read('wildblood_atlas.json'),m=atlas.manifest,scale=4/3,point=p=>p.map(v=>Math.round(v*scale));
+    for(const family of Object.values(m.bodies.frames))for(const f of Object.values(family)){
+      f.bounds=point(f.bounds);f.anchors=Object.fromEntries(Object.entries(f.anchors).map(([k,v])=>[k,point(v)]));
+      f.neckline=f.neckline?.map(point);f.eye=f.eye&&point(f.eye);
+    }
+    m.bodyBaseline=Math.round(m.bodyBaseline*scale);m.partScale=scale;
+    return atlas;
+  });
 }
 function mix(a,b,w){return a.map((c,i)=>Math.round(c*(1-w)+b[i]*w));}
 const lum=(d,i)=>d[i]; // Packed atlas source is strictly grayscale.
@@ -56,11 +69,14 @@ function inkGeometry(atlas,key,d,w,h){
 function recolor(d,i,color,geometry,lumOverride){
   const k=i/4,depth=geometry.dist[k];let v=lumOverride??lum(d,i);
   if(geometry.edgeFill[k]&&lumOverride==null)v=geometry.edgeFill[k];
-  const t=clamp((v-42)/192,0,1);
-  // No luminance-boosting halo or second perimeter. Every piece uses the same
-  // warm charcoal ink and actual interior shading.
-  const stroke=clamp((2.55-depth)/.8,0,1);
-  for(let j=0;j<3;j++)d[i+j]=Math.round(INK[j]*stroke+(INK[j]*(1-t)+color[j]*t)*(1-stroke));
+  // Values around 202 are the animal's genetic base coat, rather than treating
+  // every gray pixel as black mixed into the coat. Bright highlights preserve
+  // the painted volumes on the new white sources.
+  const shadow=mix(color,INK,.48),highlight=mix(color,[255,248,235],.32);
+  let col=v<112?mix(INK,shadow,clamp((v-45)/67,0,1)):v<202?mix(shadow,color,(v-112)/90):mix(color,highlight,clamp((v-202)/48,0,1));
+  const stroke=clamp((2.65-depth)/.9,0,1);
+  col=mix(col,INK,stroke);
+  for(let j=0;j<3;j++)d[i+j]=col[j];
 }
 const random=(s,i)=>{let x=(s^Math.imul(i+1,0x9e3779b1))>>>0;x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;x=Math.imul(x,0x846ca68b);return ((x^x>>>16)>>>0)/4294967296;};
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -166,8 +182,10 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
       const clear=(ex/1.35)**2+(ey/1.35)**2;eyeErase=(1-smooth(.88,1.12,clear));
       eyeDraw=1-smooth(.83,1.14,(ex*1.01)**2+(ey*1.30+.05*ex)**2);
     }
-    recolor(d,i,color,outline,eyeErase>.01?Math.round(blend(lum(d,i),224,eyeErase)):undefined);
-    if(eyeDraw>0){
+    const original=lum(d,i),storybook=atlas.manifest.version==='storybook-realism-1';
+    recolor(d,i,color,outline,!storybook&&eyeErase>.01?Math.round(blend(original,224,eyeErase)):undefined);
+    if(storybook&&eyeErase>.01&&original<125){const natural=mix([36,25,22],[154,122,91],clamp((original-22)/115,0,1));for(let j=0;j<3;j++)d[i+j]=Math.round(blend(d[i+j],natural[j],eyeErase));}
+    if(!storybook&&eyeDraw>0){
       const iris=mix([43,31,26],[105,70,46],clamp(.2+ey*.42,0,.68));
       const glint=Math.pow(clamp(1-Math.hypot(ex+.30,ey+.34)*2.8,0,1),1.3);
       const eyeColor=mix(iris,[239,222,192],glint*.76);
@@ -227,11 +245,12 @@ function drawPart(ctx,atlas,f,name,color,pose,scale,attachOverride,morph){
   let rotation=0;
   if(pose==='jump'&&['tail','hump','mane','wing'].includes(part.group))rotation=-12;
   if(pose==='run'&&part.group==='tail')rotation=25;
+  if(pose==='run'&&part.group==='ears'&&!name.endsWith('-back'))rotation=-38;
   if(pose==='stride'&&part.group==='tail')rotation=9;
   if(pose==='swim'&&part.group==='tail')rotation=25;
   if(part.group==='wing'&&pose==='run')rotation=5;
   ctx.save();ctx.translate(PAD+anchor[0],PAD+anchor[1]);ctx.rotate(rotation*Math.PI/180);
-  scale*=traitGene(part,morph,name);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,-part.pivot[0],-part.pivot[1]);ctx.restore();
+  scale*=(atlas.manifest.partScale||1)*traitGene(part,morph,name);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,-part.pivot[0],-part.pivot[1]);ctx.restore();
 }
 // The mane is a ribbon whose roots follow the actual back of the neck.
 // Map the neutral source art's lower edge to the pose-specific crest, using
@@ -255,7 +274,7 @@ function drawMane(ctx,atlas,f,name,color,scale,morph){
   const rootFraction=name==='upright-mane'?.96:name==='short-mane'?.88:.50;
   const start=Math.round(first[0]-(long?R*1.6:R*.45)),end=Math.round(last[0]+R*.5);
   const width=Math.max(2,end-start+1);
-  const depth=(long?clamp(width/im.width,.88,1.22)*1.18:clamp(width/im.width,.78,1.20))*scale*morph.maneLength;
+  const depth=(long?clamp(width/im.width,.92,1.65)*1.15:clamp(width/im.width,.80,1.45))*scale*morph.maneLength;
   function crest(x){
     let j=0;while(j<path.length-2&&path[j+1][0]<x)j++;
     const a=path[j],b=path[j+1],q=clamp((x-a[0])/Math.max(1,b[0]-a[0]),0,1);
@@ -291,7 +310,7 @@ export function composeWildblood(atlas,horse,base,points){
     const f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
     const warp=makeWarp(f,morph);
     const draw=(name,col,anchor)=>drawPart(ctx,atlas,warp.frame,name,col,pose,scale,anchor,morph);
-    const ears=manifest.traits.parts[profile.ears],naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
+    const earType=manifest.traits.parts[profile.ears],earState=pose==='run'||pose==='jump'?'back':'upright',ears=earType?.poses?.[earState]||earType,naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
     // Back layers first, then the actual body; paint masks are clipped to the white body silhouette.
     draw(profile.hump,base);draw(profile.tail,points);
     if(ears?.far)drawPart(ctx,atlas,warp.frame,ears.far,mix(base,INK,.12),pose,scale*.86,'earFar',morph);

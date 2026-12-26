@@ -1,11 +1,12 @@
-import {coatLabel} from './coats.js?v=02205';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02205';
+import {coatLabel} from './coats.js?v=02206';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02206';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02205';
-import {RANKS, TRAINING} from './course.js?v=02205';
-import {GAMES, gameView} from './games.js?v=02205';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02206';
+import {RANKS, TRAINING} from './course.js?v=02206';
+import {GAMES, gameView} from './games.js?v=02206';
 
-import {artStyle} from './art.js?v=02205';
+import {BREED_GROUPS} from './wildblood-profiles.js?v=02206';
+import {artStyle} from './art.js?v=02206';
 
 export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
   stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
@@ -25,6 +26,11 @@ export const back = (route, label) => '<a class="back" href="#' + route + '">‹
 export const choice = (value, label, selected) => '<option value="' + esc(value) + '"' +
   (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
 
+export const breedChoices = selected => BREED_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.breeds.map(b=>choice(b,breedName(b),selected)).join('')+'</optgroup>').join('');
+export function breedGuideView(){
+  const pages=[['Domestic horses','domestic'],['Wild-caught equines','wild-equines'],['Deer','deer'],['Antelope & pronghorn','antelope'],['Camelids & okapi','camelids']];
+  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">All 44 breed designs. Actual creatures inherit their own colors, traits and proportions.</p>'+pages.map(([title,file])=>'<section class="panel breed-guide"><h2>'+esc(title)+'</h2><img loading="lazy" src="horse/wildblood/guide-'+file+'.webp?v=02206" alt="'+esc(title)+' breed designs"></section>').join('');
+}
 export function statsView(horse) {
   const stats = statsOf(horse);
   return '<div class="stat-grid">' + Object.entries(STAT_NAMES).map(([key,label]) =>
@@ -187,8 +193,8 @@ export function breedingView(state) {
 }
 export function catchView(location, herd, selected, state) {
   if (!location) return back('stable','Creatures') + '<h1>Catch-a-Creature</h1><div class="app-grid">' +
-    Object.keys(LOCATIONS).map((name,i) => appCard('catch/' + name, ['♣','✿','≈'][i],name,
-      ['Quiet woodland clearing','Open grasslands','Reeds and shallow water'][i])).join('') + '</div>';
+    Object.keys(LOCATIONS).map((name,i) => appCard('catch/' + name, ['♣','✿','≈','⌂'][i],name,
+      ['Quiet woodland clearing','Open grasslands','Reeds and shallow water','Meet domestic horse breeds'][i])).join('') + '</div>';
   return back('catch','Locations') + '<h1>' + esc(location) + '</h1><div class="clearing ' + location.toLowerCase() +
     '" aria-label="Creatures wandering in ' + esc(location) + '">' + herd.map((horse,i) =>
     '<button class="wild-horse" data-action="approach" data-id="' + horse.id + '" aria-label="Approach ' + esc(breedName(horse.breed)) + (horse.type === 'Pony' ? '' : ' ' + horse.type) +

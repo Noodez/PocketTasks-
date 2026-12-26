@@ -153,3 +153,21 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 .mutation-events{background:#eef3e8;border:1px solid var(--line,#cadacf);border-radius:.75rem;padding:.7rem;margin:.6rem 0}.mutation-events p{margin:.25rem 0;overflow-wrap:anywhere}.mutation-events small{color:var(--muted)}.mutation-rate-list>div{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-top:1px solid var(--line,#cadacf);padding:.42rem 0}.mutation-rate-list strong{font-variant-numeric:tabular-nums;white-space:nowrap}[data-action=hybrid-mutate]{display:block;width:100%;margin:.35rem 0 .5rem}
 /* Larger high-detail inspection sprites, without changing the small race grid. */
 .hybrid-sprite{width:min(94%,280px)}.hybrid-parents .pony{width:min(100%,144px)}.hybrid-result .pony,.hybrid-parents .pony,.pose-preview .pony{image-rendering:auto}
+
+/* Storybook sprite preview and in-game breed reference. */
+.hybrid-motion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.9rem 0 0}
+.hybrid-motion button{min-width:0;padding:.6rem .25rem;font-size:.84rem}
+.hybrid-motion button[aria-pressed=true]{background:var(--accent,#245848);color:white;border-color:var(--accent,#245848)}
+.hybrid-sprite{width:min(100%,340px)}
+.hybrid-result .pony,.hybrid-parents .pony{image-rendering:auto}
+.hero-pony .pony{width:min(100%,160px)}
+.breed-guide img{display:block;width:100%;height:auto;border-radius:.5rem}
+.clearing.paddock{background:linear-gradient(#e1edcf 65%,#c6dcaa 66%);border-color:#b4c5a7}
+.hybrid-sprite[data-preview-motion=run] .pony,.hybrid-sprite[data-preview-motion=stride] .pony{animation:hybrid-bob .34s ease-in-out infinite alternate}
+.hybrid-sprite[data-preview-motion=walk] .pony{animation:hybrid-bob .7s ease-in-out infinite alternate}
+.hybrid-sprite[data-preview-motion=jump] .pony{animation:hybrid-jump 1.1s ease-in-out infinite}
+.hybrid-sprite[data-preview-motion=strokeA] .pony{animation:hybrid-bob 1s ease-in-out infinite alternate}
+@keyframes hybrid-bob{from{translate:0 0}to{translate:0 -3px}}
+@keyframes hybrid-jump{0%,100%{translate:0 0}50%{translate:0 -14px}}
+.reduce-motion .hybrid-sprite .pony{animation:none}
+@media(prefers-reduced-motion:reduce){.hybrid-sprite .pony{animation:none}}

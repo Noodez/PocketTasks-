@@ -1,6 +1,6 @@
-import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02205';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02205';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02205';
+import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02206';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02206';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02206';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -16,6 +16,7 @@ export const LOCATIONS = {
   Forest: [94, 5, 1],
   Meadow: [90, 3, 7],
   Lakeshore: [88, 8, 4],
+  Paddock: [94, 3, 3],
 };
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 export const randomInt = (low, high, rng = Math.random) => low + Math.floor(rng() * (high - low + 1));
@@ -228,8 +229,9 @@ export function visitLocation(location, rng = Math.random) {
   const weights = LOCATIONS[location];
   let roll = rng() * 100;
   const special = TYPES[weights.findIndex(weight => (roll -= weight) < 0)] || 'Pony';
-  const herd = Array.from({length: randomInt(3, 5, rng)}, () => newHorse('Pony', undefined, rng));
-  herd[0] = newHorse(special, undefined, rng);
+  const pool=location==='Paddock'?DOMESTIC_EQUINES:WILD_BREEDS;
+  const herd = Array.from({length: randomInt(3, 5, rng)}, () => newHorse('Pony', undefined, rng,pick(pool,rng)));
+  herd[0] = newHorse(special, undefined, rng,pick(pool,rng));
   const index = randomInt(0, herd.length - 1, rng);
   [herd[0], herd[index]] = [herd[index], herd[0]];
   return herd;
