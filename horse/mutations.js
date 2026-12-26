@@ -1,11 +1,12 @@
 // Percent units: 0.0001 means 0.0001%, not a probability of 0.0001.
-import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, appearanceFor, morphologyFor} from './wildblood-profiles.js?v=02206';
-import {createCoat, NATURAL_COATS} from './coats.js?v=02206';
+import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02207';
+import {createCoat, NATURAL_COATS} from './coats.js?v=02207';
 
 export const MUTATION_RATE_SCHEMA=Object.freeze({min:0.0001,max:0.05,default:0.005,unit:'percent'});
 export const POTENTIAL_GENES=['speed','endurance','acceleration','power','form','swim'];
 export const MUTATION_LOCI=Object.freeze([
   ...Object.keys(MORPH_SCHEMA).map(k=>'morphology.'+k),
+  ...Object.keys(ANATOMY_SCHEMA).map(k=>'anatomy.'+k),
   'appearance.body',...Object.keys(TRAIT_OPTIONS).map(k=>'appearance.'+k),
   ...POTENTIAL_GENES.map(k=>'potential.'+k),'temperament','coat','magic.horn','magic.wings'
 ]);
@@ -59,6 +60,11 @@ function mutateLocus(foal,gene,rng){
     foal.type=magicType(key==='horn'?!horn:horn,key==='wings'?!wings:wings);
     return {before:before?'Present':'Absent',after:before?'Absent':'Present'};
   }
+  if(group==='anatomy'){
+    const g=ANATOMY_SCHEMA[key],before=foal.anatomy[key];
+    const after=shift(before,g.min,g.max,(g.max-g.min)*between(.05,.15,rng),rng,3);
+    foal.anatomy[key]=after;return {before,after};
+  }
   if(group==='morphology'){
     const g=MORPH_SCHEMA[key],before=foal.morphology[key];
     const after=shift(before,g.min,g.max,(g.max-g.min)*between(.10,.25,rng),rng,3);
@@ -90,6 +96,7 @@ function mutateLocus(foal,gene,rng){
 export function applyMutations(foal,rng=Math.random,{simulate=false}={}){
   const rates=mutationRatesFor(foal);
   foal.morphology=morphologyFor(foal);
+  foal.anatomy=anatomyFor(foal);
   foal.appearance={...foal.appearance,...appearanceFor(foal)};
   const candidates=simulate?[pick(MUTATION_LOCI,rng)]:MUTATION_LOCI.filter(g=>rng()<rates[g]/100);
   foal.mutations=candidates.map(gene=>({

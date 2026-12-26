@@ -1,12 +1,14 @@
-import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02206';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02206';
-import {createCoat, wildCoat} from './coats.js?v=02206';
+import {artDiagnostic} from './art.js?v=02207';
+import {frameForMotion,setSpritePose} from './motion.js?v=02207';
+import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, anatomyFor, renderMorphologyFor, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02207';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02207';
+import {createCoat, wildCoat} from './coats.js?v=02207';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02206';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02206';
-import {GAMES, makeGame, playMove} from './games.js?v=02206';
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02207';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02207';
+import {GAMES, makeGame, playMove} from './games.js?v=02207';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02206';
+  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02207';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -58,7 +60,7 @@ function addTreats(amount) {
 
 
 let hybrid=null, hybridFlagged=false, hybridParents=[null,null];
-let hybridMotion='stand';
+let hybridMotion='stand',hybridMotionStart=performance.now();
 const HYBRID_MOTIONS={stand:'Stationary',walk:'Walk',run:'Run',jump:'Jump',strokeA:'Swim',stride:'Stride'};
 function hybridMotionSelector(){
  return '<div class="hybrid-motion" role="group" aria-label="Preview movement">'+Object.entries(HYBRID_MOTIONS).map(([pose,label])=>'<button class="secondary small" data-action="hybrid-pose" data-pose="'+pose+'" aria-pressed="'+(hybridMotion===pose)+'">'+label+'</button>').join('')+'</div>';
@@ -95,7 +97,7 @@ function simulateHybridMutation(){
 }
 function hybridReport(){
   const h=hybrid.creature,genes=morphologyFor(h);
-  return {version:'alpha.02.20.6',testId:h.id,previewPose:hybridMotion,parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),visibleNaturalHead:(h.type==='Unicorn'||h.type==='Alicorn')&&!appearanceFor(h).dualHorns?null:appearanceFor(h).head??null,patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
+  return {version:'alpha.02.20.7',testId:h.id,previewMotion:hybridMotion,previewPose:document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion,anatomyGenes:Object.fromEntries(Object.entries(anatomyFor(h)).map(([k,value])=>[k,{value,...ANATOMY_SCHEMA[k]}])),effectiveMorphology:renderMorphologyFor(h,appearanceFor(h).body),spriteAttachmentDebug:artDiagnostic(h,document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion),parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),anatomy:anatomyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),visibleNaturalHead:(h.type==='Unicorn'||h.type==='Alicorn')&&!appearanceFor(h).dualHorns?null:appearanceFor(h).head??null,patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
 }
 function flagHybrid(){
   if(!hybrid)return;hybridFlagged=true;
@@ -338,9 +340,7 @@ function renderCourseMotion(course) {
     // Playback changes travel and course timing while the gait remains readable.
     const pose = racePose(racer,course.time / Math.sqrt(course.speed));
     if (node.dataset.pose !== pose) {
-      const [x,y] = poseCells[pose];
-      node.firstElementChild.style.setProperty('--pose-x',(x/3)*100 + '%');
-      node.firstElementChild.style.setProperty('--pose-y',y*100 + '%');
+      setSpritePose(node.firstElementChild,pose);
       node.dataset.pose = pose;
     }
     node.style.left = trackPosition(course,racer.distance) + '%';
@@ -497,7 +497,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'hybrid-reroll': generateHybrid();break;
-    case 'hybrid-pose': if(Object.hasOwn(HYBRID_MOTIONS,button.dataset.pose))hybridMotion=button.dataset.pose;break;
+    case 'hybrid-pose': if(Object.hasOwn(HYBRID_MOTIONS,button.dataset.pose)){hybridMotion=button.dataset.pose;hybridMotionStart=performance.now();}break;
     case 'hybrid-mutate': simulateHybridMutation();break;
     case 'hybrid-random-parent': changeHybridParent(Number(button.dataset.parent));break;
     case 'hybrid-flag': return flagHybrid();
@@ -614,6 +614,13 @@ app.addEventListener('click', e => {
 },true);
 
 setInterval(checkReminders,15000);
+// Animate authored poses directly. Switching movement never changes genetics.
+setInterval(()=>{
+ if(document.hidden||state.settings?.motion===false||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ const route=page()[0],t=performance.now();
+ if(route==='hybrids'){const node=document.querySelector('.hybrid-sprite .pony');setSpritePose(node,frameForMotion(hybridMotion,t-hybridMotionStart));}
+ if(route==='location'||route==='catch')document.querySelectorAll('.wild-horse .pony').forEach((node,i)=>setSpritePose(node,frameForMotion('walk',t+i*190)));
+},70);
 render();
 save();
 

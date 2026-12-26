@@ -1,6 +1,6 @@
-import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02206';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02206';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02206';
+import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology, inheritAnatomy, founderCoat} from './wildblood-profiles.js?v=02207';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02207';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02207';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -55,7 +55,7 @@ export function randomHorseName(horses = [], rng = Math.random) {
 export function newHorse(type = 'Pony', name, rng = Math.random, selectedBreed) {
   const temperament = randomInt(0, 100, rng);
   const breed = BREEDS.includes(selectedBreed) ? selectedBreed : pick(BREEDS, rng);
-  const color = createCoat(wildCoat(rng),rng);
+  const color = createCoat(founderCoat(breed,rng)||wildCoat(rng),rng);
   return normalizeMutationData(normalizedHorseAppearance({
     id: uid(), type, name:name ?? randomHorseName([],rng), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
@@ -213,6 +213,7 @@ export function breed(a, b, rng = Math.random) {
   Object.assign(foal,inheritBreed(a,b,rng));
   foal.appearance=inheritAppearance(a,b,rng,foal.breed);
   foal.morphology=inheritMorphology(a,b,rng);
+  foal.anatomy=inheritAnatomy(a,b,rng);
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);

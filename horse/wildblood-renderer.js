@@ -1,31 +1,31 @@
-// Canvas assembly of the two neutral-grayscale Wild Bloodlines atlases.
-// Compatible with Pocket Stable's existing 4x2 CSS sprite grid.
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02206';
+// Compose neutral source illustrations with shared pose-space anatomy.
+// Outputs a 4x4 game atlas; existing 4x2 art remains a loading fallback.
+import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02207';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
+import {bodyRig} from './anatomy-rig.js?v=02207';
+import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02207';
 const R=4,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
-const makeCanvas=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
-const readImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02206',ROOT).href;
-let loading;
-export function loadWildbloodAtlas(){
-  const read=async(name)=>{
-    const manifest=await fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});
-    const [bodies,traits]=await Promise.all([readImage(url(manifest.bodies.file)),readImage(url(manifest.traits.file))]);
-    return {manifest,bodies,traits,partCache:new Map()};
-  };
-  return loading??=read('storybook-atlas.json').catch(async error=>{
-    console.warn('Storybook atlas unavailable; using compatibility atlas.',error);
-    const atlas=await read('wildblood_atlas.json'),m=atlas.manifest,scale=4/3,point=p=>p.map(v=>Math.round(v*scale));
-    for(const family of Object.values(m.bodies.frames))for(const f of Object.values(family)){
-      f.bounds=point(f.bounds);f.anchors=Object.fromEntries(Object.entries(f.anchors).map(([k,v])=>[k,point(v)]));
-      f.neckline=f.neckline?.map(point);f.eye=f.eye&&point(f.eye);
-    }
-    m.bodyBaseline=Math.round(m.bodyBaseline*scale);m.partScale=scale;
-    return atlas;
-  });
+const makeCanvas=(width,height)=>{if(typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(width,height);const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
+const readImage=url=>typeof Image==='undefined'?fetch(url).then(r=>{if(!r.ok)throw Error('Could not load '+url);return r.blob();}).then(blob=>createImageBitmap(blob)):new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
+const url=f=>new URL(f+'?v=02207',ROOT).href;
+let manifestLoading,legacyLoading;
+const familiesLoading=new Map();
+const manifestRead=name=>fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});
+export function loadWildbloodAtlas(family='standard-equine'){
+ if(familiesLoading.has(family))return familiesLoading.get(family);
+ manifestLoading??=manifestRead('anatomy-atlas.json').then(async manifest=>({manifest,traits:await readImage(url(manifest.traits.file)),partCache:new Map(),inkCache:new Map()}));
+ const promise=manifestLoading.then(async shared=>{
+  const file=shared.manifest.bodies.files[family]||shared.manifest.bodies.files['standard-equine'];
+  return {...shared,bodies:await readImage(url(file)),inkCache:new Map()};
+ }).catch(async error=>{
+  console.warn('Anatomical atlas unavailable; using compatibility atlas.',error);
+  legacyLoading??=manifestRead('storybook-atlas.json').then(async manifest=>({manifest,bodies:await readImage(url(manifest.bodies.file)),traits:await readImage(url(manifest.traits.file)),partCache:new Map()}));
+  return legacyLoading;
+ });
+ familiesLoading.set(family,promise);return promise;
 }
 function mix(a,b,w){return a.map((c,i)=>Math.round(c*(1-w)+b[i]*w));}
 const lum=(d,i)=>d[i]; // Packed atlas source is strictly grayscale.
@@ -66,15 +66,17 @@ function inkGeometry(atlas,key,d,w,h){
   }
   const geometry={dist,oldEdge,edgeFill};atlas.inkCache.set(key,geometry);return geometry;
 }
-function recolor(d,i,color,geometry,lumOverride){
-  const k=i/4,depth=geometry.dist[k];let v=lumOverride??lum(d,i);
-  if(geometry.edgeFill[k]&&lumOverride==null)v=geometry.edgeFill[k];
+function recolor(d,i,color,geometry,lumOverride,natural=false){
+  const k=i/4;let v=lumOverride??lum(d,i);
+  if(natural){for(let j=0;j<3;j++){const c=color[j],shadow=c*.52+INK[j]*.48,hi=c*.68+[255,248,235][j]*.32;d[i+j]=v<112?INK[j]+(shadow-INK[j])*clamp((v-45)/67,0,1):v<202?shadow+(c-shadow)*(v-112)/90:c+(hi-c)*clamp((v-202)/48,0,1);}return;}
+  const depth=geometry.dist[k];
+  if(!natural&&geometry.edgeFill[k]&&lumOverride==null)v=geometry.edgeFill[k];
   // Values around 202 are the animal's genetic base coat, rather than treating
   // every gray pixel as black mixed into the coat. Bright highlights preserve
   // the painted volumes on the new white sources.
   const shadow=mix(color,INK,.48),highlight=mix(color,[255,248,235],.32);
   let col=v<112?mix(INK,shadow,clamp((v-45)/67,0,1)):v<202?mix(shadow,color,(v-112)/90):mix(color,highlight,clamp((v-202)/48,0,1));
-  const stroke=clamp((2.65-depth)/.9,0,1);
+  const stroke=natural?0:clamp((1.95-depth)/.9,0,1);
   col=mix(col,INK,stroke);
   for(let j=0;j<3;j++)d[i+j]=col[j];
 }
@@ -145,16 +147,37 @@ function patternPixel(p,pat,seed,base,pointColor,morph){
     return mix(base,white,m);
   }
   if(pat==='deer-spots'||pat==='appaloosa'){
-    if(!p.torso || u<-.1 || u>(pat==='appaloosa'?.62:1.04))return base;
-    for(let i=0;i<Math.round(23*morph.patternDensity);i++){
-      const a=.03+random(seed,i*3)*.94,b=-.48+random(seed,i*3+1)*1.0,r=.035+random(seed,i*3+2)*.023;
-      if(((u-a)/r)**2+((v-b)/(r*2))**2<1)return pat==='appaloosa'?dark:white;
+    if(!p.torso)return base;
+    const blanket=pat==='appaloosa',edge=.52+.10*Math.sin(v*4.1+phaseSeed)+.035*Math.sin(v*9.2+1.5);
+    if(blanket&&p.u>edge+.12)return base;
+    const field=blanket?1-smooth(edge-.10,edge+.10,p.u):1;
+    let spot=0;
+    for(let r=0;r<(blanket?4:3);r++)for(let c=0;c<(blanket?7:9);c++){
+      const i=r*11+c,limit=blanket?.57:.91;
+      const cx=.04+(c+.05+.90*random(seed,i*3))/(blanket?7:9)*limit;
+      const cy=-1.20+(r+.10+.8*random(seed,i*3+1))*(blanket?.47:.45);
+      const rx=(blanket?.022:.025)+.018*random(seed,i*3+2),ry=rx*(2.8+.55*random(seed,700+i));
+      const d=Math.hypot((p.u-cx)/rx,(v-cy)/ry);
+      spot=Math.max(spot,1-smooth(.80,1.13,d));
     }
-    return pat==='appaloosa'&&u<.40?mix(base,white,.58):base;
+    if(blanket)return mix(mix(base,white,field*.91),dark,spot*field);
+    return mix(base,white,spot*.89);
   }
   if(pat==='pinto'){
-    const wave=Math.sin(u*6+seed%7)*.7+Math.sin(v*4.5+u*3)*.6+Math.cos((p.neck||0)*4+seed%13)*.3;
-    return wave>.5?white:base;
+    // A few large irregular tobiano patches, rather than periodic white bars.
+    // Use the same anatomical coordinates as the rest of the coat for every gait.
+    const patch=(cx,cy,rx,ry,k)=>{
+      const X=(p.u-cx)/rx,Y=(v-cy)/ry,a=Math.atan2(Y,X);
+      const boundary=1+.14*Math.sin(a*3+random(seed,k)*tau)+.09*Math.cos(a*5+random(seed,k+1)*tau);
+      return 1-smooth(boundary-.055,boundary+.055,Math.hypot(X,Y));
+    };
+    const rump=patch(.16,-.44,.21,.91,601),barrel=patch(.58,.1,.19,.78,607),shoulder=patch(.91,-.64,.16,.63,615);
+    let mask=p.torso?Math.max(rump,barrel,shoulder):0;
+    if(p.leg)mask=Math.max(mask,smooth(p.isRear?.64:.79,p.isRear?.73:.87,p.lt));
+    if(p.neckWeight>.3)mask=Math.max(mask,(1-smooth(.20,.52,p.neck))*smooth(.24,.55,p.neckWeight)*(.75+.25*Math.sin(p.nw*1.6)));
+    if(p.headWeight>.4)mask=Math.max(mask,(1-smooth(.13,.23,Math.abs(p.headX-.47)))*smooth(.15,.4,p.headY)*.94);
+    if(p.hoof)mask=0;
+    return mix(base,white,mask);
   }
   return base;
 }
@@ -162,7 +185,7 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
   const c=makeCanvas(W,H),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
   ctx.drawImage(atlas.bodies,...f.cell,0,0,W,H);
   const im=ctx.getImageData(0,0,W,H),d=im.data;
-  const outline=inkGeometry(atlas,'body:'+f.cell.join(','),d,W,H),geometry=poseGeometry(f),eye=f.eye;
+  const outline=atlas.manifest.version==='anatomy-rig-1'?null:inkGeometry(atlas,'body:'+f.cell.join(','),d,W,H),geometry=poseGeometry(f),eye=f.eye;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const i=(y*W+x)*4;if(!d[i+3])continue;
     let p=bodyCoordinates(x,y,f,geometry),color=base;
@@ -172,7 +195,14 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
     // Finer, softer flecks rather than the old noisy blocks of bright pixels.
     const grain=Math.floor(x/2)+Math.floor(y/2)*Math.ceil(W/2);
     if(!profile.pattern&&p.torso&&horse.coat?.endsWith('Roan')&&random(seed,grain)>.72)color=mix(color,[236,236,236],.16);
-    if(!profile.pattern&&p.torso&&horse.coat==='Dapple Gray'&&random(seed,grain)>.90)color=mix(color,[238,238,238],.22);
+    if(!profile.pattern&&p.torso&&horse.coat==='Dapple Gray'){
+      const gx=p.u*9,gy=p.v*3.5;let spot=0;
+      for(let i=Math.floor(gx)-1;i<=Math.floor(gx)+1;i++)for(let j=Math.floor(gy)-1;j<=Math.floor(gy)+1;j++){
+        const k=i*507+j*39+3400,dx=gx-i-random(seed,k),dy=gy-j-random(seed,k+1);
+        spot=Math.max(spot,1-smooth(.14,.46,Math.hypot(dx,dy)));
+      }
+      color=mix(color,[240,237,231],spot*.30);
+    }
     // Clear the source eye's dark ring and replace with a small warm,
     // softly almond-shaped eye. Patterns remain underneath rather than
     // painting stripes across the iris.
@@ -182,9 +212,9 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
       const clear=(ex/1.35)**2+(ey/1.35)**2;eyeErase=(1-smooth(.88,1.12,clear));
       eyeDraw=1-smooth(.83,1.14,(ex*1.01)**2+(ey*1.30+.05*ex)**2);
     }
-    const original=lum(d,i),storybook=atlas.manifest.version==='storybook-realism-1';
-    recolor(d,i,color,outline,!storybook&&eyeErase>.01?Math.round(blend(original,224,eyeErase)):undefined);
-    if(storybook&&eyeErase>.01&&original<125){const natural=mix([36,25,22],[154,122,91],clamp((original-22)/115,0,1));for(let j=0;j<3;j++)d[i+j]=Math.round(blend(d[i+j],natural[j],eyeErase));}
+    const original=lum(d,i),natural=atlas.manifest.version==='anatomy-rig-1',storybook=natural||atlas.manifest.version==='storybook-realism-1';
+    recolor(d,i,color,outline,!storybook&&eyeErase>.01?Math.round(blend(original,224,eyeErase)):undefined,natural);
+    if(storybook&&eyeErase>.01&&original<135){const natural=mix([36,25,22],[154,122,91],clamp((original-22)/115,0,1));for(let j=0;j<3;j++)d[i+j]=Math.round(blend(d[i+j],natural[j],eyeErase));}
     if(!storybook&&eyeDraw>0){
       const iris=mix([43,31,26],[105,70,46],clamp(.2+ey*.42,0,.68));
       const glint=Math.pow(clamp(1-Math.hypot(ex+.30,ey+.34)*2.8,0,1),1.3);
@@ -200,8 +230,13 @@ function tintedPart(atlas,name,color){
   if(atlas.partCache.has(k))return atlas.partCache.get(k);
   const [, ,w,h]=p.rect,c=makeCanvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
   ctx.imageSmoothingEnabled=false;ctx.drawImage(atlas.traits,...p.rect,0,0,w,h);
-  const im=ctx.getImageData(0,0,w,h),outline=inkGeometry(atlas,'part:'+name,im.data,w,h);
-  for(let i=0;i<im.data.length;i+=4)if(im.data[i+3])recolor(im.data,i,color,outline);ctx.putImageData(im,0,0);
+  const im=ctx.getImageData(0,0,w,h),outline=p.nativeScale?null:inkGeometry(atlas,'part:'+name,im.data,w,h);
+  for(let i=0;i<im.data.length;i+=4)if(im.data[i+3]){
+    recolor(im.data,i,color,outline,undefined,Boolean(p.nativeScale));
+    if(p.nativeScale&&p.group==='ears'){
+     const y=Math.floor(i/4/w),fade=1-.82*smooth(h*.84,h-1,y);im.data[i+3]=Math.round(im.data[i+3]*fade);
+    }
+  }ctx.putImageData(im,0,0);
   if(atlas.partCache.size>256)atlas.partCache.delete(atlas.partCache.keys().next().value);
   atlas.partCache.set(k,c);return c;
 }
@@ -243,14 +278,14 @@ function drawPart(ctx,atlas,f,name,color,pose,scale,attachOverride,morph){
   const im=tintedPart(atlas,name,color);if(!im)return;
   const anchor=f.anchors[attachOverride||part.attach];if(!anchor)return;
   let rotation=0;
-  if(pose==='jump'&&['tail','hump','mane','wing'].includes(part.group))rotation=-12;
-  if(pose==='run'&&part.group==='tail')rotation=25;
-  if(pose==='run'&&part.group==='ears'&&!name.endsWith('-back'))rotation=-38;
-  if(pose==='stride'&&part.group==='tail')rotation=9;
-  if(pose==='swim'&&part.group==='tail')rotation=25;
-  if(part.group==='wing'&&pose==='run')rotation=5;
+  if(pose.startsWith('jump')&&['tail','wing'].includes(part.group))rotation=10;
+  if(pose.startsWith('run')&&part.group==='tail')rotation=20;
+  if(pose.startsWith('run')&&part.group==='ears'&&!name.endsWith('-back'))rotation=-38;
+  if(pose.startsWith('trot')&&part.group==='tail')rotation=10;
+  if(pose.startsWith('swim')&&part.group==='tail')rotation=20;
+  if(part.group==='wing'&&pose.startsWith('run'))rotation=5;
   ctx.save();ctx.translate(PAD+anchor[0],PAD+anchor[1]);ctx.rotate(rotation*Math.PI/180);
-  scale*=(atlas.manifest.partScale||1)*traitGene(part,morph,name);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,-part.pivot[0],-part.pivot[1]);ctx.restore();
+  scale*=(atlas.manifest.partScale||1)*(part.nativeScale||1)*traitGene(part,morph,name);ctx.scale(scale,scale);ctx.imageSmoothingEnabled=true;ctx.drawImage(im,-part.pivot[0],-part.pivot[1]);ctx.restore();
 }
 // The mane is a ribbon whose roots follow the actual back of the neck.
 // Map the neutral source art's lower edge to the pose-specific crest, using
@@ -271,21 +306,43 @@ function drawMane(ctx,atlas,f,name,color,scale,morph){
   }
   const path=f.neckline,first=path[0],last=path.at(-1);
   const long=name==='long-mane'||name==='curly-mane';
-  const rootFraction=name==='upright-mane'?.96:name==='short-mane'?.88:.50;
+  const fresh=atlas.manifest.version==='anatomy-rig-1', rootFraction=name==='upright-mane'?.96:name==='short-mane'?(fresh?.42:.88):(fresh?.35:.50);
   const start=Math.round(first[0]-(long?R*1.6:R*.45)),end=Math.round(last[0]+R*.5);
   const width=Math.max(2,end-start+1);
-  const depth=(long?clamp(width/im.width,.92,1.65)*1.15:clamp(width/im.width,.80,1.45))*scale*morph.maneLength;
+  const depth=fresh?clamp(width/im.width,.25,.70)*(long?1.04:.76)*scale*clamp(morph.maneLength,.7,1.3):(long?clamp(width/im.width,.92,1.65)*1.15:clamp(width/im.width,.80,1.45))*scale*morph.maneLength;
   function crest(x){
     let j=0;while(j<path.length-2&&path[j+1][0]<x)j++;
     const a=path[j],b=path[j+1],q=clamp((x-a[0])/Math.max(1,b[0]-a[0]),0,1);
     return a[1]+q*(b[1]-a[1]);
   }
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  if(!fresh){
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    for(let dx=0;dx<width;dx++){
+     const sx=Math.min(im.width-1,Math.floor((dx+.5)*im.width/width)),[lo,hi]=edges[sx];if(hi<lo)continue;
+     const root=lo+(hi-lo)*rootFraction,y=crest(start+dx)+R-root*depth;
+     ctx.drawImage(im,sx,0,1,im.height,PAD+start+dx,PAD+Math.round(y),1,Math.max(1,Math.round(im.height*depth)));
+    }ctx.restore();return;
+  }
+  // Resample the entire hair illustration first, then apply a smoothly varying
+  // root displacement. Do not independently scale/twist individual locks.
+  const height=Math.max(1,Math.round(im.height*depth)),ribbon=makeCanvas(width,height),rc=ribbon.getContext('2d');
+  rc.imageSmoothingEnabled=true;rc.drawImage(im,0,0,width,height);
+  const offset=[];
   for(let dx=0;dx<width;dx++){
-    const sx=Math.min(im.width-1,Math.floor((dx+.5)*im.width/width)),[lo,hi]=edges[sx];if(hi<lo)continue;
-    const t=dx/Math.max(1,width-1),root=lo+(hi-lo)*rootFraction;
-    const overlap=R*(long?1.3:.7)*(1-.65*t),y=crest(start+dx)+overlap-root*depth;
-    ctx.drawImage(im,sx,0,1,im.height,PAD+start+dx,PAD+Math.round(y),1,Math.max(1,Math.round(im.height*depth)));
+    const sx=Math.min(im.width-1,Math.floor((dx+.5)*im.width/width)),win=Math.max(4,Math.floor(im.width*.055));
+    let root=0,weight=0,crestY=0,crestWeight=0;
+    for(let k=-win;k<=win;k++){
+      const i=clamp(sx+k,0,im.width-1),[lo,hi]=edges[i];if(hi<lo)continue;
+      const w=1-Math.abs(k)/(win+1);root+=(lo+(hi-lo)*rootFraction)*w;weight+=w;
+    }
+    for(let k=-5;k<=5;k++){const w=6-Math.abs(k);crestY+=crest(start+clamp(dx+k,0,width-1))*w;crestWeight+=w;}
+    const t=dx/Math.max(1,width-1),overlap=R*(long?1.6:1.0)*(1-.45*t);
+    offset.push(crestY/crestWeight+overlap-(weight?root/weight:im.height*.5)*depth);
+  }
+  ctx.save();ctx.imageSmoothingEnabled=true;
+  for(let dx=0;dx<width;dx++){
+    let y=0,n=0;for(let k=-4;k<=4;k++){y+=offset[clamp(dx+k,0,width-1)]*(5-Math.abs(k));n+=5-Math.abs(k);}
+    ctx.drawImage(ribbon,dx,0,1,height,PAD+start+dx,PAD+Math.round(y/n),1,height);
   }
   ctx.restore();
 }
@@ -295,42 +352,78 @@ function bounds(c){
   for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>100){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
   return {left,right,top,bottom};
 }
-export function composeWildblood(atlas,horse,base,points){
-  const morph=morphologyFor(horse),profile=appearanceFor(horse),family=atlas.manifest.bodies.frames[profile.body]?profile.body:'standard-equine';
+// Resolve every attachment against the actual deformed coat, not against a
+// bounding box. Roots are embedded into the body by a few source pixels.
+function contactFrame(f,body){
+ const {width:w,height:h}=body,d=body.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+ const solid=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&d[(y*w+x)*4+3]>180;
+ const inside=(x,y,r)=>solid(x,y)&&solid(x-r,y)&&solid(x+r,y)&&solid(x,y-r)&&solid(x,y+r);
+ const snap=(p,embed=3,max=24)=>{
+  const x=Math.round(PAD+p[0]),y=Math.round(PAD+p[1]);
+  let best=Infinity,result=p;
+  for(let dy=-max;dy<=max;dy++)for(let dx=-max;dx<=max;dx++){
+   const score=dx*dx+dy*dy;if(score>=best||score>max*max)continue;
+   if(inside(x+dx,y+dy,embed)){best=score;result=[x+dx-PAD,y+dy-PAD];}
+  }return result;
+ };
+ const anchors={...f.anchors};
+ for(const k of ['earNear','earFar','crown','naturalHorn','magicHorn','rump','wingRoot','chin']){
+  if(!anchors[k])continue;const [x,y]=anchors[k];anchors[k]=snap([x+(k==='rump'?3:0),y+(k==='wingRoot'?3:0)],k==='wingRoot'?6:3,25);
+ }
+ // Keep the mane's crest on the coat even when a long neck is inherited.
+ const neckline=f.neckline?.map(([px,py])=>{
+  const x=Math.round(px+PAD),y=Math.round(py+PAD);
+  let best=Infinity,actual=py;
+  for(let dy=-13;dy<=13;dy++)if(solid(x,y+dy)&&!solid(x,y+dy-2)&&Math.abs(dy)<best){best=Math.abs(dy);actual=y+dy-PAD;}
+  return [px,actual];
+ }).sort((a,b)=>a[0]-b[0]);
+ return {...f,anchors,neckline};
+}
+export function composeWildblood(atlas,horse,base,points,{previewOnly=false,diagnostics=null}={}){
+  const profile=appearanceFor(horse),family=atlas.manifest.bodies.frames[profile.body]?profile.body:'standard-equine';
+  const fresh=atlas.manifest.version==='anatomy-rig-1',morph=fresh?renderMorphologyFor(horse,family):morphologyFor(horse);
   const seed=Number.isInteger(horse.appearance?.patternSeed)?horse.appearance.patternSeed:stableHash(horse.id||horse.breed||'Pocket Stable');
   const {manifest}=atlas,frames=[],scale=sizes[family]??1,magicHorn=horse.type==='Alicorn'||horse.type==='Unicorn';
   const magicWing=horse.type==='Alicorn'?'alicorn-wing':horse.type==='Pegasus'?'pegasus-wing':null;
   const antlerColor=[193,184,167],hornColor=[242,235,214];
+  const earColor=['zebra','grevy'].includes(profile.pattern)?mix([239,235,228],points,.20):base;
   const baseline=manifest.bodyBaseline+PAD, center=W/2+PAD;
   let ext={left:0,right:0,above:0,below:0};
   const poseCache=new Map();
-  for(const id of manifest.gamePoseOrder){
-    const pose=manifest.gamePoseMap[id];
-    if(poseCache.has(pose)){frames.push(poseCache.get(pose));continue;}
-    const f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
-    const warp=makeWarp(f,morph);
-    const draw=(name,col,anchor)=>drawPart(ctx,atlas,warp.frame,name,col,pose,scale,anchor,morph);
-    const earType=manifest.traits.parts[profile.ears],earState=pose==='run'||pose==='jump'?'back':'upright',ears=earType?.poses?.[earState]||earType,naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
-    // Back layers first, then the actual body; paint masks are clipped to the white body silhouette.
-    draw(profile.hump,base);draw(profile.tail,points);
-    if(ears?.far)drawPart(ctx,atlas,warp.frame,ears.far,mix(base,INK,.12),pose,scale*.86,'earFar',morph);
-    warp.paint(ctx,tintedBody(atlas,f,horse,profile,base,points,seed,morph));
-    if(profile.feathering){draw(profile.feathering,points,'hoofRear');draw(profile.feathering,points,'hoofFront');}
-    draw(profile.ruff,base);draw(profile.beard,points);
+  for(const id of previewOnly?['stand']:POSE_ORDER){
+    const pose=manifest.gamePoseMap[id]||manifest.gamePoseMap[LEGACY_POSE[id]]||'stand';
+    const earState=pose.startsWith('run')||pose.startsWith('jump')||id==='runC'?'back':'upright',key=pose+'/'+earState;
+    if(poseCache.has(key)){const cached=poseCache.get(key);frames.push(cached.canvas);if(diagnostics)diagnostics.frames[id]=cached.info;continue;}
+    const f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=true;
+    const warp=fresh?bodyRig(f,morph,profile,W,H,PAD):makeWarp(f,morph);
+    const bodyCanvas=makeCanvas(SX,SY),bodyCtx=bodyCanvas.getContext('2d',{willReadFrequently:true});
+    warp.paint(bodyCtx,tintedBody(atlas,f,horse,profile,base,points,seed,morph));
+    const attached=fresh?contactFrame(warp.frame,bodyCanvas):warp.frame;
+    const draw=(name,col,anchor,extra=1)=>drawPart(ctx,atlas,attached,name,col,pose,scale*extra,anchor,morph);
+    const earType=manifest.traits.parts[profile.ears],ears=earType?.poses?.[earState]||earType,naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
+    // Hump/ruff/feathering live inside the body deformation; never overlaid.
+    if(!fresh)draw(profile.hump,base);draw(profile.tail,points);
+    if(fresh&&profile.beard)draw(profile.beard,points,'chin',.63);
+    if(ears?.far)draw(ears.far,mix(earColor,INK,.12),'earFar',.82);
+    ctx.drawImage(bodyCanvas,0,0);
+    if(!fresh){if(profile.feathering){draw(profile.feathering,points,'hoofRear');draw(profile.feathering,points,'hoofFront');}draw(profile.ruff,base);draw(profile.beard,points);}
+    // Wings sit inside the shoulder contact, hair follows the transformed crest.
     draw(magicWing,mix(base,[248,248,248],.32),'wingRoot');
-    drawMane(ctx,atlas,warp.frame,profile.mane,points,scale,morph);
-    // Natural horns grow at the poll; a magical horn grows forward on the
-    // forehead. Only the rare dual-expression phenotype draws both sets.
-    if(naturalHead)drawPart(ctx,atlas,warp.frame,naturalHead,antlerColor,pose,scale*(magicHorn?.82:1),'naturalHorn',morph);
-    if(ears?.near)draw(ears.near,base,'earNear');else draw(profile.ears,base);
-    if(magicHorn)drawPart(ctx,atlas,warp.frame,'unicorn-horn',hornColor,pose,scale*(naturalHead?.84:1),'magicHorn',morph);
-    frames.push(c);poseCache.set(pose,c);const q=bounds(c);
+    drawMane(ctx,atlas,attached,profile.mane,points,scale,morph);
+    if(fresh&&['long-mane','curly-mane'].includes(profile.mane))draw('forelock',points,'crown',.62);
+    if(naturalHead)draw(naturalHead,antlerColor,'naturalHorn',magicHorn?.82:1);
+    if(ears?.near)draw(ears.near,earColor,'earNear');else draw(profile.ears,earColor);
+    if(magicHorn)draw('unicorn-horn',hornColor,'magicHorn',naturalHead?.84:1);
+    const info={sourcePose:pose,earState,sourceCell:f.cell,anchors:attached.anchors,neckline:attached.neckline};
+    if(diagnostics){diagnostics.frames??={};diagnostics.frames[id]=info;}
+    frames.push(c);poseCache.set(key,{canvas:c,info});const q=bounds(c);
     ext.left=Math.max(ext.left,center-q.left);ext.right=Math.max(ext.right,q.right-center);
     ext.above=Math.max(ext.above,baseline-q.top);ext.below=Math.max(ext.below,q.bottom-baseline);
   }
   const outputBaseline=70*R;
   const fit=Math.min(1,(W/2-4*R)/Math.max(1,Math.max(ext.left,ext.right)),(outputBaseline-4*R)/Math.max(1,ext.above),(H-outputBaseline-4*R)/Math.max(1,ext.below));
-  const output=makeCanvas(W*4,H*2),ctx=output.getContext('2d');ctx.imageSmoothingEnabled=false;
+  if(diagnostics)Object.assign(diagnostics,{assetVersion:manifest.version,family,effectiveMorphology:morph,fit,sourcePadding:PAD,cell:[W,H]});
+  const output=makeCanvas(previewOnly?W:W*4,previewOnly?H:H*4),ctx=output.getContext('2d');ctx.imageSmoothingEnabled=true;
   frames.forEach((frame,i)=>{
     const x=(i%4)*W+(W/2-center*fit),y=Math.floor(i/4)*H+(outputBaseline-baseline*fit);
     ctx.save();ctx.beginPath();ctx.rect((i%4)*W,Math.floor(i/4)*H,W,H);ctx.clip();

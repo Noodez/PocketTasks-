@@ -45,3 +45,46 @@ Zebra and Grévy's stripes follow curved torso, neck, face and leg coordinates w
 - All 44 breed identities retained. The 16 domestic horse breeds are grouped in the Paddock, and the six wild-caught equines are grouped separately. The other 22 breeds retain their roster groups. Five illustrated reference pages appear in the Collection's Breed guide. The renderable sprites remain modular rather than 44 separately painted six-pose sheets; existing pattern masks and remaining accessory art are reused.
 - Hybrids now has Stationary, Walk, Run, Jump, Swim, and Stride pose controls. Changing the pose preserves the current offspring and all of its genes. The selected pose is included in its diagnostic report. The preview has light movement effects, but these are not full frame-by-frame gait cycles.
 - No save schema or mutation-rate changes.
+
+## alpha.02.20.7 — Anatomical Assembly
+
+This update replaces the independent accessory placement system with a shared
+pose-space mesh. Nine neutral body families each have twelve illustrated poses:
+stand, three walk phases, two trot phases, two gallop phases, two jump phases,
+and two swim/stroke phases. The game atlas exposes sixteen compatible logical
+slots, retaining the original eight slot positions for old-art loading.
+Animation selects actual cells rather than moving a still drawing.
+
+Six new absolute anatomy dimensions describe breed proportions and have bounded
+defaults and inheritance. A cross inherits intermediate dimensional values from
+both parents, expressed against the inherited family body. Humps, neck ruff
+volume and hoof feathering deform the source silhouette rather than adding
+separate sticker layers. Attachment pivots use the same mesh and are checked
+against the body alpha; far ears/tail are underneath the coat, near ears and
+forelock are layered over it, roots follow the crest, wings use the shoulder
+blade landmark, horns the poll/forehead. Upright and laid-back ears are independently
+drawn. Coloring removes exterior light fringe before packing; natural outlines
+and painted eye shading are retained. Large organic markings replace the old
+periodic pinto/spot masks; founder color tendencies apply to new founders only.
+
+Every new anatomy gene has a per-locus mutation rate using the existing 0.0001%
+to 0.05% percent range and a 0.005% legacy default. Saved animals are normalized
+without changing schema version 5, creature IDs, budgets, progression or coats.
+Hybrids' flag report includes absolute inherited anatomy, effective dimensions,
+the active authored pose, the source atlas cell and resolved attachment points.
+Rendering is done in a background worker when available, with a main-thread
+fallback. The preview remains preview-only, and motion toggles do not reroll it.
+
+Limits: shared families are still illustrations, not a full articulated 3D
+skeleton. Fur length/texture and natural horn and wing drawings can receive
+further art passes; some breeds still share the same distinctive texture and
+silhouette. Swimming artwork depicts stroke positions rather than a separate
+water surface. Source images in the user's artwork library are separate from
+the packed web runtime assets. `tools/anatomy-sources.json` records their original
+generated PNG names and `tools/pack-anatomy.cjs` builds the atlases.
+
+Verification: 44 founder breeds; 1,200 crossbreeding trials; every forced gene
+mutation; 66 static rendered samples with no substantial detached components;
+six full game atlases with distinct frame hashes for each movement and no
+substantial isolated pieces; motion controls preserve the same creature and
+flag reports expose anatomy and attachment debugging.

@@ -1,22 +1,18 @@
-import {coatLabel} from './coats.js?v=02206';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02206';
+import {POSE_CELLS,posePosition} from './motion.js?v=02207';
+import {coatLabel} from './coats.js?v=02207';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02207';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02206';
-import {RANKS, TRAINING} from './course.js?v=02206';
-import {GAMES, gameView} from './games.js?v=02206';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02207';
+import {RANKS, TRAINING} from './course.js?v=02207';
+import {GAMES, gameView} from './games.js?v=02207';
 
-import {BREED_GROUPS} from './wildblood-profiles.js?v=02206';
-import {artStyle} from './art.js?v=02206';
+import {BREED_GROUPS} from './wildblood-profiles.js?v=02207';
+import {artStyle} from './art.js?v=02207';
 
-export const poseCells = {forward:[0,0], stand:[1,0], walk:[2,0], run:[3,0],
-  stride:[0,1], jump:[1,1], strokeA:[2,1], strokeB:[3,1]};
-export function sprite(horse, pose = 'forward') {
-  const [x,y] = poseCells[pose];
-  const foal = isFoal(horse);
-  const {image, key} = artStyle(horse);
-  return '<span class="pony' + (foal ? ' foal' : '') + '" data-pony-art="' + key +
-    '" style="--pony-image:' + image + ';--pose-x:' + (x/3)*100 + '%;--pose-y:' + y*100 +
-    '%" aria-hidden="true"></span>';
+export const poseCells=POSE_CELLS;
+export function sprite(horse,pose='forward'){
+ const foal=isFoal(horse),{image,key,rows,pending}=artStyle(horse),[x,y]=posePosition(pose,rows);
+ return '<span class="pony'+(foal?' foal':'')+'" data-pony-art="'+key+'" data-art-loading="'+Boolean(pending)+'" data-atlas-rows="'+rows+'" data-sprite-pose="'+pose+'" style="--pony-image:'+image+';--atlas-size:400% '+rows*100+'%;--pose-x:'+x+'%;--pose-y:'+y+'%" aria-hidden="true"></span>';
 }
 export function appCard(route, icon, title, description) {
   return '<a class="app-card" href="#' + route + '"><span class="app-icon" aria-hidden="true">' + icon +
@@ -29,7 +25,7 @@ export const choice = (value, label, selected) => '<option value="' + esc(value)
 export const breedChoices = selected => BREED_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.breeds.map(b=>choice(b,breedName(b),selected)).join('')+'</optgroup>').join('');
 export function breedGuideView(){
   const pages=[['Domestic horses','domestic'],['Wild-caught equines','wild-equines'],['Deer','deer'],['Antelope & pronghorn','antelope'],['Camelids & okapi','camelids']];
-  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">All 44 breed designs. Actual creatures inherit their own colors, traits and proportions.</p>'+pages.map(([title,file])=>'<section class="panel breed-guide"><h2>'+esc(title)+'</h2><img loading="lazy" src="horse/wildblood/guide-'+file+'.webp?v=02206" alt="'+esc(title)+' breed designs"></section>').join('');
+  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">All 44 breed designs. Actual creatures inherit their own colors, traits and proportions.</p>'+pages.map(([title,file])=>'<section class="panel breed-guide"><h2>'+esc(title)+'</h2><img loading="lazy" src="horse/wildblood/guide-'+file+'.webp?v=02207" alt="'+esc(title)+' breed designs"></section>').join('');
 }
 export function statsView(horse) {
   const stats = statsOf(horse);

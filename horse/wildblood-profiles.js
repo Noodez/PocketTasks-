@@ -45,11 +45,46 @@ export const PROFILES = {
   Eland:antelope('kudu-horns',{body:'heavy-hoofed'}),
   Alpaca:camelid({ruff:'neck-ruff'}),
   Llama:camelid(),
-  "Bactrian Camel":camelid({body:'large-camel',hump:'double-hump',ruff:'neck-ruff'}),
-  "Dromedary Camel":camelid({body:'large-camel',hump:'single-hump'}),
+  "Bactrian Camel":camelid({body:'large-camel',ears:'camel-ears',tail:'camel-tail',hump:'double-hump',ruff:'neck-ruff'}),
+  "Dromedary Camel":camelid({body:'large-camel',ears:'camel-ears',tail:'camel-tail',hump:'single-hump'}),
   Vicuna:camelid(),
   Okapi:{body:'okapi',head:'okapi-ossicones',ears:'deer-ears',mane:'upright-mane',tail:'zebra-tail',pattern:'okapi'},
 };
+// Preferred founder colors are drawn from existing coat alleles. These are
+// tendencies, not hard restrictions on hybrids or existing saved creatures.
+const FOUNDER_COATS=Object.freeze({
+ Friesian:['Black','Black','Black','Black','Dark Bay'],
+ Haflinger:['Chestnut','Palomino','Chestnut','Palomino'],
+ 'Norwegian Fjord':['Buckskin','Buckskin','Buckskin','Cream'],
+ Przewalski:['Buckskin','Buckskin','Bay'],
+ 'Plains Zebra':['Dapple Gray','Dapple Gray','Silver Dapple'],
+ "Grevy's Zebra":['Dapple Gray','Dapple Gray','Silver Dapple'],
+ Donkey:['Dapple Gray','Silver Dapple','Dark Bay','Dapple Gray'],
+ 'White-tailed Deer':['Chestnut','Bay','Buckskin'],
+ 'Fallow Deer':['Buckskin','Chestnut','Bay'],
+ 'Sika Deer':['Chestnut','Bay','Dark Bay'],
+ Moose:['Dark Bay','Dark Bay','Black','Bay'],
+ Elk:['Bay','Buckskin','Dark Bay'],
+ Reindeer:['Dapple Gray','Silver Dapple','Dark Bay'],
+ Muntjac:['Chestnut','Bay','Dark Bay'],
+ Pronghorn:['Buckskin','Palomino','Chestnut'],
+ Kudu:['Buckskin','Dapple Gray','Silver Bay','Bay'],
+ Oryx:['Cream','Buckskin','Dapple Gray'],
+ Gazelle:['Buckskin','Palomino','Chestnut'],
+ Saiga:['Buckskin','Cream','Palomino'],
+ Blackbuck:['Dark Bay','Black','Bay'],
+ Impala:['Chestnut','Buckskin','Bay'],
+ Wildebeest:['Blue Roan','Dark Bay','Dapple Gray'],
+ Eland:['Buckskin','Bay','Silver Bay'],
+ 'Bactrian Camel':['Buckskin','Palomino','Chestnut','Bay'],
+ 'Dromedary Camel':['Buckskin','Palomino','Cream','Chestnut'],
+ Vicuna:['Buckskin','Palomino','Chestnut'],
+ Okapi:['Dark Bay','Bay','Dark Bay'],
+});
+export function founderCoat(breed,rng=Math.random){
+ const list=FOUNDER_COATS[breed];
+ return list&&rng()<.90?list[Math.min(list.length-1,Math.floor(rng()*list.length))]:null;
+}
 export const BREED_NAMES = Object.keys(PROFILES);
 // Presentation and encounters are classified without changing persisted breed IDs.
 export const BREED_GROUPS = Object.freeze([
@@ -69,9 +104,9 @@ export const profileName = id => displayNames[id] || id || 'Haflinger';
 export const BODY_NAMES=['standard-equine','stocky-equine','slender-hoofed','heavy-hoofed','camelid','miniature-pony','refined-equine','large-camel','okapi'];
 export const TRAIT_OPTIONS={
   head:['whitetail-antlers','moose-antlers','elk-antlers','reindeer-antlers','fallow-antlers','sika-antlers','muntjac-antlers','oryx-horns','kudu-horns','pronghorn-horns','blackbuck-horns','gazelle-horns','saiga-horns','wildebeest-horns','okapi-ossicones'],
-  ears:['horse-ears','donkey-ears','deer-ears','camelid-ears','marwari-ears'],
+  ears:['horse-ears','donkey-ears','deer-ears','camelid-ears','marwari-ears','camel-ears'],
   mane:['short-mane','long-mane','upright-mane','curly-mane'],
-  tail:['horse-tail','zebra-tail','deer-tail','llama-tail'],
+  tail:['horse-tail','zebra-tail','deer-tail','llama-tail','camel-tail'],
   hump:['single-hump','double-hump'],
   feathering:['hoof-feathering'],
   ruff:['neck-ruff'],
@@ -90,6 +125,8 @@ export function appearanceFor(horse){
     // Body overrides are only a sprite-preview feature; normal creatures use their breed.
     if(BODY_NAMES.includes(horse.appearance.body)) p.body=horse.appearance.body;
   }
+  // Older founder camels used llama attachments; use the correct anatomy.
+  if(!horse.anatomy&&!horse.carriedBreed&&['Bactrian Camel','Dromedary Camel'].includes(horse.breed)){if(p.ears==='camelid-ears')p.ears='camel-ears';if(p.tail==='llama-tail')p.tail='camel-tail';}
   p.dualHorns=horse.appearance?.dualHorns===true;
   return p;
 }
@@ -149,5 +186,77 @@ export function normalizedHorseAppearance(horse){
   for(const slot of TRAIT_SLOTS)appearance[slot]=a[slot]??null;
   if(Number.isInteger(horse.appearance?.patternSeed))appearance.patternSeed=horse.appearance.patternSeed>>>0;
   else{let h=2166136261;for(const c of String(horse.id||horse.breed||'stable'))h=Math.imul(h^c.charCodeAt(0),16777619);appearance.patternSeed=h>>>0;}
-  return {...horse,breed:horse.breed||'Haflinger',appearance,morphology:morphologyFor(horse)};
+  return {...horse,breed:horse.breed||'Haflinger',appearance,morphology:morphologyFor(horse),anatomy:anatomyFor(horse)};
+}
+
+// Breed anatomy lives in a common physical space separate from the small
+// within-species morphology genes. Every value is a bounded dimension ratio.
+// A cross inherits mid-parent dimensions while still using an authored family
+// silhouette and independently inherited coat, ears, mane, horns, and wings.
+const ANATOMY_KEYS=['bodyLength','bodyWidth','neckLength','legLength','headSize','muzzleLength'];
+export const ANATOMY_SCHEMA=Object.freeze({
+ bodyLength:{default:1,min:.65,max:1.45},bodyWidth:{default:1,min:.6,max:1.55},
+ neckLength:{default:1,min:.55,max:2.05},legLength:{default:1,min:.55,max:1.55},
+ headSize:{default:1,min:.65,max:1.45},muzzleLength:{default:1,min:.60,max:1.50},
+});
+const F=(...v)=>Object.fromEntries(ANATOMY_KEYS.map((k,i)=>[k,v[i]]));
+export const FAMILY_ANATOMY=Object.freeze({
+ 'standard-equine':F(1,1,1,1,1,1),
+ 'stocky-equine':F(1.10,1.28,.98,1.01,1.06,1.04),
+ 'miniature-pony':F(.87,.99,.84,.76,1.09,.86),
+ 'refined-equine':F(.95,.91,1.16,1.12,.92,.90),
+ 'slender-hoofed':F(.87,.73,1.05,1.11,.81,.81),
+ 'heavy-hoofed':F(1.08,1.17,.99,1.18,1.23,1.31),
+ 'camelid':F(.90,.82,1.63,1.14,.80,.84),
+ 'large-camel':F(1.13,1.07,1.78,1.28,.89,1.18),
+ 'okapi':F(1.02,.85,1.33,1.23,.90,.95)
+});
+// Individually authored reference proportions: no breed needs a distinct
+// gameplay ID or separate trait enumeration just to have a different build.
+const BREED_ANATOMY={
+ Arabian:F(.94,.91,1.17,1.11,.91,.88),Clydesdale:F(1.11,1.30,.99,1.03,1.08,1.06),
+ Haflinger:F(.96,1.13,.91,.88,1.03,.95),Shetland:F(.80,1.11,.73,.60,1.15,.80),
+ Przewalski:F(.91,1.16,.84,.88,1.08,.98),Friesian:F(1.06,1.19,1.16,1.08,1.04,1),
+ 'Norwegian Fjord':F(.94,1.12,.92,.87,1.01,.96),'Akhal-Teke':F(.99,.72,1.19,1.26,.86,.95),
+ Appaloosa:F(1.01,1.03,.97,.99,1,1),'Quarter Horse':F(1.04,1.11,.93,1,1.02,.99),
+ Thoroughbred:F(1,.87,1.10,1.23,.94,1.02),Shire:F(1.14,1.33,1.01,1.09,1.12,1.06),
+ Mustang:F(1.02,1.05,.93,.98,.99,.99),Andalusian:F(1.01,1.09,1.13,1.01,1.03,.89),
+ Icelandic:F(.87,1.02,.83,.76,1.08,.85),'Gypsy Vanner':F(1,1.25,.98,.92,1.1,.92),
+ Marwari:F(.99,.93,1.09,1.13,.96,.94),'Paint Horse':F(1.04,1.08,.95,1.0,1,1),
+ 'Plains Zebra':F(.97,.93,.90,1.0,1,1.06),"Grevy's Zebra":F(.96,.88,1.06,1.19,1,1.12),
+ Donkey:F(.87,.86,.83,.83,1.10,1.18),Mule:F(.98,.94,.91,1.04,1.05,1.15),
+ 'White-tailed Deer':F(.87,.73,1.04,1.11,.81,.81),Moose:F(1.08,1.18,1.0,1.18,1.23,1.31),
+ Elk:F(1.03,1.00,1.11,1.20,.96,1.01),Reindeer:F(.91,.91,.94,.92,1.03,1.00),
+ 'Fallow Deer':F(.84,.72,1.01,1.03,.8,.80),'Sika Deer':F(.83,.75,.99,1.0,.83,.85),
+ Muntjac:F(.70,.82,.77,.69,.96,.86),Pronghorn:F(.85,.71,1.07,1.11,.82,.81),
+ Kudu:F(.94,.79,1.18,1.27,.88,.91),Oryx:F(.99,.9,1.03,1.12,.94,.96),
+ Gazelle:F(.78,.62,.96,1.06,.78,.72),Saiga:F(.82,.78,.88,.92,1.06,1.27),
+ Blackbuck:F(.85,.70,1.0,1.08,.81,.82),Impala:F(.87,.72,1.09,1.17,.81,.84),
+ Wildebeest:F(1.08,1.10,.86,1.11,1.14,1.24),Eland:F(1.11,1.18,1.01,1.10,1.04,1.02),
+ Alpaca:F(.82,1.03,1.36,.91,.91,.73),Llama:F(.90,.82,1.63,1.14,.80,.84),
+ 'Bactrian Camel':F(1.13,1.07,1.78,1.28,.89,1.18),
+ 'Dromedary Camel':F(1.08,.88,1.89,1.43,.86,1.11),
+ Vicuna:F(.79,.67,1.40,1.12,.73,.76),Okapi:F(1.02,.85,1.33,1.23,.90,.95)
+};
+export function breedAnatomy(breed){return BREED_ANATOMY[breed]||FAMILY_ANATOMY[getDefaultProfile(breed).body]||FAMILY_ANATOMY['standard-equine'];}
+export function anatomyFor(horse){
+ const a=breedAnatomy(horse?.breed),b=horse?.carriedBreed&&PROFILES[horse.carriedBreed]?breedAnatomy(horse.carriedBreed):a;
+ return Object.fromEntries(ANATOMY_KEYS.map(k=>{
+ const g=ANATOMY_SCHEMA[k],v=horse?.anatomy?.[k];
+ return [k,Number.isFinite(v)?geneClamp(v,g):Number(((a[k]+b[k])/2).toFixed(3))];
+ }));
+}
+export function inheritAnatomy(a,b,rng=Math.random){
+ const x=anatomyFor(a),y=anatomyFor(b);
+ return Object.fromEntries(ANATOMY_KEYS.map(k=>{
+  const g=ANATOMY_SCHEMA[k],t=.35+rng()*.30,mean=x[k]*t+y[k]*(1-t);
+  return [k,Number(geneClamp(mean+(rng()-.5)*.025,g).toFixed(3))];
+ }));
+}
+export function renderMorphologyFor(horse,bodyFamily){
+ const m=morphologyFor(horse),anatomy=anatomyFor(horse),reference=FAMILY_ANATOMY[bodyFamily]||FAMILY_ANATOMY['standard-equine'];
+ // Limited but visible deformations keep a single frame's joints from
+ // crossing; e.g. inheritance can lengthen a horse neck toward a camel's.
+ for(const k of ANATOMY_KEYS)m[k]=Math.max(.62,Math.min(k==='neckLength'?1.58:1.43,m[k]*anatomy[k]/reference[k]));
+ return m;
 }

@@ -1,4 +1,5 @@
-import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02206';
+import {frameForMotion} from './motion.js?v=02207';
+import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02207';
 
 export const RANKS = ['Training', 'Rookie', 'Challenger', 'Elite'];
 export const TRAINING = ['speed', 'endurance', 'acceleration', 'power', 'form', 'swim'];
@@ -83,12 +84,12 @@ function advanceRacer(course, r, lane, dt) {
   r.distance = next;
   if (next >= course.total) r.finish = course.time;
 }
-export function racePose(r, time) {
-  if (r.jump) return 'jump';
-  if (r.terrain === 'water') return Math.floor(time*6)%2 ? 'strokeB' : 'strokeA';
-  if (r.pace < 1) return 'stand';
-  if (r.pace < 3) return Math.floor(time*5)%2 ? 'walk' : 'stand';
-  return Math.floor(time*9)%2 ? 'stride' : 'run';
+export function racePose(r,time){
+ if(r.jump)return r.jump>.38?'jump':r.jump>.14?'jumpB':'landing';
+ if(r.terrain==='water')return frameForMotion('strokeA',time*1000);
+ if(r.pace<1)return 'stand';
+ if(r.pace<3)return frameForMotion('walk',time*1000);
+ return frameForMotion(r.pace<4.5?'stride':'run',time*1000);
 }
 export function courseResult(course) {
   const player = course.racers[0];
