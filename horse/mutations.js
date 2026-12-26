@@ -1,6 +1,6 @@
 // Percent units: 0.0001 means 0.0001%, not a probability of 0.0001.
-import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02207';
-import {createCoat, NATURAL_COATS} from './coats.js?v=02207';
+import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, geneticAppearanceFor, morphologyFor, anatomyFor, heightFor, getDefaultProfile, traitOptionsForBreed} from './wildblood-profiles.js?v=02210';
+import {createCoat, NATURAL_COATS} from './coats.js?v=02210';
 
 export const MUTATION_RATE_SCHEMA=Object.freeze({min:0.0001,max:0.05,default:0.005,unit:'percent'});
 export const POTENTIAL_GENES=['speed','endurance','acceleration','power','form','swim'];
@@ -29,8 +29,18 @@ export function inheritMutationRates(a,b,rng=Math.random){
   const x=mutationRatesFor(a),y=mutationRatesFor(b);
   return Object.fromEntries(MUTATION_LOCI.map(k=>[k,round(bound(Math.exp(between(Math.log(x[k]),Math.log(y[k]),rng)),Math.min(x[k],y[k]),Math.max(x[k],y[k])))]));
 }
+function eligibleLoci(horse){
+  const appearance=geneticAppearanceFor(horse);
+  return MUTATION_LOCI.filter(g=>{
+    if(g==='appearance.body')return false;
+    if(!g.startsWith('appearance.'))return true;
+    const key=g.split('.')[1],before=appearance[key]??null;
+    return [null,...traitOptionsForBreed(horse.breed,key)].some(v=>v!==before);
+  });
+}
 export function anyMutationChance(horse){
-  return 100*(1-Object.values(mutationRatesFor(horse)).reduce((product,p)=>product*(1-p/100),1));
+  const rates=mutationRatesFor(horse);
+  return 100*(1-eligibleLoci(horse).reduce((product,locus)=>product*(1-rates[locus]/100),1));
 }
 export const hasMagicHorn=type=>type==='Unicorn'||type==='Alicorn';
 export const hasMagicWings=type=>type==='Pegasus'||type==='Alicorn';
@@ -68,11 +78,12 @@ function mutateLocus(foal,gene,rng){
   if(group==='morphology'){
     const g=MORPH_SCHEMA[key],before=foal.morphology[key];
     const after=shift(before,g.min,g.max,(g.max-g.min)*between(.10,.25,rng),rng,3);
-    foal.morphology[key]=after;return {before,after};
+    foal.morphology[key]=after;if(key==='height')foal.heightCm=Math.max(45,Math.min(250,heightFor(foal)*after/before));return {before,after};
   }
   if(group==='appearance'){
     const before=foal.appearance[key]??null;
-    const options=key==='body'?BODY_NAMES:[null,...TRAIT_OPTIONS[key]];
+    const options=key==='body'?[getDefaultProfile(foal.breed).body]:[null,...traitOptionsForBreed(foal.breed,key)];
+    if(!options.some(x=>x!==before))return {before,after:before};
     const after=pick(options.filter(x=>x!==before),rng);
     foal.appearance[key]=after;return {before,after};
   }
@@ -97,8 +108,11 @@ export function applyMutations(foal,rng=Math.random,{simulate=false}={}){
   const rates=mutationRatesFor(foal);
   foal.morphology=morphologyFor(foal);
   foal.anatomy=anatomyFor(foal);
-  foal.appearance={...foal.appearance,...appearanceFor(foal)};
-  const candidates=simulate?[pick(MUTATION_LOCI,rng)]:MUTATION_LOCI.filter(g=>rng()<rates[g]/100);
+  foal.appearance={...foal.appearance,...geneticAppearanceFor(foal)};
+  // The parental anatomy cannot mutate into a different template. Only
+  // meaningful compatible mutations are eligible; retain stored historical rates.
+  const eligible=eligibleLoci(foal);
+  const candidates=simulate?[pick(eligible,rng)]:eligible.filter(g=>rng()<rates[g]/100);
   foal.mutations=candidates.map(gene=>({
     gene,...mutateLocus(foal,gene,rng),chancePercent:rates[gene],simulated:simulate
   }));

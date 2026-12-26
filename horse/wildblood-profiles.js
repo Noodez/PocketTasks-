@@ -85,17 +85,34 @@ export function founderCoat(breed,rng=Math.random){
  const list=FOUNDER_COATS[breed];
  return list&&rng()<.90?list[Math.min(list.length-1,Math.floor(rng()*list.length))]:null;
 }
-export const BREED_NAMES = Object.keys(PROFILES);
-// Presentation and encounters are classified without changing persisted breed IDs.
+// Historical profiles remain readable for saved animals, but only these three
+// families are available for new encounters and breeding.
 export const BREED_GROUPS = Object.freeze([
-  {label:'Domestic horses', breeds:['Arabian','Clydesdale','Haflinger','Shetland','Friesian','Norwegian Fjord','Akhal-Teke','Appaloosa','Quarter Horse','Thoroughbred','Shire','Andalusian','Icelandic','Gypsy Vanner','Marwari','Paint Horse']},
-  {label:'Wild-caught equines', breeds:['Mustang','Przewalski','Plains Zebra',"Grevy's Zebra",'Donkey','Mule']},
-  {label:'Deer', breeds:BREED_NAMES.slice(22,29)},
-  {label:'Antelope & pronghorn', breeds:BREED_NAMES.slice(29,38)},
-  {label:'Camelids & okapi', breeds:BREED_NAMES.slice(38)}
+  {label:'Domestic horses · Equine', group:'Equine', breeds:['Arabian','Clydesdale','Haflinger','Shetland','Friesian','Norwegian Fjord','Akhal-Teke','Appaloosa','Quarter Horse','Thoroughbred','Shire','Andalusian','Icelandic','Gypsy Vanner','Marwari','Paint Horse']},
+  {label:'Wild-caught equines · Equine', group:'Equine', breeds:['Mustang','Przewalski','Plains Zebra',"Grevy's Zebra",'Donkey','Mule']},
+  {label:'Cervid', group:'Cervid', breeds:['White-tailed Deer','Moose','Elk','Reindeer','Fallow Deer','Sika Deer','Muntjac']},
+  {label:'Camelid', group:'Camelid', breeds:['Alpaca','Llama','Bactrian Camel','Dromedary Camel','Vicuna']}
 ]);
+export const BREED_NAMES=BREED_GROUPS.flatMap(g=>g.breeds);
 export const DOMESTIC_EQUINES=BREED_GROUPS[0].breeds;
 export const WILD_BREEDS=BREED_NAMES.filter(id=>!DOMESTIC_EQUINES.includes(id));
+export const breedingGroup=breed=>BREED_GROUPS.find(g=>g.breeds.includes(breed))?.group??null;
+export const canCross=(a,b)=>Boolean(breedingGroup(a?.breed)&&breedingGroup(a.breed)===breedingGroup(b?.breed));
+export const anatomyBreedFor=h=>PROFILES[h?.anatomyBreed]&&h.anatomyBreed===h.breed?h.anatomyBreed:PROFILES[h?.breed]?h.breed:'Haflinger';
+const HEIGHT_CM={Arabian:150,Clydesdale:175,Haflinger:145,Shetland:100,Przewalski:135,Friesian:160,'Norwegian Fjord':140,'Akhal-Teke':155,Appaloosa:150,'Quarter Horse':150,Thoroughbred:165,Shire:178,Mustang:145,Andalusian:160,Icelandic:137,'Gypsy Vanner':145,Marwari:155,'Paint Horse':150,'Plains Zebra':135,"Grevy's Zebra":150,Donkey:115,Mule:145,'White-tailed Deer':95,Moose:185,Elk:145,Reindeer:110,'Fallow Deer':90,'Sika Deer':85,Muntjac:55,Alpaca:95,Llama:115,'Bactrian Camel':205,'Dromedary Camel':195,Vicuna:90};
+export const heightFor=h=>Math.max(45,Math.min(250,Number.isFinite(h?.heightCm)?h.heightCm:(HEIGHT_CM[anatomyBreedFor(h)]||140)*morphologyFor(h).height));
+export const inheritHeight=(a,b,rng=Math.random)=>Math.round(Math.max(45,Math.min(250,(heightFor(a)+heightFor(b))/2+(rng()-.5)*8)));
+export function lineageFor(h){
+ const source=h?.lineage;
+ const rows=source&&typeof source==='object'?Object.entries(source).filter(([k,v])=>PROFILES[k]&&Number.isFinite(v)&&v>0):[];
+ if(!rows.length){const a=anatomyBreedFor(h),b=h?.carriedBreed;return PROFILES[b]&&b!==a?{[a]:.5,[b]:.5}:{[a]:1};}
+ const sum=rows.reduce((n,[,v])=>n+v,0);
+ return Object.fromEntries(rows.map(([k,v])=>[k,v/sum]));
+}
+export function inheritLineage(a,b){
+ const result={};for(const h of [a,b])for(const [k,v] of Object.entries(lineageFor(h)))result[k]=(result[k]||0)+v/2;
+ return result;
+}
 const displayNames={
   Shetland:'Shetland Pony',Przewalski:"Przewalski’s Horse",'Quarter Horse':'American Quarter Horse',
   'Paint Horse':'American Paint Horse',Icelandic:'Icelandic Horse',Vicuna:'Vicuña',"Grevy's Zebra":"Grévy’s Zebra",
@@ -115,7 +132,7 @@ export const TRAIT_OPTIONS={
 };
 export const TRAIT_SLOTS=Object.keys(TRAIT_OPTIONS);
 export function getDefaultProfile(breed) {return PROFILES[breed] || PROFILES.Haflinger;}
-export function appearanceFor(horse){
+export function geneticAppearanceFor(horse){
   const p={...getDefaultProfile(horse.breed)};
   if (horse.appearance && typeof horse.appearance==='object') {
     for(const slot of TRAIT_SLOTS) {
@@ -130,19 +147,34 @@ export function appearanceFor(horse){
   p.dualHorns=horse.appearance?.dualHorns===true;
   return p;
 }
-export function inheritAppearance(a,b,rng=Math.random,breed){
-  const pa=appearanceFor(a),pb=appearanceFor(b);
-  const result={};
-  // A mutated body template follows its parent when that parent's breed is expressed.
-  // Normal breed throwbacks retain their original profile.
-  if(breed){
-    const matched=[a,b].filter(p=>p.breed===breed);
-    result.body=matched.length?appearanceFor(matched.length===1?matched[0]:matched[rng()<.5?0:1]).body:getDefaultProfile(breed).body;
-  }
-  for(const k of TRAIT_SLOTS){const parent=rng()<.5?a:b,p=parent===a?pa:pb;result[k]=p[k]??null;if(k==='pattern'&&Number.isInteger(parent.appearance?.patternSeed))result.patternSeed=parent.appearance.patternSeed>>>0;}
-  return result;
+// Render only the chosen parent's coherent anatomy. Uncalibrated inherited
+// attachments remain in geneticAppearanceFor() but are not painted on an
+// incompatible skull, neck or body. Patterns can safely cross within a group.
+const PATTERNS={Equine:['zebra','grevy','appaloosa','pinto'],Cervid:['deer-spots'],Camelid:[]};
+export function appearanceFor(horse){
+ const breed=anatomyBreedFor(horse),natural={...getDefaultProfile(breed)},genes=geneticAppearanceFor(horse);
+ const group=breedingGroup(breed);
+ if(group&&(genes.pattern===null||PATTERNS[group].includes(genes.pattern)))natural.pattern=genes.pattern;
+ if(!group&&genes.pattern===natural.pattern)natural.pattern=genes.pattern;
+ // An authored family may safely use another equine mane only after a visual
+ // calibration pass. Until then all structural traits use the native template.
+ natural.dualHorns=genes.dualHorns&&Boolean(natural.head);
+ return natural;
 }
-
+export function traitOptionsForBreed(breed,slot){
+ const group=breedingGroup(breed);
+ const eligible=group?BREED_NAMES.filter(b=>breedingGroup(b)===group):[breed];
+ return [...new Set(eligible.map(b=>getDefaultProfile(b)[slot]).filter(Boolean))];
+}
+export function inheritAppearance(a,b,rng=Math.random,breed){
+ const pa=geneticAppearanceFor(a),pb=geneticAppearanceFor(b),result={body:getDefaultProfile(breed).body};
+ for(const k of TRAIT_SLOTS){
+  const parent=rng()<.5?a:b,p=parent===a?pa:pb;
+  result[k]=p[k]??null;
+  if(k==='pattern'&&Number.isInteger(parent.appearance?.patternSeed))result.patternSeed=parent.appearance.patternSeed>>>0;
+ }
+ return result;
+}
 // Numeric morphology genes are multipliers of the authored base sprite/trait.
 // Missing, non-finite or out-of-range values are handled conservatively.
 export const MORPH_SCHEMA=Object.freeze({
@@ -182,11 +214,11 @@ export function inheritMorphology(a,b,rng=Math.random){
   }));
 }
 export function normalizedHorseAppearance(horse){
-  const a=appearanceFor(horse),appearance={body:a.body,dualHorns:a.dualHorns};
+  const a=geneticAppearanceFor(horse),appearance={...horse.appearance,body:a.body,dualHorns:a.dualHorns};
   for(const slot of TRAIT_SLOTS)appearance[slot]=a[slot]??null;
   if(Number.isInteger(horse.appearance?.patternSeed))appearance.patternSeed=horse.appearance.patternSeed>>>0;
   else{let h=2166136261;for(const c of String(horse.id||horse.breed||'stable'))h=Math.imul(h^c.charCodeAt(0),16777619);appearance.patternSeed=h>>>0;}
-  return {...horse,breed:horse.breed||'Haflinger',appearance,morphology:morphologyFor(horse),anatomy:anatomyFor(horse)};
+  return {...horse,breed:horse.breed||'Haflinger',anatomyBreed:anatomyBreedFor(horse),heightCm:heightFor(horse),lineage:lineageFor(horse),appearance,morphology:morphologyFor(horse),anatomy:anatomyFor(horse)};
 }
 
 // Breed anatomy lives in a common physical space separate from the small
@@ -246,17 +278,16 @@ export function anatomyFor(horse){
  return [k,Number.isFinite(v)?geneClamp(v,g):Number(((a[k]+b[k])/2).toFixed(3))];
  }));
 }
-export function inheritAnatomy(a,b,rng=Math.random){
- const x=anatomyFor(a),y=anatomyFor(b);
- return Object.fromEntries(ANATOMY_KEYS.map(k=>{
-  const g=ANATOMY_SCHEMA[k],t=.35+rng()*.30,mean=x[k]*t+y[k]*(1-t);
-  return [k,Number(geneClamp(mean+(rng()-.5)*.025,g).toFixed(3))];
- }));
+export function inheritAnatomy(a,b,rng=Math.random,breed){
+ // The selected parental anatomy is inherited intact, never averaged.
+ const parent=a.breed===breed&&b.breed===breed?(rng()<.5?a:b):a.breed===breed?a:b;
+ return {...anatomyFor(parent)};
 }
 export function renderMorphologyFor(horse,bodyFamily){
- const m=morphologyFor(horse),anatomy=anatomyFor(horse),reference=FAMILY_ANATOMY[bodyFamily]||FAMILY_ANATOMY['standard-equine'];
- // Limited but visible deformations keep a single frame's joints from
- // crossing; e.g. inheritance can lengthen a horse neck toward a camel's.
- for(const k of ANATOMY_KEYS)m[k]=Math.max(.62,Math.min(k==='neckLength'?1.58:1.43,m[k]*anatomy[k]/reference[k]));
+ const m=morphologyFor(horse);
+ // No body part is stretched independently. Legacy dimension genes remain
+ // persisted for diagnostics; only the complete sprite is scaled by height.
+ for(const k of ANATOMY_KEYS)m[k]=1;
+ for(const k of ['height','earSize','maneLength','tailLength','antlerSize','hornSize','wingSize','humpSize','furSize'])m[k]=1;
  return m;
 }
