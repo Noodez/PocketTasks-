@@ -1,16 +1,16 @@
 // Compose neutral source illustrations with shared pose-space anatomy.
 // Outputs a 4x4 game atlas; existing 4x2 art remains a loading fallback.
-import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02207';
+import {appearanceFor,morphologyFor,renderMorphologyFor,heightFor} from './wildblood-profiles.js?v=02210';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
-import {bodyRig} from './anatomy-rig.js?v=02207';
-import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02207';
+import {bodyRig} from './anatomy-rig.js?v=02210';
+import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02210';
 const R=4,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{if(typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(width,height);const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>typeof Image==='undefined'?fetch(url).then(r=>{if(!r.ok)throw Error('Could not load '+url);return r.blob();}).then(blob=>createImageBitmap(blob)):new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02207',ROOT).href;
+const url=f=>new URL(f+'?v=02210',ROOT).href;
 let manifestLoading,legacyLoading;
 const familiesLoading=new Map();
 const manifestRead=name=>fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});
@@ -368,7 +368,7 @@ function contactFrame(f,body){
  };
  const anchors={...f.anchors};
  for(const k of ['earNear','earFar','crown','naturalHorn','magicHorn','rump','wingRoot','chin']){
-  if(!anchors[k])continue;const [x,y]=anchors[k];anchors[k]=snap([x+(k==='rump'?3:0),y+(k==='wingRoot'?3:0)],k==='wingRoot'?6:3,25);
+  if(!anchors[k])continue;const [x,y]=anchors[k];anchors[k]=snap([x+(k==='rump'?3:0),y+(k==='wingRoot'?3:0)],k==='wingRoot'?6:3,10);
  }
  // Keep the mane's crest on the coat even when a long neck is inherited.
  const neckline=f.neckline?.map(([px,py])=>{
@@ -399,7 +399,20 @@ export function composeWildblood(atlas,horse,base,points,{previewOnly=false,diag
     const bodyCanvas=makeCanvas(SX,SY),bodyCtx=bodyCanvas.getContext('2d',{willReadFrequently:true});
     warp.paint(bodyCtx,tintedBody(atlas,f,horse,profile,base,points,seed,morph));
     const attached=fresh?contactFrame(warp.frame,bodyCanvas):warp.frame;
-    const draw=(name,col,anchor,extra=1)=>drawPart(ctx,atlas,attached,name,col,pose,scale*extra,anchor,morph);
+    const rejected=[];
+    const layer=makeCanvas(SX,SY),lc=layer.getContext('2d',{willReadFrequently:true});
+    const bodyPixels=bodyCtx.getImageData(0,0,SX,SY).data;
+    // Validate real opaque contact, not just metadata. An uncalibrated feature
+    // is omitted rather than placed at an arbitrary nearby point.
+    function safeLayer(name,paint,threshold=.008){
+      if(!name)return;
+      lc.clearRect(0,0,SX,SY);paint(lc);
+      const data=lc.getImageData(0,0,SX,SY).data;let count=0,overlap=0;
+      for(let i=3;i<data.length;i+=4)if(data[i]>110){count++;if(bodyPixels[i]>110)overlap++;}
+      if(count&&overlap>=Math.max(5,count*threshold))ctx.drawImage(layer,0,0);
+      else rejected.push({name,overlap,count});
+    }
+    const draw=(name,col,anchor,extra=1)=>safeLayer(name,layerCtx=>drawPart(layerCtx,atlas,attached,name,col,pose,scale*extra,anchor,morph));
     const earType=manifest.traits.parts[profile.ears],ears=earType?.poses?.[earState]||earType,naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
     // Hump/ruff/feathering live inside the body deformation; never overlaid.
     if(!fresh)draw(profile.hump,base);draw(profile.tail,points);
@@ -409,20 +422,28 @@ export function composeWildblood(atlas,horse,base,points,{previewOnly=false,diag
     if(!fresh){if(profile.feathering){draw(profile.feathering,points,'hoofRear');draw(profile.feathering,points,'hoofFront');}draw(profile.ruff,base);draw(profile.beard,points);}
     // Wings sit inside the shoulder contact, hair follows the transformed crest.
     draw(magicWing,mix(base,[248,248,248],.32),'wingRoot');
-    drawMane(ctx,atlas,attached,profile.mane,points,scale,morph);
+    safeLayer(profile.mane,layerCtx=>drawMane(layerCtx,atlas,attached,profile.mane,points,scale,morph),.025);
     if(fresh&&['long-mane','curly-mane'].includes(profile.mane))draw('forelock',points,'crown',.62);
     if(naturalHead)draw(naturalHead,antlerColor,'naturalHorn',magicHorn?.82:1);
     if(ears?.near)draw(ears.near,earColor,'earNear');else draw(profile.ears,earColor);
     if(magicHorn)draw('unicorn-horn',hornColor,'magicHorn',naturalHead?.84:1);
-    const info={sourcePose:pose,earState,sourceCell:f.cell,anchors:attached.anchors,neckline:attached.neckline};
+    const info={sourcePose:pose,earState,sourceCell:f.cell,anchors:attached.anchors,neckline:attached.neckline,rejected};
     if(diagnostics){diagnostics.frames??={};diagnostics.frames[id]=info;}
     frames.push(c);poseCache.set(key,{canvas:c,info});const q=bounds(c);
     ext.left=Math.max(ext.left,center-q.left);ext.right=Math.max(ext.right,q.right-center);
     ext.above=Math.max(ext.above,baseline-q.top);ext.below=Math.max(ext.below,q.bottom-baseline);
   }
   const outputBaseline=70*R;
-  const fit=Math.min(1,(W/2-4*R)/Math.max(1,Math.max(ext.left,ext.right)),(outputBaseline-4*R)/Math.max(1,ext.above),(H-outputBaseline-4*R)/Math.max(1,ext.below));
-  if(diagnostics)Object.assign(diagnostics,{assetVersion:manifest.version,family,effectiveMorphology:morph,fit,sourcePadding:PAD,cell:[W,H]});
+  const safetyFit=Math.min(1,(W/2-4*R)/Math.max(1,Math.max(ext.left,ext.right)),(outputBaseline-4*R)/Math.max(1,ext.above),(H-outputBaseline-4*R)/Math.max(1,ext.below));
+  // A stable scale across all frames. The base's withers-to-ground height
+  // defines its nominal physical size. The entire composite is resized, never
+  // individual limbs or attachments. Exceptional wings/antlers may cap scale
+  // to keep every pixel in the cell; the diagnostic reports this explicitly.
+  const stand=manifest.bodies.frames[family][manifest.gamePoseMap.stand||'stand'];
+  const authoredHeight=Math.max(50,manifest.bodyBaseline-stand.anchors.back[1]);
+  const nominalFit=heightFor(horse)*.80/authoredHeight;
+  const fit=Math.min(safetyFit,nominalFit);
+  if(diagnostics)Object.assign(diagnostics,{assetVersion:'paper-doll-preview-1',family,effectiveMorphology:morph,fit,nominalFit,heightCm:heightFor(horse),sizeCapped:fit+1e-6<nominalFit,sourcePadding:PAD,cell:[W,H]});
   const output=makeCanvas(previewOnly?W:W*4,previewOnly?H:H*4),ctx=output.getContext('2d');ctx.imageSmoothingEnabled=true;
   frames.forEach((frame,i)=>{
     const x=(i%4)*W+(W/2-center*fit),y=Math.floor(i/4)*H+(outputBaseline-baseline*fit);

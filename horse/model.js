@@ -1,6 +1,6 @@
-import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology, inheritAnatomy, founderCoat} from './wildblood-profiles.js?v=02207';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02207';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02207';
+import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology, inheritAnatomy, founderCoat, PROFILES, breedingGroup, canCross, inheritHeight, inheritLineage, anatomyBreedFor} from './wildblood-profiles.js?v=02210';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02210';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02210';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -32,9 +32,7 @@ export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
 export const breedName = profileName;
 export const typeName = horse => horse.type !== 'Pony' ? horse.type :
   horse.breed==='Shetland'||horse.breed==='Icelandic'?'Pony':
-  BREEDS.indexOf(horse.breed)<18?'Horse':BREEDS.indexOf(horse.breed)<22?'Equine':
-  BREEDS.indexOf(horse.breed)<29?'Deer':BREEDS.indexOf(horse.breed)<38?'Antelope':
-  BREEDS.indexOf(horse.breed)<43?'Camelid':'Giraffid';
+  breedingGroup(horse.breed)==='Equine'?'Equine':breedingGroup(horse.breed)||'Legacy creature';
 export const activeHorse = state => state.horses.find(h => h.place === 'pen' && h.id === state.active) ||
   state.horses.find(h => h.place === 'pen') || null;
 
@@ -88,7 +86,7 @@ function migrateV2(raw) {
   const byId = new Map(raw.horses.map(h => [h.id,h]));
   return {...raw, version:3, horses:raw.horses.map(h => {
     const breeds = Array.isArray(h.parents) ? h.parents.map(id => byId.get(id)?.breed) : [];
-    const carriedBreed = breeds.includes(h.breed) ? breeds.find(breed => BREEDS.includes(breed) && breed !== h.breed) : null;
+    const carriedBreed = breeds.includes(h.breed) ? breeds.find(breed => PROFILES[breed] && breed !== h.breed) : null;
     return {...h, carriedBreed:carriedBreed || null};
   })};
 }
@@ -125,7 +123,7 @@ export function loadState(raw) {
   if (!raw || raw.version !== VERSION) throw new Error('Unsupported horse save version.');
   if (!Array.isArray(raw.horses) || !raw.horses.length || !raw.horses.every(h =>
     TYPES.includes(h.type) && validCoat(h.coat) && validCoatMix(h.coatMix) && validGenes(h.genes) &&
-    (h.carriedBreed == null || (BREEDS.includes(h.carriedBreed) && h.carriedBreed !== h.breed)) &&
+    (h.carriedBreed == null || (PROFILES[h.carriedBreed] && h.carriedBreed !== h.breed)) &&
     /^[a-z0-9-]+$/i.test(h.id) && CAPACITY[h.place] &&
     STATS.every(key => Number.isFinite(h.potential?.[key]) && Number.isFinite(h.training?.[key]))))
     throw new Error('This save is missing its horse records.');
@@ -190,22 +188,11 @@ export function foalType(a,b,rng=Math.random) {
   return magicType(horn,wing);
 }
 export function inheritBreed(a,b,rng = Math.random) {
-  const first = a.breed || 'Haflinger';
-  const second = b.breed || 'Haflinger';
-  if (first !== second) {
-    return rng() < .5
-      ? {breed:first, carriedBreed:second}
-      : {breed:second, carriedBreed:first};
-  }
-
-  // Same-breed parents give an alternate grandparent breed one chance to show.
-  const carriers = [...new Set([a.carriedBreed,b.carriedBreed])]
-    .filter(value => BREEDS.includes(value) && value !== first);
-  if (carriers.length && rng() < .25) return {breed:pick(carriers,rng), carriedBreed:first};
-  return {breed:first, carriedBreed:null};
+  const parent=rng()<.5?a:b,other=parent===a?b:a;
+  return {breed:parent.breed,anatomyBreed:anatomyBreedFor(parent),carriedBreed:other.breed!==parent.breed?other.breed:null};
 }
 export function breed(a, b, rng = Math.random) {
-  if (!a || !b || a.id === b.id || a.sex === b.sex || a.parents.includes(b.id) || b.parents.includes(a.id) ||
+  if (!canCross(a,b) || a.id === b.id || a.sex === b.sex || a.parents.includes(b.id) || b.parents.includes(a.id) ||
       a.parents.some(id => b.parents.includes(id))) return null;
   const foal = newHorse(foalType(a.type, b.type, rng), undefined, rng);
   foal.parents = [a.id, b.id];
@@ -213,7 +200,9 @@ export function breed(a, b, rng = Math.random) {
   Object.assign(foal,inheritBreed(a,b,rng));
   foal.appearance=inheritAppearance(a,b,rng,foal.breed);
   foal.morphology=inheritMorphology(a,b,rng);
-  foal.anatomy=inheritAnatomy(a,b,rng);
+  foal.anatomy=inheritAnatomy(a,b,rng,foal.breed);
+  foal.heightCm=inheritHeight(a,b,rng);
+  foal.lineage=inheritLineage(a,b);
   Object.assign(foal,inheritCoat(a,b,foal.type,rng));
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);

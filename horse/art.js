@@ -1,7 +1,7 @@
-import {setSpritePose} from './motion.js?v=02207';
-import {coatPalette, validCoat, validShade} from './coats.js?v=02207';
-import {appearanceFor,morphologyFor,anatomyFor} from './wildblood-profiles.js?v=02207';
-import {composeWildblood,loadWildbloodAtlas,stableHash} from './wildblood-renderer.js?v=02207';
+import {setSpritePose} from './motion.js?v=02210';
+import {coatPalette, validCoat, validShade} from './coats.js?v=02210';
+import {appearanceFor,morphologyFor,anatomyFor,heightFor} from './wildblood-profiles.js?v=02210';
+import {composeWildblood,loadWildbloodAtlas,stableHash} from './wildblood-renderer.js?v=02210';
 
 const cache=new Map();
 let worker,workerDisabled=false,jobId=0;
@@ -14,7 +14,7 @@ function renderWorker(horse,shade,points){
  if(workerDisabled||typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return Promise.reject(Error('Background rendering unavailable'));
  try{
   if(!worker){
-   worker=new Worker(new URL('./anatomy-worker.js?v=02207',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./anatomy-worker.js?v=02210',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{const j=jobs.get(data.id);if(!j)return;jobs.delete(data.id);if(data.error)j.reject(Error(data.error));else j.resolve(data);};
    worker.onerror=e=>failWorker(Error(e.message||'Background rendering failed'));
   }
@@ -40,7 +40,7 @@ export function artStyle(horse){
   const shade=validShade(horse.shade)?horse.shade:palette.body,points=horse.coatMix?.points??palette.points;
   const p=appearanceFor(horse);
   const seed=Number.isInteger(horse.appearance?.patternSeed)?horse.appearance.patternSeed:stableHash(horse.id||horse.breed||'Pocket Stable');
-  const descriptor=JSON.stringify([horse.type,coat,shade,points,p,seed,morphologyFor(horse),anatomyFor(horse)]);
+  const descriptor=JSON.stringify([horse.type,coat,shade,points,p,seed,heightFor(horse),morphologyFor(horse),anatomyFor(horse)]);
   const key='wb-'+stableHash(descriptor).toString(36)+'-'+stableHash(descriptor.split('').reverse().join('')).toString(36);
   const safeType=['Pony','Unicorn','Pegasus','Alicorn'].includes(horse.type)?horse.type.toLowerCase():'pony';
   const fallback='url(horse/sprites/'+(legacyFamilies[p.body]||'haflinger')+'-'+safeType+'-adult.webp)';
@@ -57,4 +57,4 @@ export function artStyle(horse){
   return {key,...(cache.get(key)||{image:fallback,rows:2})};
 }
 
-export function artDiagnostic(horse,pose='stand'){const a=artStyle(horse),d=a.diagnostics;if(!d)return {status:'Rendering'};return {assetVersion:d.assetVersion,bodyFamily:d.family,fit:d.fit,frame:d.frames[pose]||d.frames.stand};}
+export function artDiagnostic(horse,pose='stand'){const a=artStyle(horse),d=a.diagnostics;if(!d)return {status:'Rendering'};return {assetVersion:d.assetVersion,bodyFamily:d.family,fit:d.fit,heightCm:d.heightCm,sizeCapped:d.sizeCapped,frame:d.frames[pose]||d.frames.stand};}

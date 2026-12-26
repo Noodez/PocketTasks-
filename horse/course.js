@@ -1,5 +1,5 @@
-import {frameForMotion} from './motion.js?v=02207';
-import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02207';
+import {frameForMotion} from './motion.js?v=02210';
+import {clamp, hiddenStats, horseLevel, newHorse, pick, randomInt, statsOf} from './model.js?v=02210';
 
 export const RANKS = ['Training', 'Rookie', 'Challenger', 'Elite'];
 export const TRAINING = ['speed', 'endurance', 'acceleration', 'power', 'form', 'swim'];

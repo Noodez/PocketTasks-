@@ -1,6 +1,6 @@
 // Rendering goes off the UI thread; the game can still respond to buttons.
-import {composeWildblood,loadWildbloodAtlas} from './wildblood-renderer.js?v=02207';
-import {appearanceFor} from './wildblood-profiles.js?v=02207';
+import {composeWildblood,loadWildbloodAtlas} from './wildblood-renderer.js?v=02210';
+import {appearanceFor} from './wildblood-profiles.js?v=02210';
 let queue=Promise.resolve();
 self.onmessage=({data})=>{
  queue=queue.then(async()=>{

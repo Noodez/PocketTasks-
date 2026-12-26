@@ -1,13 +1,13 @@
-import {POSE_CELLS,posePosition} from './motion.js?v=02207';
-import {coatLabel} from './coats.js?v=02207';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02207';
+import {POSE_CELLS,posePosition} from './motion.js?v=02210';
+import {coatLabel} from './coats.js?v=02210';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02210';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02207';
-import {RANKS, TRAINING} from './course.js?v=02207';
-import {GAMES, gameView} from './games.js?v=02207';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02210';
+import {RANKS, TRAINING} from './course.js?v=02210';
+import {GAMES, gameView} from './games.js?v=02210';
 
-import {BREED_GROUPS} from './wildblood-profiles.js?v=02207';
-import {artStyle} from './art.js?v=02207';
+import {BREED_GROUPS, breedingGroup, canCross, heightFor, lineageFor} from './wildblood-profiles.js?v=02210';
+import {artStyle} from './art.js?v=02210';
 
 export const poseCells=POSE_CELLS;
 export function sprite(horse,pose='forward'){
@@ -24,8 +24,8 @@ export const choice = (value, label, selected) => '<option value="' + esc(value)
 
 export const breedChoices = selected => BREED_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.breeds.map(b=>choice(b,breedName(b),selected)).join('')+'</optgroup>').join('');
 export function breedGuideView(){
-  const pages=[['Domestic horses','domestic'],['Wild-caught equines','wild-equines'],['Deer','deer'],['Antelope & pronghorn','antelope'],['Camelids & okapi','camelids']];
-  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">All 44 breed designs. Actual creatures inherit their own colors, traits and proportions.</p>'+pages.map(([title,file])=>'<section class="panel breed-guide"><h2>'+esc(title)+'</h2><img loading="lazy" src="horse/wildblood/guide-'+file+'.webp?v=02207" alt="'+esc(title)+' breed designs"></section>').join('');
+  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">'+BREEDS.length+' active breeds in three compatible families. Legacy breeds can still live in your herd.</p>'+BREED_GROUPS.map(group=>'<section class="panel breed-guide"><h2>'+esc(group.label)+'</h2><p>'+group.breeds.map(b=>esc(breedName(b))).join(' · ')+'</p></section>').join('');
+
 }
 export function statsView(horse) {
   const stats = statsOf(horse);
@@ -34,7 +34,7 @@ export function statsView(horse) {
 }
 export function stableHome(state, horse) {
   return (horse ? '<section class="hero"><div><p class="eyebrow">Active in the Pen</p><h1>' + esc(horse.name) +
-    '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · Level ' + horseLevel(horse) + '</p><a class="button secondary" href="#horse/' + horse.id +
+    '</h1><p>' + esc(breedName(horse.breed)) + ' · ' + typeName(horse) + ' · '+Math.round(heightFor(horse))+' cm · Level ' + horseLevel(horse) + '</p><a class="button secondary" href="#horse/' + horse.id +
     '">View horse</a></div><div class="hero-pony">' + sprite(horse,'stand') + '</div></section>' :
     '<section class="panel"><h1>Your Pen</h1><p>Bring a horse into the Pen to set your active racer.</p><a href="#herd">Open herd</a></section>') + '<div class="app-grid">' +
     appCard('catch','♧','Catch-a-Creature','Explore the wild') + appCard('herd','⌂','Herd','Pen party and Stable storage') +
@@ -175,17 +175,18 @@ export function horseView(state, horse) {
     (state.horses.length > 1 ? '<button class="secondary danger" data-action="release">Set free</button>' : '') + '</div>';
 }
 export function breedingView(state) {
-  const mares = state.horses.filter(h => h.sex === 'Mare'), stallions = state.horses.filter(h => h.sex === 'Stallion');
-  const option = h => choice(h.id, h.name + ' · ' + breedName(h.breed) + ' · ' + typeName(h) + ' · ' + coatLabel(h));
+  const mares = state.horses.filter(h => h.sex === 'Mare'&&breedingGroup(h.breed)), stallions = state.horses.filter(h => h.sex === 'Stallion'&&breedingGroup(h.breed));
+  const option = (h,disabled=false,selected=false) => choice(h.id, h.name + ' · ' + breedName(h.breed) + ' · ' + breedingGroup(h.breed) + ' · ' + coatLabel(h),selected?h.id:undefined).replace('<option','<option'+(disabled?' disabled':''));
+  const initialMare=mares.find(a=>stallions.some(b=>canCross(a,b)))||mares[0],initialStallion=stallions.find(b=>canCross(initialMare,b));
   const guide = '<details class="panel"><summary>Breed and coat inheritance</summary>' +
     '<p>Pair Silver Bay or Silver Dapple parents for a chance at Russian Blue in a magical foal. Pair two Russian Blues, or Russian Blue with Blue, for a chance at Blue.</p>' +
     '<p>Foals usually copy a parent’s visible coat or blend the two. Small shade variations and magical colors can still appear. Green mixes are especially rare.</p>' +
-    '<p>Different breeds produce one parent’s visible breed and carry the other. In a same-breed pairing, a carried breed has one 25% chance to show, and a throwback keeps the original breed as its second gene.</p><p>Each inherited mutation rate gives its gene a small independent chance of spontaneous change. These rates are separate from normal inherited variation and existing magical lineage rules.</p></details>';
-  return back('stable','Creatures') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion to inherit stats and discover new lineages.</p>' +
+    '<p>Only animals in the same group (Equine, Cervid or Camelid) can breed. A child inherits one parent’s complete anatomical template, a blended height and both bloodlines. Coat genes can combine. Retired breeds are kept in existing herds but are no longer breedable.</p><p>Each inherited mutation rate gives its gene a small independent chance of spontaneous change. These rates are separate from normal inherited variation and existing magical lineage rules.</p></details>';
+  return back('stable','Creatures') + '<h1>Breeding</h1><section class="panel"><p>Pair a mare and a stallion from the same breeding group to inherit stats and discover new lineages.</p>' +
     '<p>' + (space(state,'pen') + space(state,'stable')) + ' available herd spaces</p>' +
     (mares.length && stallions.length ? '<form id="breed-form"><div class="form-grid"><label>Mare<select name="mare">' +
-      mares.map(option).join('') + '</select></label><label>Stallion<select name="stallion">' + stallions.map(option).join('') +
-      '</select></label></div><button>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>' + guide;
+      mares.map(h=>option(h,false,h===initialMare)).join('') + '</select></label><label>Stallion<select name="stallion">' + stallions.map(h=>option(h,!canCross(initialMare,h),h===initialStallion)).join('') +
+      '</select></label></div><button'+(!initialStallion?' disabled':'')+'>Breed pair</button></form>' : '<p>Find a mare and a stallion to start a pairing.</p>') + '</section>' + guide;
 }
 export function catchView(location, herd, selected, state) {
   if (!location) return back('stable','Creatures') + '<h1>Catch-a-Creature</h1><div class="app-grid">' +
