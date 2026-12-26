@@ -1,4 +1,4 @@
-import {clamp, esc, pick, randomInt} from './model.js?v=02204';
+import {clamp, esc, pick, randomInt} from './model.js?v=02205';
 
 export const GAMES = {
   memory: 'Memory Tiles', trail: 'Trail Echo', pattern: 'Pattern Patch',

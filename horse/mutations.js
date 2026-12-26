@@ -1,13 +1,13 @@
 // Percent units: 0.0001 means 0.0001%, not a probability of 0.0001.
-import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, appearanceFor, morphologyFor} from './wildblood-profiles.js?v=02204';
-import {createCoat, NATURAL_COATS} from './coats.js?v=02204';
+import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, appearanceFor, morphologyFor} from './wildblood-profiles.js?v=02205';
+import {createCoat, NATURAL_COATS} from './coats.js?v=02205';
 
 export const MUTATION_RATE_SCHEMA=Object.freeze({min:0.0001,max:0.05,default:0.005,unit:'percent'});
 export const POTENTIAL_GENES=['speed','endurance','acceleration','power','form','swim'];
 export const MUTATION_LOCI=Object.freeze([
   ...Object.keys(MORPH_SCHEMA).map(k=>'morphology.'+k),
   'appearance.body',...Object.keys(TRAIT_OPTIONS).map(k=>'appearance.'+k),
-  ...POTENTIAL_GENES.map(k=>'potential.'+k),'temperament','coat'
+  ...POTENTIAL_GENES.map(k=>'potential.'+k),'temperament','coat','magic.horn','magic.wings'
 ]);
 const {min,max,default:defaultRate}=MUTATION_RATE_SCHEMA;
 const bound=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -31,6 +31,9 @@ export function inheritMutationRates(a,b,rng=Math.random){
 export function anyMutationChance(horse){
   return 100*(1-Object.values(mutationRatesFor(horse)).reduce((product,p)=>product*(1-p/100),1));
 }
+export const hasMagicHorn=type=>type==='Unicorn'||type==='Alicorn';
+export const hasMagicWings=type=>type==='Pegasus'||type==='Alicorn';
+export const magicType=(horn,wings)=>horn?(wings?'Alicorn':'Unicorn'):(wings?'Pegasus':'Pony');
 export const mutationChanceLabel=p=>Number(p.toFixed(6))+'%';
 const validScalar=v=>v===null||typeof v==='string'||Number.isFinite(v);
 export function normalizeMutationData(horse){
@@ -50,6 +53,12 @@ function shift(value,lo,hi,delta,rng,digits=0){
 }
 function mutateLocus(foal,gene,rng){
   const [group,key]=gene.split('.');
+  if(group==='magic'){
+    const horn=hasMagicHorn(foal.type),wings=hasMagicWings(foal.type);
+    const before=key==='horn'?horn:wings;
+    foal.type=magicType(key==='horn'?!horn:horn,key==='wings'?!wings:wings);
+    return {before:before?'Present':'Absent',after:before?'Absent':'Present'};
+  }
   if(group==='morphology'){
     const g=MORPH_SCHEMA[key],before=foal.morphology[key];
     const after=shift(before,g.min,g.max,(g.max-g.min)*between(.10,.25,rng),rng,3);

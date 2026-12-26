@@ -80,6 +80,7 @@ export function appearanceFor(horse){
     // Body overrides are only a sprite-preview feature; normal creatures use their breed.
     if(BODY_NAMES.includes(horse.appearance.body)) p.body=horse.appearance.body;
   }
+  p.dualHorns=horse.appearance?.dualHorns===true;
   return p;
 }
 export function inheritAppearance(a,b,rng=Math.random,breed){
@@ -134,7 +135,7 @@ export function inheritMorphology(a,b,rng=Math.random){
   }));
 }
 export function normalizedHorseAppearance(horse){
-  const a=appearanceFor(horse),appearance={body:a.body};
+  const a=appearanceFor(horse),appearance={body:a.body,dualHorns:a.dualHorns};
   for(const slot of TRAIT_SLOTS)appearance[slot]=a[slot]??null;
   if(Number.isInteger(horse.appearance?.patternSeed))appearance.patternSeed=horse.appearance.patternSeed>>>0;
   else{let h=2166136261;for(const c of String(horse.id||horse.breed||'stable'))h=Math.imul(h^c.charCodeAt(0),16777619);appearance.patternSeed=h>>>0;}

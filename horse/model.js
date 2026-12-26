@@ -1,6 +1,6 @@
-import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02204';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02204';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations} from './mutations.js?v=02204';
+import {BREED_NAMES, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology} from './wildblood-profiles.js?v=02205';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02205';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02205';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -167,15 +167,26 @@ export function addHorse(state, horse) {
   return true;
 }
 
-export function foalType(a, b, rng = Math.random) {
-  const pair = [a, b].sort().join('/');
-  const roll = rng();
-  if (pair === 'Pony/Pony') return roll < .02 ? 'Unicorn' : roll < .04 ? 'Pegasus' : 'Pony';
-  if (pair === 'Pegasus/Unicorn') return roll < .04 ? 'Alicorn' : (roll < .52 ? 'Pegasus' : 'Unicorn');
-  if (a === 'Alicorn' || b === 'Alicorn')
-    return roll < .1 ? 'Alicorn' : (a === b || a === 'Pony' || b === 'Pony'
-      ? pick(['Unicorn', 'Pegasus'], rng) : (a === 'Alicorn' ? b : a));
-  return roll < .5 ? a : b;
+export function foalType(a,b,rng=Math.random) {
+  // Each visible magical feature is transmitted independently. A feature absent
+  // in both parents can only appear via the separately recorded mutation loci.
+  const horns=Number(hasMagicHorn(a))+Number(hasMagicHorn(b));
+  const wings=Number(hasMagicWings(a))+Number(hasMagicWings(b));
+  let horn=horns===2||(horns===1&&rng()<.5);
+  let wing=wings===2||(wings===1&&rng()<.5);
+  // Restrict joint expression to preserve the rare Alicorn progression.
+  // Different single-form parents: 25% joint transmission * 16% = 4%.
+  // An Alicorn parent: 10% joint expression unless both parents are Alicorns.
+  if(horn&&wing&&(horns!==2||wings!==2)){
+    const cap=(a==='Alicorn'||b==='Alicorn') ? .10 : .04;
+    const joint=(horns/2)*(wings/2);
+    if(rng()>=cap/joint){
+      if(horns===2)wing=false;
+      else if(wings===2)horn=false;
+      else if(rng()<.5)wing=false;else horn=false;
+    }
+  }
+  return magicType(horn,wing);
 }
 export function inheritBreed(a,b,rng = Math.random) {
   const first = a.breed || 'Haflinger';
@@ -207,7 +218,11 @@ export function breed(a, b, rng = Math.random) {
     foal.potential[key] = clamp(randomInt(...values, rng) + randomInt(-2, 2, rng), 1, 120);
   }
   foal.mutationRates=inheritMutationRates(a,b,rng);
-  return applyMutations(normalizedHorseAppearance(foal),rng);
+  const child=applyMutations(normalizedHorseAppearance(foal),rng);
+  // A unicorn horn normally suppresses the inherited natural horn set. Very
+  // rarely both are expressed when both traits exist; never invent a horn.
+  child.appearance.dualHorns=Boolean(hasMagicHorn(child.type)&&child.appearance.head&&rng()<.02);
+  return child;
 }
 export function visitLocation(location, rng = Math.random) {
   const weights = LOCATIONS[location];

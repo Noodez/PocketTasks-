@@ -1,12 +1,12 @@
-import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02204';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02204';
-import {createCoat, wildCoat} from './coats.js?v=02204';
+import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02205';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02205';
+import {createCoat, wildCoat} from './coats.js?v=02205';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02204';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02204';
-import {GAMES, makeGame, playMove} from './games.js?v=02204';
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02205';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02205';
+import {GAMES, makeGame, playMove} from './games.js?v=02205';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02204';
+  poseCells, sprite, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02205';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -62,18 +62,21 @@ const FLAG_STORE='pocket-stable-wildblood-flags';
 function makeHybridParent(index,breedId){
   const choices=BREEDS.filter(b=>b!==hybridParents[1-index]?.breed);
   const id=BREEDS.includes(breedId)?breedId:choices[Math.floor(Math.random()*choices.length)];
-  const p=newHorse(Math.random()<.20?(index===0?'Unicorn':'Pegasus'):'Pony',undefined,Math.random,id);
+  const p=newHorse('Pony',undefined,Math.random,id);
+  if(!breedId && Math.random()<.20)p.type=Math.random()<.5?'Unicorn':'Pegasus';
   p.sex=index===0?'Mare':'Stallion';return p;
 }
 function changeHybridParent(index,breedId){
   hybridParents[index]=makeHybridParent(index,breedId);generateHybrid();
 }
+function changeHybridParentType(index,type){
+  if(!['Pony','Unicorn','Pegasus','Alicorn'].includes(type))return;
+  hybridParents[index].type=type;generateHybrid();
+}
 function generateHybrid(){
   for(let i=0;i<2;i++)if(!hybridParents[i])hybridParents[i]=makeHybridParent(i);
   const [a,b]=hybridParents,child=breed(a,b);
   child.foal=false;
-  // Preview test: every fantasy form is allowed, without creating an inventory creature.
-  const roll=Math.random();child.type=roll<.54?'Pony':roll<.73?'Unicorn':roll<.91?'Pegasus':'Alicorn';
   hybrid={parents:[a,b],creature:child,base:JSON.parse(JSON.stringify(child))};hybridFlagged=false;
 }
 function simulateHybridMutation(){
@@ -87,7 +90,7 @@ function simulateHybridMutation(){
 }
 function hybridReport(){
   const h=hybrid.creature,genes=morphologyFor(h);
-  return {version:'alpha.02.20.4',testId:h.id,parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
+  return {version:'alpha.02.20.5',testId:h.id,parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),visibleNaturalHead:(h.type==='Unicorn'||h.type==='Alicorn')&&!appearanceFor(h).dualHorns?null:appearanceFor(h).head??null,patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
 }
 function flagHybrid(){
   if(!hybrid)return;hybridFlagged=true;
@@ -97,8 +100,8 @@ function flagHybrid(){
 function hybridView(){
   if(!hybrid)generateHybrid();
   const h=hybrid.creature,report=hybridReport(),parents=hybrid.parents;
-  return back('stable','Creatures')+'<h1>Hybrids</h1><section class="panel"><p class="detail">Random visual tests. Generating hybrids here does not add them to your herd.</p>'+
-    '<div class="hybrid-parents">'+parents.map((p,i)=>'<div class="parent-picker"><label>Parent '+(i+1)+'<select data-hybrid-parent="'+i+'">'+BREEDS.map(b=>choice(b,breedName(b),p.breed)).join('')+'</select></label><button class="secondary small" data-action="hybrid-random-parent" data-parent="'+i+'">↻ Random</button>'+sprite(p,'stand')+'</div>').join('<span aria-hidden="true">×</span>')+'</div>'+
+  return back('stable','Creatures')+'<h1>Hybrids</h1><section class="panel"><p class="detail">Test real inheritance and rare mutations. Hybrids generated here are not added to your herd.</p>'+
+    '<div class="hybrid-parents">'+parents.map((p,i)=>'<div class="parent-picker"><label>Parent '+(i+1)+'<select data-hybrid-parent="'+i+'">'+BREEDS.map(b=>choice(b,breedName(b),p.breed)).join('')+'</select></label><label>Form<select data-hybrid-type="'+i+'">'+['Pony','Unicorn','Pegasus','Alicorn'].map(t=>choice(t,t==='Pony'?'Plain':t,p.type)).join('')+'</select></label><button class="secondary small" data-action="hybrid-random-parent" data-parent="'+i+'">↻ Random</button>'+sprite(p,'stand')+'</div>').join('<span aria-hidden="true">×</span>')+'</div>'+
     '<div class="hybrid-result"><div class="hybrid-sprite">'+sprite(h,'stand')+'</div><strong>'+esc(breedName(parents[0].breed))+' × '+esc(breedName(parents[1].breed))+'</strong><small>'+esc(h.type==='Pony'?'Plain':h.type)+' · '+esc(h.coat)+'</small></div>'+
     '<button class="hybrid-randomizer" data-action="hybrid-reroll">↻ Randomize hybrid</button>'+
     '<p class="detail">Spontaneous mutation chance · '+mutationChanceLabel(anyMutationChance(h))+' per birth across all genes</p>'+
@@ -509,6 +512,7 @@ document.addEventListener('change', event => {
   if(el.dataset.previewGene){previewHorse.morphology??={};previewHorse.morphology[el.dataset.previewGene]=Number(el.value);previewAdvanced=true;render();}
   if (el.id === 'preview-foal') { previewHorse.foal = el.checked; render(); }
   if(el.dataset.hybridParent!==undefined){changeHybridParent(Number(el.dataset.hybridParent),el.value);render();}
+  if(el.dataset.hybridType!==undefined){changeHybridParentType(Number(el.dataset.hybridType),el.value);render();}
   if (el.id === 'herd-sort') { herdSort = el.value; render(); }
   if (el.form?.id === 'task-form') syncTaskEditor();
   if (el.hasAttribute('data-step')) {

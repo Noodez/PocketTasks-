@@ -1,4 +1,4 @@
-# Wild Bloodlines — alpha.02.20.4
+# Wild Bloodlines — alpha.02.20.5
 
 Two recolorable PNG atlases for Pocket Stable. The cells have true binary alpha, neutral white/gray source art, and right-facing side profiles. Body shells have no ears, manes, tails, horns, humps, or wings. The renderer attaches those modules when composing a creature.
 
@@ -30,3 +30,11 @@ Both atlases are packed at 3× their original dimensions directly from the highe
 ## Attachment and shared-outline pass (alpha.02.20.4)
 
 All 54 authored body poses now define a separate upper shoulder-blade wing root, rather than using the lower general shoulder anchor. Pegasus and the larger Alicorn wings remain open. The five logical ear designs retain their existing genetic IDs and defaults, but each has two individually packed ear sprites: the far ear renders behind the body and mane, the near ear after the mane. The two ear roots are independently mapped through the body morph transform. The renderer applies the same warm dark ink palette and a common nominal source contour width to shells and detachable traits, preserving internal shading; final contour thickness can still vary with inherited feature scale and anatomical deformation. Existing ear art was separated and repacked rather than entirely redrawn. No save schema, mutation rates, breed selection, or economy changes.
+
+## Anatomy and true inheritance pass (alpha.02.20.5)
+
+The Hybrids preview now runs the real breeding function without overriding the resulting magical form. Each parent's form is visible and selectable, and manual breed selections start as Plain; individual randomizers can produce magical parents. Normal transmission never adds a horn or wings absent in both parents. Each feature passes independently, with reduced joint expression to preserve the rare Alicorn progression (4% Unicorn × Pegasus; 10% when one parent is an Alicorn and the other is not; two Alicorns normally inherit both). The two separate new mutation loci, magic.horn and magic.wings, can add or remove their feature only when the inherited mutation rate rolls; the event is logged like any other mutation. There are now 37 loci, still using 0.0001%–0.05% with defaults of 0.005% for missing rates in old saves.
+
+The inherited natural horn/antler gene is retained but normally not expressed when a magical horn is present. Dual horn expression is a 2% chance for newborns with both inherited traits, with a saved boolean (default false for existing saves) and separate poll/forehead roots. All 54 poses contain measured eye centers and distinct horn roots. Natural horns draw beneath the near ear; the magical horn is seated on the forehead, forward of the natural horn and above the eye. Dual parts are slightly reduced to improve spacing.
+
+Zebra and Grévy's stripes follow curved torso, neck, face and leg coordinates while retaining their previous light/dark palette. Kudu stripes taper across the flank and stop before the legs; okapi markings concentrate around the hindquarters and legs. Hooves have solid point shading rather than bands. The outline pass samples interior source shading instead of artificially brightening the inner edge, with shared warm ink. The eyes are modest almond shapes with brown shading and a small subdued catchlight derived from the original eye positions. Pattern geometry remains stylized rather than a hand-painted UV map for every species. No atlas PNG dimensions or save version changes.

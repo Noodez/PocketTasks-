@@ -1,6 +1,6 @@
 // Canvas assembly of the two neutral-grayscale Wild Bloodlines atlases.
 // Compatible with Pocket Stable's existing 4x2 CSS sprite grid.
-import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02204';
+import {appearanceFor,morphologyFor} from './wildblood-profiles.js?v=02205';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
 const R=3,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
@@ -8,7 +8,7 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02204',ROOT).href;
+const url=f=>new URL(f+'?v=02205',ROOT).href;
 let loading;
 export function loadWildbloodAtlas(){
   return loading??=Promise.all([fetch(url('wildblood_atlas.json')).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();}),
@@ -17,9 +17,8 @@ export function loadWildbloodAtlas(){
 function mix(a,b,w){return a.map((c,i)=>Math.round(c*(1-w)+b[i]*w));}
 const lum=(d,i)=>d[i]; // Packed atlas source is strictly grayscale.
 const INK=[43,35,32];
-// Normalize outlines to the same source-pixel width and ink color on every
-// body and module. The distance mask also identifies old outer ink so the
-// thicker body outline is softened without erasing disconnected eyes/details.
+// A single, source-contour ink treatment. Never add a second outline or a
+// bright inner border: the original silhouette and internal shading are kept.
 function inkGeometry(atlas,key,d,w,h){
   atlas.inkCache??=new Map();
   if(atlas.inkCache.has(key))return atlas.inkCache.get(key);
@@ -39,42 +38,96 @@ function inkGeometry(atlas,key,d,w,h){
   const mark=k=>{if(!oldEdge[k]&&dist[k]>0&&dist[k]<6.5&&d[k*4]<145){oldEdge[k]=1;queue[b++]=k;}};
   for(let k=0;k<n;k++)if(dist[k]&&dist[k]<=1.5)mark(k);
   while(a<b){const k=queue[a++],x=k%w,y=(k/w)|0;if(x)mark(k-1);if(x+1<w)mark(k+1);if(y)mark(k-w);if(y+1<h)mark(k+w);}
-  const geometry={dist,oldEdge};atlas.inkCache.set(key,geometry);return geometry;
+  // Sample real adjacent coat shading, not an artificial white rim. Remove
+  // only the old edge-connected ink beyond the target stroke.
+  const edgeFill=new Uint8Array(n);
+  for(let k=0;k<n;k++)if(oldEdge[k]&&dist[k]>2.4){
+    const x=k%w,y=(k/w)|0;let best=Infinity,acc=0,weight=0;
+    for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){
+      const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;
+      const j=yy*w+xx,r=dx*dx+dy*dy;
+      if(dist[j]<=dist[k]||oldEdge[j]||d[j*4]<125||r>36)continue;
+      if(r<best){best=r;acc=0;weight=0;}if(r===best){acc+=d[j*4];weight++;}
+    }
+    if(weight)edgeFill[k]=Math.round(acc/weight);
+  }
+  const geometry={dist,oldEdge,edgeFill};atlas.inkCache.set(key,geometry);return geometry;
 }
-function recolor(d,i,color,geometry){
-  const k=i/4,depth=geometry.dist[k];let v=lum(d,i);
-  if(geometry.oldEdge[k]&&depth>2.1&&depth<6){
-    // Remove the old heavy border past the common stroke, not the inner shading.
-    const lift=clamp((6-depth)/3.1,0,1);
-    v=v+(Math.max(v,169)-v)*lift;
-  }
-  const t=clamp((v-45)/186,0,1),highlight=clamp((v-231)/24,0,1)*.10;
-  const stroke=clamp((2.95-depth)/.85,0,1);
-  for(let j=0;j<3;j++){
-    const shade=INK[j]*(1-t)+color[j]*t;
-    const fill=shade*(1-highlight)+255*highlight;
-    d[i+j]=Math.round(INK[j]*stroke+fill*(1-stroke));
-  }
+function recolor(d,i,color,geometry,lumOverride){
+  const k=i/4,depth=geometry.dist[k];let v=lumOverride??lum(d,i);
+  if(geometry.edgeFill[k]&&lumOverride==null)v=geometry.edgeFill[k];
+  const t=clamp((v-42)/192,0,1);
+  // No luminance-boosting halo or second perimeter. Every piece uses the same
+  // warm charcoal ink and actual interior shading.
+  const stroke=clamp((2.55-depth)/.8,0,1);
+  for(let j=0;j<3;j++)d[i+j]=Math.round(INK[j]*stroke+(INK[j]*(1-t)+color[j]*t)*(1-stroke));
 }
 const random=(s,i)=>{let x=(s^Math.imul(i+1,0x9e3779b1))>>>0;x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;x=Math.imul(x,0x846ca68b);return ((x^x>>>16)>>>0)/4294967296;};
-function bodyCoordinates(x,y,f){
-  const a=f.anchors, r=a.rump,s=a.shoulder,c=a.crown,b=f.bounds;
-  const dx=s[0]-r[0],dy=s[1]-r[1],len2=Math.max(1,dx*dx+dy*dy),u=((x-r[0])*dx+(y-r[1])*dy)/len2,
-    v=((y-r[1])*dx-(x-r[0])*dy)/Math.sqrt(len2) / Math.max(8*R,b[3]*.34);
-  const nx=c[0]-s[0],ny=c[1]-s[1],n2=Math.max(1,nx*nx+ny*ny);
-  const neck=((x-s[0])*nx+(y-s[1])*ny)/n2;
-  const leg= v>0.8 && y>Math.min(a.hoofRear[1],a.hoofFront[1])-b[3]*.28;
-  return {u,v,neck,leg,torso:u>-.22&&u<1.12&&v<.92&&v>-.75,bodyX:(x-b[0])/b[2],bodyY:(y-b[1])/b[3]};
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const blend=(a,b,t)=>a+(b-a)*t;
+const axis=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.max(1,Math.hypot(dx,dy));return {x:a[0],y:a[1],dx:dx/l,dy:dy/l,l};};
+const along=(x,y,a)=>((x-a.x)*a.dx+(y-a.y)*a.dy)/a.l;
+const across=(x,y,a)=>(y-a.y)*a.dx-(x-a.x)*a.dy;
+function poseGeometry(f){
+  const a=f.anchors,torso=axis(a.rump,a.shoulder),neck=axis(a.shoulder,a.crown);
+  const half=Math.max(10,-across(...a.back,torso));
+  const rear=axis(a.rump,a.hoofRear),front=axis(a.shoulder,a.hoofFront);
+  return {a,torso,neck,half,rear,front};
+}
+function bodyCoordinates(x,y,f,g){
+  const {a,torso,neck,half,rear,front}=g,b=f.bounds;
+  const u=along(x,y,torso),v=across(x,y,torso)/half,n=along(x,y,neck),nw=across(x,y,neck)/half;
+  const rd=Math.abs(across(x,y,rear)),fd=Math.abs(across(x,y,front));
+  const isRear=rd<fd,legAxis=isRear?rear:front,lt=along(x,y,legAxis),lv=across(x,y,legAxis)/half;
+  const neckWeight=smooth(.05,.42,n)*smooth(.62,.96,u);
+  const legWeight=smooth(.68,1.13,v)*(1-neckWeight);
+  const headWeight=smooth(.77,1.0,n)*smooth(-.15,.25,(x-a.crown[0])/Math.max(14,(a.chin[1]-a.crown[1])));
+  const headX=(x-a.crown[0])/Math.max(12,a.chin[1]-a.crown[1]),headY=(y-a.crown[1])/Math.max(12,a.chin[1]-a.crown[1]);
+  const hoof=legWeight>.5&&lt>.91;
+  return {u,v,neck:n,nw,leg:legWeight>.5,legWeight,neckWeight,headWeight,headX,headY,lt,lv,isRear,hoof,
+    torso:u>-.12&&u<1.06&&v<.82&&v>-1.35,bodyX:(x-b[0])/b[2],bodyY:(y-b[1])/b[3]};
 }
 function patternPixel(p,pat,seed,base,pointColor,morph){
-  const white=[248,248,248],dark=mix(pointColor,[26,26,29],.45),u=p.u/morph.patternScale,v=p.v/morph.patternScale;
+  const white=[248,248,248],dark=mix(pointColor,[26,26,29],.45),u=p.u/morph.patternScale,v=p.v;
+  const tau=Math.PI*2,phaseSeed=random(seed,991)*.45;
   if(pat==='zebra'||pat==='grevy'){
-    const density=(pat==='grevy'?13:8)*morph.patternDensity;
-    const phase=p.leg?p.bodyY*17:p.torso?u*density+v*.35+Math.sin(v*7)*.18:p.neck*7+p.bodyY*2;
-    return Math.sin(phase*Math.PI*2)>0.05?dark:white;
+    if(p.hoof)return dark;
+    // Curved, tapered stripe paths on each anatomical surface. The rump
+    // wraps around the haunch; the mane/neck and limbs follow their own axes.
+    const density=clamp((pat==='grevy'?12:7.5)*morph.patternDensity/morph.patternScale,4.5,19);
+    const hip=1-smooth(.02,.43,p.u);
+    const trunk=(p.u+.016*Math.sin(v*2.6+5*p.u+phaseSeed)+(.024+.050*hip)*v*v-.037*v*(1-p.u))*density+phaseSeed;
+    const neckPhase=p.neck*(pat==='grevy'?9.2:6.5)*morph.patternDensity/morph.patternScale+.23*p.nw+.18*Math.sin(p.nw*2.4+p.neck*3)+phaseSeed;
+    const legPhase=p.lt*(pat==='grevy'?6.7:5.2)*morph.patternDensity/morph.patternScale+.28*p.lv+.12*Math.sin(p.lv*2.8)+.2*(p.isRear?1:0)+phaseSeed;
+    // Face sweeps from the brow toward the muzzle instead of horizontal bars.
+    const facePhase=(p.headX+.43*p.headY+.13*Math.sin(p.headY*3.4))*4.0*morph.patternDensity/morph.patternScale+phaseSeed;
+    const stripe=(phase,width)=>smooth(width-.09,width+.09,Math.sin(phase*tau));
+    const width=pat==='grevy'?.21:.02;
+    let mask=stripe(trunk,width+.08*Math.sin(trunk*.91));
+    mask=blend(mask,stripe(neckPhase,width),p.neckWeight);
+    mask=blend(mask,stripe(legPhase,width),p.legWeight);
+    mask=blend(mask,stripe(facePhase,width+.08),p.headWeight);
+    const muzzle=smooth(.76,1.12,p.headX)*smooth(.23,.60,p.headY);
+    return mix(mix(white,dark,mask),dark,muzzle*.87);
   }
-  if(pat==='okapi'&&p.leg&&u<.58)return Math.sin(p.bodyY*18*Math.PI)>0?white:dark;
-  if(pat==='kudu'&&p.torso&&Math.abs(v)<1)return Math.sin(u*7*Math.PI*2)>.79?white:base;
+  if(pat==='okapi'){
+    if(p.hoof)return dark;
+    const haunch=(1-smooth(.19,.55,p.u))*smooth(-.26,.5,v);
+    const mask=smooth(-.1,.12,Math.sin((p.lt*7.3+.3*p.lv+.22*Math.sin(v*2.6)+phaseSeed)*tau));
+    return mix(base,mix(dark,white,mask),Math.max(haunch,p.legWeight*(p.isRear?1:.55)));
+  }
+  if(pat==='kudu'){
+    // Narrow pale flank marks start at the topline and taper above the belly.
+    // No stripes on the legs, head, or neck, even on other hybrid body shapes.
+    if(!p.torso||p.u<.04||p.u>.90||v>.66||v< -1.3)return base;
+    const density=clamp(7.5*morph.patternDensity/morph.patternScale,4.5,11);
+    const phase=(p.u+.053*Math.sin((v+.45)*2.1)+.015*Math.sin(p.u*17+phaseSeed))*density+phaseSeed;
+    const index=Math.round(phase),d=Math.abs(phase-index);
+    const bottom=.31+.30*random(seed,index+500),tip=smooth(-1.35,-.85,v)*(1-smooth(bottom-.25,bottom,v));
+    const taper=.085*tip*(.78+.38*random(seed,index+300));
+    const m=(1-smooth(Math.max(0,taper-.035),taper+.035,d))*Math.min(1,tip*2);
+    return mix(base,white,m);
+  }
   if(pat==='deer-spots'||pat==='appaloosa'){
     if(!p.torso || u<-.1 || u>(pat==='appaloosa'?.62:1.04))return base;
     for(let i=0;i<Math.round(23*morph.patternDensity);i++){
@@ -93,10 +146,10 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
   const c=makeCanvas(W,H),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
   ctx.drawImage(atlas.bodies,...f.cell,0,0,W,H);
   const im=ctx.getImageData(0,0,W,H),d=im.data;
-  const outline=inkGeometry(atlas,'body:'+f.cell.join(','),d,W,H);
+  const outline=inkGeometry(atlas,'body:'+f.cell.join(','),d,W,H),geometry=poseGeometry(f),eye=f.eye;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const i=(y*W+x)*4;if(!d[i+3])continue;
-    let p=bodyCoordinates(x,y,f),color=base;
+    let p=bodyCoordinates(x,y,f,geometry),color=base;
     if(p.leg)color=mix(color,points,clamp((p.bodyY-.65)*2,.0,.75));
     if(profile.pattern)color=patternPixel(p,profile.pattern,seed,color,points,morph);
     // Preserve existing roan and dapple genetics without adding a separate colored atlas.
@@ -104,7 +157,22 @@ function tintedBody(atlas,f,horse,profile,base,points,seed,morph){
     const grain=Math.floor(x/2)+Math.floor(y/2)*Math.ceil(W/2);
     if(!profile.pattern&&p.torso&&horse.coat?.endsWith('Roan')&&random(seed,grain)>.72)color=mix(color,[236,236,236],.16);
     if(!profile.pattern&&p.torso&&horse.coat==='Dapple Gray'&&random(seed,grain)>.90)color=mix(color,[238,238,238],.22);
-    recolor(d,i,color,outline);
+    // Clear the source eye's dark ring and replace with a small warm,
+    // softly almond-shaped eye. Patterns remain underneath rather than
+    // painting stripes across the iris.
+    let eyeErase=0,eyeDraw=0,ex=0,ey=0;
+    if(eye){
+      const [cx,cy,rx,ry]=eye;ex=(x-cx)/Math.max(3.1,rx);ey=(y-cy)/Math.max(2.5,ry);
+      const clear=(ex/1.35)**2+(ey/1.35)**2;eyeErase=(1-smooth(.88,1.12,clear));
+      eyeDraw=1-smooth(.83,1.14,(ex*1.01)**2+(ey*1.30+.05*ex)**2);
+    }
+    recolor(d,i,color,outline,eyeErase>.01?Math.round(blend(lum(d,i),224,eyeErase)):undefined);
+    if(eyeDraw>0){
+      const iris=mix([43,31,26],[105,70,46],clamp(.2+ey*.42,0,.68));
+      const glint=Math.pow(clamp(1-Math.hypot(ex+.30,ey+.34)*2.8,0,1),1.3);
+      const eyeColor=mix(iris,[239,222,192],glint*.76);
+      for(let j=0;j<3;j++)d[i+j]=Math.round(blend(d[i+j],eyeColor[j],eyeDraw));
+    }
   }
   ctx.putImageData(im,0,0);return c;
 }
@@ -223,7 +291,7 @@ export function composeWildblood(atlas,horse,base,points){
     const f=manifest.bodies.frames[family][pose],c=makeCanvas(SX,SY),ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
     const warp=makeWarp(f,morph);
     const draw=(name,col,anchor)=>drawPart(ctx,atlas,warp.frame,name,col,pose,scale,anchor,morph);
-    const ears=manifest.traits.parts[profile.ears];
+    const ears=manifest.traits.parts[profile.ears],naturalHead=profile.head&&(!magicHorn||profile.dualHorns)?profile.head:null;
     // Back layers first, then the actual body; paint masks are clipped to the white body silhouette.
     draw(profile.hump,base);draw(profile.tail,points);
     if(ears?.far)drawPart(ctx,atlas,warp.frame,ears.far,mix(base,INK,.12),pose,scale*.86,'earFar',morph);
@@ -232,8 +300,11 @@ export function composeWildblood(atlas,horse,base,points){
     draw(profile.ruff,base);draw(profile.beard,points);
     draw(magicWing,mix(base,[248,248,248],.32),'wingRoot');
     drawMane(ctx,atlas,warp.frame,profile.mane,points,scale,morph);
+    // Natural horns grow at the poll; a magical horn grows forward on the
+    // forehead. Only the rare dual-expression phenotype draws both sets.
+    if(naturalHead)drawPart(ctx,atlas,warp.frame,naturalHead,antlerColor,pose,scale*(magicHorn?.82:1),'naturalHorn',morph);
     if(ears?.near)draw(ears.near,base,'earNear');else draw(profile.ears,base);
-    draw(profile.head,antlerColor);if(magicHorn)draw('unicorn-horn',hornColor);
+    if(magicHorn)drawPart(ctx,atlas,warp.frame,'unicorn-horn',hornColor,pose,scale*(naturalHead?.84:1),'magicHorn',morph);
     frames.push(c);poseCache.set(pose,c);const q=bounds(c);
     ext.left=Math.max(ext.left,center-q.left);ext.right=Math.max(ext.right,q.right-center);
     ext.above=Math.max(ext.above,baseline-q.top);ext.below=Math.max(ext.below,q.bottom-baseline);
