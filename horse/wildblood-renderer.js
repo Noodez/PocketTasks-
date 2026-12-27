@@ -1,16 +1,16 @@
 // Compose neutral source illustrations with shared pose-space anatomy.
 // Outputs a 4x4 game atlas; existing 4x2 art remains a loading fallback.
-import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02207';
+import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02208';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
-import {bodyRig} from './anatomy-rig.js?v=02207';
-import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02207';
+import {bodyRig} from './anatomy-rig.js?v=02208';
+import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02208';
 const R=4,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{if(typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(width,height);const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>typeof Image==='undefined'?fetch(url).then(r=>{if(!r.ok)throw Error('Could not load '+url);return r.blob();}).then(blob=>createImageBitmap(blob)):new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02207',ROOT).href;
+const url=f=>new URL(f+'?v=02208',ROOT).href;
 let manifestLoading,legacyLoading;
 const familiesLoading=new Map();
 const manifestRead=name=>fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});
@@ -86,13 +86,13 @@ const blend=(a,b,t)=>a+(b-a)*t;
 const axis=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.max(1,Math.hypot(dx,dy));return {x:a[0],y:a[1],dx:dx/l,dy:dy/l,l};};
 const along=(x,y,a)=>((x-a.x)*a.dx+(y-a.y)*a.dy)/a.l;
 const across=(x,y,a)=>(y-a.y)*a.dx-(x-a.x)*a.dy;
-function poseGeometry(f){
+export function poseGeometry(f){
   const a=f.anchors,torso=axis(a.rump,a.shoulder),neck=axis(a.shoulder,a.crown);
   const half=Math.max(10,-across(...a.back,torso));
   const rear=axis(a.rump,a.hoofRear),front=axis(a.shoulder,a.hoofFront);
   return {a,torso,neck,half,rear,front};
 }
-function bodyCoordinates(x,y,f,g){
+export function bodyCoordinates(x,y,f,g){
   const {a,torso,neck,half,rear,front}=g,b=f.bounds;
   const u=along(x,y,torso),v=across(x,y,torso)/half,n=along(x,y,neck),nw=across(x,y,neck)/half;
   const rd=Math.abs(across(x,y,rear)),fd=Math.abs(across(x,y,front));
@@ -105,7 +105,7 @@ function bodyCoordinates(x,y,f,g){
   return {u,v,neck:n,nw,leg:legWeight>.5,legWeight,neckWeight,headWeight,headX,headY,lt,lv,isRear,hoof,
     torso:u>-.12&&u<1.06&&v<.82&&v>-1.35,bodyX:(x-b[0])/b[2],bodyY:(y-b[1])/b[3]};
 }
-function patternPixel(p,pat,seed,base,pointColor,morph){
+export function patternPixel(p,pat,seed,base,pointColor,morph){
   const white=[248,248,248],dark=mix(pointColor,[26,26,29],.45),u=p.u/morph.patternScale,v=p.v;
   const tau=Math.PI*2,phaseSeed=random(seed,991)*.45;
   if(pat==='zebra'||pat==='grevy'){

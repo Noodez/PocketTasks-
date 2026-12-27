@@ -90,7 +90,7 @@ export function blendCoats(a,b,weight = .5,variation = 0) {
   };
 }
 
-const copyCoat = parent => ({coat:parent.coat, shade:[...bodyShade(parent)], coatMix:parent.coatMix ?? null});
+const copyCoat = parent => ({coat:parent.coat, shade:[...bodyShade(parent)], coatMix:parent.coatMix?{with:parent.coatMix.with,points:[...parent.coatMix.points]}:null});
 
 function visibleParents(a,b,rng) {
   const roll = rng();
@@ -100,7 +100,7 @@ function visibleParents(a,b,rng) {
   return blendCoats(weight <= .5 ? a : b, weight <= .5 ? b : a, Math.min(weight,1-weight),variation);
 }
 
-export function inheritCoat(a,b,type,rng = Math.random) {
+export function inheritCoat(a,b,type,rng = Math.random,{colorParent=null}={}) {
   const x = a.genes || alleles(a.coat), y = b.genes || alleles(b.coat);
   const extension = inheritGene(x[0],y[0],rng);
   const agouti = inheritGene(x[1],y[1],rng);
@@ -108,6 +108,7 @@ export function inheritCoat(a,b,type,rng = Math.random) {
   const inherited = pattern => [x,y].some(parent => parent[3] === pattern && rng() < .5);
   const modifier = inherited('gray') ? 'gray' : inherited('roan') ? 'roan' : inherited('silver') ? 'silver' : undefined;
   const genes = [extension,agouti,cream,modifier];
+  if(colorParent)return {...copyCoat(colorParent),genes};
   const magical = magicCoat(a,b,type,rng);
   if (magical) {
     const parent = [a,b].find(horse => horse.coat === magical && !horse.coatMix);

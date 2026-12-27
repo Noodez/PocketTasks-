@@ -1,8 +1,9 @@
-import {setSpritePose} from './motion.js?v=02207';
-import {coatPalette, validCoat, validShade} from './coats.js?v=02207';
-import {appearanceFor,morphologyFor,anatomyFor} from './wildblood-profiles.js?v=02207';
-import {composeWildblood,loadWildbloodAtlas,stableHash} from './wildblood-renderer.js?v=02207';
+import {setSpritePose} from './motion.js?v=02208';
+import {coatPalette, validCoat, validShade} from './coats.js?v=02208';
+import {appearanceFor,morphologyFor,wholeModelFor,ACTIVE_MORPH} from './wildblood-profiles.js?v=02208';
+import {stableHash} from './wildblood-renderer.js?v=02208';
 
+import {composeWholeModel,loadWholeAtlas} from './whole-model-renderer.js?v=02208';
 const cache=new Map();
 let worker,workerDisabled=false,jobId=0;
 const jobs=new Map();
@@ -14,7 +15,7 @@ function renderWorker(horse,shade,points){
  if(workerDisabled||typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return Promise.reject(Error('Background rendering unavailable'));
  try{
   if(!worker){
-   worker=new Worker(new URL('./anatomy-worker.js?v=02207',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./anatomy-worker.js?v=02208',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{const j=jobs.get(data.id);if(!j)return;jobs.delete(data.id);if(data.error)j.reject(Error(data.error));else j.resolve(data);};
    worker.onerror=e=>failWorker(Error(e.message||'Background rendering failed'));
   }
@@ -23,7 +24,7 @@ function renderWorker(horse,shade,points){
 }
 async function renderImage(horse,shade,points,body){
  try{const {blob,diagnostics}=await renderWorker(horse,shade,points);return {url:'url('+URL.createObjectURL(blob)+')',blob:true,diagnostics};}
- catch(error){const atlas=await loadWildbloodAtlas(body),diagnostics={frames:{}},canvas=composeWildblood(atlas,horse,shade,points,{diagnostics});return {url:'url('+canvas.toDataURL('image/webp',.94)+')',blob:false,diagnostics};}
+ catch(error){const atlas=await loadWholeAtlas(body),diagnostics={frames:{}},canvas=composeWholeModel(atlas,horse,shade,points,{diagnostics});return {url:'url('+canvas.toDataURL('image/webp',.94)+')',blob:false,diagnostics};}
 }
 function pruneCache(){
  if(cache.size<32)return;
@@ -40,19 +41,20 @@ export function artStyle(horse){
   const shade=validShade(horse.shade)?horse.shade:palette.body,points=horse.coatMix?.points??palette.points;
   const p=appearanceFor(horse);
   const seed=Number.isInteger(horse.appearance?.patternSeed)?horse.appearance.patternSeed:stableHash(horse.id||horse.breed||'Pocket Stable');
-  const descriptor=JSON.stringify([horse.type,coat,shade,points,p,seed,morphologyFor(horse),anatomyFor(horse)]);
+  const modelId=wholeModelFor(horse),m=morphologyFor(horse);
+  const descriptor=JSON.stringify([modelId,horse.type,coat,shade,points,p.head,p.dualHorns,p.pattern,seed,ACTIVE_MORPH.map(k=>m[k])]);
   const key='wb-'+stableHash(descriptor).toString(36)+'-'+stableHash(descriptor.split('').reverse().join('')).toString(36);
   const safeType=['Pony','Unicorn','Pegasus','Alicorn'].includes(horse.type)?horse.type.toLowerCase():'pony';
-  const fallback='url(horse/sprites/'+(legacyFamilies[p.body]||'haflinger')+'-'+safeType+'-adult.webp)';
+  const fallback='none';
   if(!cache.has(key)){
     pruneCache();
     cache.set(key,{image:fallback,rows:2,pending:true});
-    renderImage(horse,shade,points,p.body).then(({url,blob,diagnostics})=>{
+    renderImage(horse,shade,points,modelId).then(({url,blob,diagnostics})=>{
       cache.set(key,{image:url,rows:4,blob,diagnostics,pending:false});
       for(const node of document.querySelectorAll('[data-pony-art="'+key+'"]')){
         node.dataset.atlasRows='4';node.dataset.artLoading='false';node.style.setProperty('--atlas-size','400% 400%');node.style.setProperty('--pony-image',url);setSpritePose(node,node.dataset.spritePose||'stand');
       }
-    }).catch(error=>{cache.delete(key);console.error('Wild Bloodlines sprite:',error);});
+    }).catch(error=>{cache.delete(key);console.error('Whole model sprite:',error);for(const node of document.querySelectorAll('[data-pony-art="'+key+'"]'))node.dataset.artLoading='error';});
   }
   return {key,...(cache.get(key)||{image:fallback,rows:2})};
 }

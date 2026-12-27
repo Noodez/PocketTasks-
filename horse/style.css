@@ -154,7 +154,7 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 .hybrid-sprite{width:min(94%,280px)}.hybrid-parents .pony{width:min(100%,144px)}.hybrid-result .pony,.hybrid-parents .pony,.pose-preview .pony{image-rendering:auto}
 
 /* Storybook sprite preview and in-game breed reference. */
-.hybrid-motion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.9rem 0 0}
+.hybrid-motion{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.9rem 0 0}
 .hybrid-motion button{min-width:0;padding:.6rem .25rem;font-size:.84rem}
 .hybrid-motion button[aria-pressed=true]{background:var(--accent,#245848);color:white;border-color:var(--accent,#245848)}
 .hybrid-sprite{width:min(100%,340px)}
@@ -167,3 +167,7 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 
 .hybrid-sprite .pony[data-art-loading=true]{opacity:.40}
 .hybrid-sprite:has(.pony[data-art-loading=true])::after{content:"Generating sprite…";display:block;font-size:.8rem;color:var(--muted);text-align:center;margin:-.25rem 0 .4rem}
+
+.pony[data-atlas-rows="4"]{image-rendering:auto}.hybrid-motion+button{width:100%;margin:.65rem 0 0}.pony[data-art-loading="error"]::after{content:"Sprite unavailable";font-size:.7rem;color:var(--muted)}
+
+.whole-model-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}.whole-model-guide>div{text-align:center;min-width:0}.whole-model-guide small{display:block}

@@ -1,14 +1,14 @@
-import {artDiagnostic} from './art.js?v=02207';
-import {frameForMotion,setSpritePose} from './motion.js?v=02207';
-import {BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, anatomyFor, renderMorphologyFor, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02207';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02207';
-import {createCoat, wildCoat} from './coats.js?v=02207';
+import {artDiagnostic} from './art.js?v=02208';
+import {frameForMotion,setSpritePose} from './motion.js?v=02208';
+import {SPAWN_BREEDS, wholeModelFor, MODEL_BREEDS, PATTERN_NAMES, ACTIVE_MORPH, BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, anatomyFor, renderMorphologyFor, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02208';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02208';
+import {createCoat, wildCoat} from './coats.js?v=02208';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
-  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02207';
-import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02207';
-import {GAMES, makeGame, playMove} from './games.js?v=02207';
+  freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02208';
+import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02208';
+import {GAMES, makeGame, playMove} from './games.js?v=02208';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02207';
+  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02208';
 
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -31,10 +31,10 @@ let previewAdvanced=false;
 const pretty = value => value.replaceAll('-',' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 function spriteSettings(){
   const settings=previewHorse.appearance||{},morph=morphologyFor(previewHorse);
-  const body='<label>Body template<select data-preview-trait="body">'+choice('','Breed default',settings.body||'')+BODY_NAMES.map(x=>choice(x,pretty(x),settings.body||'')).join('')+'</select></label>';
-  const traits=Object.entries(TRAIT_OPTIONS).map(([slot,values])=>'<label>'+pretty(slot)+'<select data-preview-trait="'+slot+'">'+choice('','Breed default',settings[slot]===null?'none':settings[slot]||'')+choice('none','None',settings[slot]===null?'none':settings[slot]||'')+values.map(x=>choice(x,pretty(x),settings[slot]||'')).join('')+'</select></label>').join('');
-  const ranges=Object.entries(MORPH_SCHEMA).map(([k,g])=>'<label>'+pretty(k)+' · '+morph[k].toFixed(2)+'<input type="range" data-preview-gene="'+k+'" min="'+g.min+'" max="'+g.max+'" step="0.01" value="'+morph[k]+'"></label>').join('');
-  return '<details class="sprite-settings"'+(previewAdvanced?' open':'')+'><summary>Modular sprite tester</summary><div class="form-grid">'+body+traits+'</div><h3>Genetic proportions</h3><div class="form-grid">'+ranges+'</div><button class="secondary" data-action="reset-sprite">Restore breed defaults</button></details>';
+  const body='';
+  const traits=Object.entries(TRAIT_OPTIONS).filter(([k])=>['head','pattern'].includes(k)).map(([slot,values])=>'<label>'+pretty(slot)+'<select data-preview-trait="'+slot+'">'+choice('','Breed default',settings[slot]===null?'none':settings[slot]||'')+choice('none','None',settings[slot]===null?'none':settings[slot]||'')+values.map(x=>choice(x,pretty(x),settings[slot]||'')).join('')+'</select></label>').join('');
+  const ranges=Object.entries(MORPH_SCHEMA).filter(([k])=>ACTIVE_MORPH.includes(k)).map(([k,g])=>'<label>'+pretty(k)+' · '+morph[k].toFixed(2)+'<input type="range" data-preview-gene="'+k+'" min="'+g.min+'" max="'+g.max+'" step="0.01" value="'+morph[k]+'"></label>').join('');
+  return '<details class="sprite-settings"'+(previewAdvanced?' open':'')+'><summary>Whole-model sprite tester</summary><div class="form-grid">'+body+traits+'</div><h3>Horn, wing and pattern settings</h3><div class="form-grid">'+ranges+'</div><button class="secondary" data-action="reset-sprite">Restore breed defaults</button></details>';
 }
 const page = () => (location.hash.slice(1) || 'stable').split('/');
 const active = () => activeHorse(state);
@@ -60,14 +60,14 @@ function addTreats(amount) {
 
 
 let hybrid=null, hybridFlagged=false, hybridParents=[null,null];
-let hybridMotion='stand',hybridMotionStart=performance.now();
-const HYBRID_MOTIONS={stand:'Stationary',walk:'Walk',run:'Run',jump:'Jump',strokeA:'Swim',stride:'Stride'};
+let hybridMotion='idle',hybridMotionStart=performance.now();
+const HYBRID_MOTIONS={idle:'Idle',walk:'Walk',run:'Run',strokeA:'Swim'};
 function hybridMotionSelector(){
  return '<div class="hybrid-motion" role="group" aria-label="Preview movement">'+Object.entries(HYBRID_MOTIONS).map(([pose,label])=>'<button class="secondary small" data-action="hybrid-pose" data-pose="'+pose+'" aria-pressed="'+(hybridMotion===pose)+'">'+label+'</button>').join('')+'</div>';
 }
 const FLAG_STORE='pocket-stable-wildblood-flags';
 function makeHybridParent(index,breedId){
-  const choices=BREEDS.filter(b=>b!==hybridParents[1-index]?.breed);
+  const choices=SPAWN_BREEDS.filter(b=>b!==hybridParents[1-index]?.breed);
   const id=BREEDS.includes(breedId)?breedId:choices[Math.floor(Math.random()*choices.length)];
   const p=newHorse('Pony',undefined,Math.random,id);
   if(!breedId && Math.random()<.20)p.type=Math.random()<.5?'Unicorn':'Pegasus';
@@ -97,7 +97,7 @@ function simulateHybridMutation(){
 }
 function hybridReport(){
   const h=hybrid.creature,genes=morphologyFor(h);
-  return {version:'alpha.02.20.7',testId:h.id,previewMotion:hybridMotion,previewPose:document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion,anatomyGenes:Object.fromEntries(Object.entries(anatomyFor(h)).map(([k,value])=>[k,{value,...ANATOMY_SCHEMA[k]}])),effectiveMorphology:renderMorphologyFor(h,appearanceFor(h).body),spriteAttachmentDebug:artDiagnostic(h,document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion),parents:hybrid.parents.map(p=>({breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),anatomy:anatomyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),visibleNaturalHead:(h.type==='Unicorn'||h.type==='Alicorn')&&!appearanceFor(h).dualHorns?null:appearanceFor(h).head??null,patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
+  return {version:'alpha.02.20.8',testId:h.id,modelId:wholeModelFor(h),bodyDonor:h.bodyDonor,coatDonor:h.coatDonor,headDonor:h.headDonor,previewMotion:hybridMotion,previewPose:document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion,anatomyGenes:Object.fromEntries(Object.entries(anatomyFor(h)).map(([k,value])=>[k,{value,...ANATOMY_SCHEMA[k]}])),fixedModel:true,spriteAttachmentDebug:artDiagnostic(h,document.querySelector('.hybrid-sprite .pony')?.dataset?.spritePose||hybridMotion),parents:hybrid.parents.map(p=>({id:p.id,modelId:wholeModelFor(p),breed:p.breed,type:p.type,coat:p.coat,shade:p.shade,appearance:appearanceFor(p),morphology:morphologyFor(p),anatomy:anatomyFor(p),potential:p.potential,temperament:p.temperament,mutationRatesPercent:mutationRatesFor(p)})),breed:h.breed,carriedBreed:h.carriedBreed,type:h.type,coat:h.coat,shade:h.shade,coatMix:h.coatMix,appearance:appearanceFor(h),visibleNaturalHead:(h.type==='Unicorn'||h.type==='Alicorn')&&!appearanceFor(h).dualHorns?null:appearanceFor(h).head??null,patternSeed:h.appearance?.patternSeed,potential:h.potential,temperament:h.temperament,genes:Object.fromEntries(Object.entries(genes).map(([k,value])=>[k,{value,default:MORPH_SCHEMA[k].default,min:MORPH_SCHEMA[k].min,max:MORPH_SCHEMA[k].max}])),mutationRateSchema:MUTATION_RATE_SCHEMA,mutationRatesPercent:mutationRatesFor(h),anyMutationChancePercent:anyMutationChance(h),mutations:h.mutations||[]};
 }
 function flagHybrid(){
   if(!hybrid)return;hybridFlagged=true;
@@ -109,12 +109,12 @@ function hybridView(){
   const h=hybrid.creature,report=hybridReport(),parents=hybrid.parents;
   return back('stable','Creatures')+'<h1>Hybrids</h1><section class="panel"><p class="detail">Test real inheritance and rare mutations. Hybrids generated here are not added to your herd.</p>'+
     '<div class="hybrid-parents">'+parents.map((p,i)=>'<div class="parent-picker"><label>Parent '+(i+1)+'<select data-hybrid-parent="'+i+'">'+breedChoices(p.breed)+'</select></label><label>Form<select data-hybrid-type="'+i+'">'+['Pony','Unicorn','Pegasus','Alicorn'].map(t=>choice(t,t==='Pony'?'Plain':t,p.type)).join('')+'</select></label><button class="secondary small" data-action="hybrid-random-parent" data-parent="'+i+'">↻ Random</button>'+sprite(p,'stand')+'</div>').join('<span aria-hidden="true">×</span>')+'</div>'+
-    hybridMotionSelector()+'<div class="hybrid-result"><div class="hybrid-sprite" data-preview-motion="'+hybridMotion+'">'+sprite(h,hybridMotion)+'</div><strong>'+esc(breedName(parents[0].breed))+' × '+esc(breedName(parents[1].breed))+'</strong><small>'+esc(h.type==='Pony'?'Plain':h.type)+' · '+esc(h.coat)+'</small></div>'+
-    '<button class="hybrid-randomizer" data-action="hybrid-reroll">↻ Randomize hybrid</button>'+
-    '<p class="detail">Spontaneous mutation chance · '+mutationChanceLabel(anyMutationChance(h))+' per birth across all genes</p>'+
+    hybridMotionSelector()+'<button class="secondary" data-action="hybrid-reroll">↻ Reroll offspring</button><div class="hybrid-result"><div class="hybrid-sprite" data-preview-motion="'+hybridMotion+'">'+sprite(h,hybridMotion)+'</div><strong>'+esc(breedName(parents[0].breed))+' × '+esc(breedName(parents[1].breed))+'</strong><small>'+esc(h.type==='Pony'?'Plain':h.type)+' · '+esc(h.coat)+(appearanceFor(h).pattern?' · '+esc(PATTERN_NAMES[appearanceFor(h).pattern]||appearanceFor(h).pattern):'')+'</small><small>Body: '+esc(breedName(MODEL_BREEDS[wholeModelFor(h)]))+'</small></div>'+
+    '<button class="hybrid-randomizer" data-action="hybrid-random-all">↻ Randomize all</button>'+
+    '<p class="detail">Spontaneous mutation chance · '+mutationChanceLabel(anyMutationChance(h))+' per birth across active genes</p>'+
     (h.mutations?.length?'<div class="mutation-events"><strong>'+ (h.mutations.some(e=>e.simulated)?'Simulated mutation (test only)':'Spontaneous mutation')+'</strong>'+h.mutations.map(e=>'<p>'+esc(pretty(e.gene.split('.').pop()))+' · '+esc(e.before??'None')+' → '+esc(e.after??'None')+' <small>('+mutationChanceLabel(e.chancePercent)+')</small></p>').join('')+'</div>':'<p class="detail">No spontaneous mutations this roll.</p>')+
     '<button class="secondary" data-action="hybrid-mutate">Simulate one mutation</button><button class="secondary hybrid-flag" data-action="hybrid-flag">'+(hybridFlagged?'Flagged · view variables':'⚑ Flag hybrid')+'</button>'+
-    '<div class="pose-preview">'+Object.entries({forward:'Idle',stand:'Stand',walk:'Walk',run:'Run',stride:'Stride',jump:'Jump',strokeA:'Swim A',strokeB:'Swim B'}).map(([p,label])=>'<div>'+sprite(h,p)+'<small>'+label+'</small></div>').join('')+'</div></section>'+
+    '<div class="pose-preview">'+Object.entries({idle:'Idle',walk:'Walk',run:'Run',strokeA:'Swim'}).map(([p,label])=>'<div>'+sprite(h,p)+'<small>'+label+'</small></div>').join('')+'</div></section>'+
     (hybridFlagged?'<section class="panel"><h2>Flagged hybrid variables</h2><p class="detail">Exact values for reproducing this sprite. Recent reports are also retained in this browser.</p><button class="secondary" data-action="hybrid-copy">Copy diagnostic report</button><textarea id="hybrid-diagnostic" readonly rows="18" aria-label="Hybrid variables">'+esc(JSON.stringify(report,null,2))+'</textarea></section>':'');
 }
 function render() {
@@ -169,7 +169,7 @@ function render() {
         '</select></label><label><input type="checkbox" id="preview-foal"' +
         (previewHorse.foal ? ' checked' : '') + '> Foal</label><button data-action="random-color">Roll a color</button></div>' +
         '<p class="detail">' + previewHorse.coat + '</p><div class="pose-preview">' +
-        Object.entries({forward:'Idle',stand:'Stand',walk:'Walk',run:'Run',stride:'Stride',jump:'Jump',strokeA:'Swim A',strokeB:'Swim B'})
+        Object.entries({idle:'Idle',walk:'Walk',run:'Run',strokeA:'Swim'})
         .map(([pose,label]) => '<div>' + sprite(previewHorse,pose) + '<small>' + label + '</small></div>').join('') +
         '</div>'+spriteSettings()+'</section>';
       break;
@@ -497,6 +497,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'hybrid-reroll': generateHybrid();break;
+    case 'hybrid-random-all': hybridParents=[null,null];generateHybrid();break;
     case 'hybrid-pose': if(Object.hasOwn(HYBRID_MOTIONS,button.dataset.pose)){hybridMotion=button.dataset.pose;hybridMotionStart=performance.now();}break;
     case 'hybrid-mutate': simulateHybridMutation();break;
     case 'hybrid-random-parent': changeHybridParent(Number(button.dataset.parent));break;

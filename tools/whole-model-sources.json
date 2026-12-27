@@ -1,0 +1,18 @@
+{
+  "models": {
+    "arabian": "exec-53e091de-32ab-4dd6-844a-9cd3f3c21472.png",
+    "clydesdale": "exec-b901a448-737c-4f22-9eae-84c34b363cef.png",
+    "zebra": "exec-505c9be0-84a5-4304-a2db-b273f2269d46.png",
+    "okapi": "exec-79922322-07cb-4f2d-ba2b-fe551403d6ce.png",
+    "moose": "exec-ad35c4f3-3f20-48dd-bb02-78a622ea157e.png",
+    "kudu": "exec-269b12e4-be20-4aa8-9be9-e0103c3f130e.png",
+    "bactrian": "exec-3f6a9cf6-39c9-4b38-90b2-b4d301189c62.png",
+    "donkey": "exec-ac0907b8-fdd4-491e-b1c3-94139a267c3c.png",
+    "llama": "exec-280e8a0b-4465-4733-aacb-7f4979cbc9a8.png",
+    "marwari": "exec-5535b84d-4134-4275-8808-611ef07fefcf.png",
+    "deer": "exec-b0cf01b8-7a25-45b2-98d4-2d3b6b0f9c21.png",
+    "haflinger": "exec-364e980a-8c79-4407-90b9-716993261662.png",
+    "shetland": "exec-414da129-0f2c-4707-912e-a304ceb8db78.png"
+  },
+  "parts": "exec-e21deca1-1700-45d6-bf7b-9fb8a38a337f.png"
+}

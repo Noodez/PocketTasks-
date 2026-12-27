@@ -5,9 +5,10 @@ export const POSE_CELLS=Object.freeze(Object.fromEntries(POSE_ORDER.map((id,i)=>
 export const LEGACY_POSE={walkB:'stand',walkC:'walk',strideB:'stand',runB:'jump',jumpB:'jump',landing:'stride',idle:'forward',runC:'stride'};
 export const MOTIONS=Object.freeze({
  stand:{frames:['stand'],ms:1000},
- walk:{frames:['walk','walkB','walkC','walkB'],ms:185},
+ idle:{frames:['stand','stand','stand','stand','stand','stand','stand','walkB','stand'],ms:420},
+ walk:{frames:['walk','walkB','walkC','walkB'],ms:190},
  stride:{frames:['stride','strideB'],ms:145},
- run:{frames:['run','runB'],ms:110},
+ run:{frames:['run','stride','runB','runC'],ms:105},
  jump:{frames:['stand','jump','jumpB','landing','stand'],ms:175},
  strokeA:{frames:['strokeA','strokeB'],ms:265},
 });

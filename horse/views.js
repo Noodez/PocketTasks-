@@ -1,13 +1,13 @@
-import {POSE_CELLS,posePosition} from './motion.js?v=02207';
-import {coatLabel} from './coats.js?v=02207';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02207';
+import {POSE_CELLS,posePosition} from './motion.js?v=02208';
+import {coatLabel, createCoat} from './coats.js?v=02208';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02208';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02207';
-import {RANKS, TRAINING} from './course.js?v=02207';
-import {GAMES, gameView} from './games.js?v=02207';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02208';
+import {RANKS, TRAINING} from './course.js?v=02208';
+import {GAMES, gameView} from './games.js?v=02208';
 
-import {BREED_GROUPS} from './wildblood-profiles.js?v=02207';
-import {artStyle} from './art.js?v=02207';
+import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02208';
+import {artStyle} from './art.js?v=02208';
 
 export const poseCells=POSE_CELLS;
 export function sprite(horse,pose='forward'){
@@ -22,10 +22,9 @@ export const back = (route, label) => '<a class="back" href="#' + route + '">‹
 export const choice = (value, label, selected) => '<option value="' + esc(value) + '"' +
   (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
 
-export const breedChoices = selected => BREED_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.breeds.map(b=>choice(b,breedName(b),selected)).join('')+'</optgroup>').join('');
+export const breedChoices = selected => SPAWN_GROUPS.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.breeds.map(b=>choice(b,breedName(b),selected)).join('')+'</optgroup>').join('');
 export function breedGuideView(){
-  const pages=[['Domestic horses','domestic'],['Wild-caught equines','wild-equines'],['Deer','deer'],['Antelope & pronghorn','antelope'],['Camelids & okapi','camelids']];
-  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">All 44 breed designs. Actual creatures inherit their own colors, traits and proportions.</p>'+pages.map(([title,file])=>'<section class="panel breed-guide"><h2>'+esc(title)+'</h2><img loading="lazy" src="horse/wildblood/guide-'+file+'.webp?v=02207" alt="'+esc(title)+' breed designs"></section>').join('');
+  return back('collection','Collection')+'<h1>Breed guide</h1><p class="detail">13 collectible models. A hybrid inherits an entire model and a separate coat and markings. Existing breeds keep their saved identities.</p>'+SPAWN_GROUPS.slice(0,2).map(group=>'<section class="panel breed-guide"><h2>'+esc(group.label)+'</h2><div class="whole-model-guide">'+group.breeds.map(breed=>'<div>'+sprite({id:'guide-'+breed,type:'Pony',breed,...createCoat(founderCoat(breed,()=>.2)||'Chestnut',()=>.5)},'stand')+'<small>'+esc(breedName(breed))+'</small></div>').join('')+'</div></section>').join('');
 }
 export function statsView(horse) {
   const stats = statsOf(horse);

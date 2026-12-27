@@ -1,6 +1,6 @@
 // Percent units: 0.0001 means 0.0001%, not a probability of 0.0001.
-import {BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02207';
-import {createCoat, NATURAL_COATS} from './coats.js?v=02207';
+import {ACTIVE_MORPH, BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02208';
+import {createCoat, NATURAL_COATS} from './coats.js?v=02208';
 
 export const MUTATION_RATE_SCHEMA=Object.freeze({min:0.0001,max:0.05,default:0.005,unit:'percent'});
 export const POTENTIAL_GENES=['speed','endurance','acceleration','power','form','swim'];
@@ -10,6 +10,7 @@ export const MUTATION_LOCI=Object.freeze([
   'appearance.body',...Object.keys(TRAIT_OPTIONS).map(k=>'appearance.'+k),
   ...POTENTIAL_GENES.map(k=>'potential.'+k),'temperament','coat','magic.horn','magic.wings'
 ]);
+export const ACTIVE_MUTATION_LOCI=Object.freeze([...ACTIVE_MORPH.map(k=>'morphology.'+k),'appearance.head','appearance.pattern',...POTENTIAL_GENES.map(k=>'potential.'+k),'temperament','coat','magic.horn','magic.wings']);
 const {min,max,default:defaultRate}=MUTATION_RATE_SCHEMA;
 const bound=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const round=(n,d=6)=>Number(n.toFixed(d));
@@ -30,7 +31,7 @@ export function inheritMutationRates(a,b,rng=Math.random){
   return Object.fromEntries(MUTATION_LOCI.map(k=>[k,round(bound(Math.exp(between(Math.log(x[k]),Math.log(y[k]),rng)),Math.min(x[k],y[k]),Math.max(x[k],y[k])))]));
 }
 export function anyMutationChance(horse){
-  return 100*(1-Object.values(mutationRatesFor(horse)).reduce((product,p)=>product*(1-p/100),1));
+  return 100*(1-ACTIVE_MUTATION_LOCI.map(k=>mutationRatesFor(horse)[k]).reduce((product,p)=>product*(1-p/100),1));
 }
 export const hasMagicHorn=type=>type==='Unicorn'||type==='Alicorn';
 export const hasMagicWings=type=>type==='Pegasus'||type==='Alicorn';
@@ -98,7 +99,7 @@ export function applyMutations(foal,rng=Math.random,{simulate=false}={}){
   foal.morphology=morphologyFor(foal);
   foal.anatomy=anatomyFor(foal);
   foal.appearance={...foal.appearance,...appearanceFor(foal)};
-  const candidates=simulate?[pick(MUTATION_LOCI,rng)]:MUTATION_LOCI.filter(g=>rng()<rates[g]/100);
+  const candidates=simulate?[pick(ACTIVE_MUTATION_LOCI,rng)]:ACTIVE_MUTATION_LOCI.filter(g=>rng()<rates[g]/100);
   foal.mutations=candidates.map(gene=>({
     gene,...mutateLocus(foal,gene,rng),chancePercent:rates[gene],simulated:simulate
   }));

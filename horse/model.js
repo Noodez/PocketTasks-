@@ -1,6 +1,6 @@
-import {BREED_NAMES, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology, inheritAnatomy, founderCoat} from './wildblood-profiles.js?v=02207';
-import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02207';
-import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02207';
+import {BREED_NAMES, SPAWN_BREEDS, founderAppearance, wholeInheritance, wholeModelFor, DOMESTIC_EQUINES, WILD_BREEDS, profileName, normalizedHorseAppearance, rollMorphology, inheritAppearance, inheritMorphology, inheritAnatomy, founderCoat} from './wildblood-profiles.js?v=02208';
+import {blendCoats, createCoat, inheritCoat, normalizeCoat, validCoat, validCoatMix, validGenes, wildCoat} from './coats.js?v=02208';
+import {rollMutationRates,inheritMutationRates,normalizeMutationData,applyMutations,hasMagicHorn,hasMagicWings,magicType} from './mutations.js?v=02208';
 
 export const VERSION = 5;
 export const STORE = 'pocket-stable-horses';
@@ -54,13 +54,13 @@ export function randomHorseName(horses = [], rng = Math.random) {
 
 export function newHorse(type = 'Pony', name, rng = Math.random, selectedBreed) {
   const temperament = randomInt(0, 100, rng);
-  const breed = BREEDS.includes(selectedBreed) ? selectedBreed : pick(BREEDS, rng);
+  const breed = BREEDS.includes(selectedBreed) ? selectedBreed : pick(SPAWN_BREEDS, rng);
   const color = createCoat(founderCoat(breed,rng)||wildCoat(rng),rng);
   return normalizeMutationData(normalizedHorseAppearance({
     id: uid(), type, name:name ?? randomHorseName([],rng), breed, carriedBreed:null, foal:false, ...color, sex: rng() < .5 ? 'Mare' : 'Stallion',
     potential: Object.fromEntries(STATS.map(key => [key, randomInt(38, 74, rng)])),
     training: Object.fromEntries(STATS.map(key => [key, 0])),
-    temperament, xp: 0, parents: [], place: 'pen', morphology:rollMorphology(rng),mutationRates:rollMutationRates(rng),
+    temperament, xp: 0, parents: [], place: 'pen', appearance:founderAppearance(breed,rng),morphology:rollMorphology(rng),mutationRates:rollMutationRates(rng),
   }));
 }
 export function freshState() {
@@ -190,19 +190,8 @@ export function foalType(a,b,rng=Math.random) {
   return magicType(horn,wing);
 }
 export function inheritBreed(a,b,rng = Math.random) {
-  const first = a.breed || 'Haflinger';
-  const second = b.breed || 'Haflinger';
-  if (first !== second) {
-    return rng() < .5
-      ? {breed:first, carriedBreed:second}
-      : {breed:second, carriedBreed:first};
-  }
-
-  // Same-breed parents give an alternate grandparent breed one chance to show.
-  const carriers = [...new Set([a.carriedBreed,b.carriedBreed])]
-    .filter(value => BREEDS.includes(value) && value !== first);
-  if (carriers.length && rng() < .25) return {breed:pick(carriers,rng), carriedBreed:first};
-  return {breed:first, carriedBreed:null};
+  const parent=rng()<.5?a:b,other=parent===a?b:a;
+  return {breed:parent.breed||'Haflinger',carriedBreed:parent.breed!==other.breed?other.breed:null,modelId:wholeModelFor(parent)};
 }
 export function breed(a, b, rng = Math.random) {
   if (!a || !b || a.id === b.id || a.sex === b.sex || a.parents.includes(b.id) || b.parents.includes(a.id) ||
@@ -210,11 +199,15 @@ export function breed(a, b, rng = Math.random) {
   const foal = newHorse(foalType(a.type, b.type, rng), undefined, rng);
   foal.parents = [a.id, b.id];
   foal.foal = true;
-  Object.assign(foal,inheritBreed(a,b,rng));
-  foal.appearance=inheritAppearance(a,b,rng,foal.breed);
-  foal.morphology=inheritMorphology(a,b,rng);
-  foal.anatomy=inheritAnatomy(a,b,rng);
-  Object.assign(foal,inheritCoat(a,b,foal.type,rng));
+  const bodyParent=rng()<.5?a:b, other=bodyParent===a?b:a;
+  const colorParent=rng()<.5?a:b, headParent=rng()<.5?a:b;
+  Object.assign(foal,{breed:bodyParent.breed,carriedBreed:bodyParent.breed!==other.breed?other.breed:null,
+    bodyDonor:bodyParent.id,coatDonor:colorParent.id,headDonor:headParent.id},
+    wholeInheritance(bodyParent,colorParent,headParent));
+  Object.assign(foal,inheritCoat(a,b,foal.type,rng,{colorParent}));
+  const sizes=inheritMorphology(a,b,rng);
+  foal.morphology.wingSize=sizes.wingSize;
+  foal.morphology.hornSize=sizes.hornSize;
   for (const key of STATS) {
     const values = [a.potential[key], b.potential[key]].sort((x, y) => x - y);
     foal.potential[key] = clamp(randomInt(...values, rng) + randomInt(-2, 2, rng), 1, 120);

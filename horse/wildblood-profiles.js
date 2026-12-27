@@ -94,8 +94,48 @@ export const BREED_GROUPS = Object.freeze([
   {label:'Antelope & pronghorn', breeds:BREED_NAMES.slice(29,38)},
   {label:'Camelids & okapi', breeds:BREED_NAMES.slice(38)}
 ]);
-export const DOMESTIC_EQUINES=BREED_GROUPS[0].breeds;
-export const WILD_BREEDS=BREED_NAMES.filter(id=>!DOMESTIC_EQUINES.includes(id));
+// Whole-model families replace separately inherited anatomy. Legacy breed IDs remain valid.
+export const MODEL_BREEDS=Object.freeze({
+ arabian:'Arabian',clydesdale:'Clydesdale',haflinger:'Haflinger',shetland:'Shetland',marwari:'Marwari',
+ zebra:'Plains Zebra',donkey:'Donkey',deer:'White-tailed Deer',moose:'Moose',kudu:'Kudu',
+ llama:'Llama',bactrian:'Bactrian Camel',okapi:'Okapi'
+});
+const modelAliases={
+ arabian:['Arabian','Thoroughbred','Akhal-Teke','Andalusian'],
+ clydesdale:['Clydesdale','Friesian','Shire','Gypsy Vanner'],
+ haflinger:['Haflinger','Norwegian Fjord','Przewalski','Appaloosa','Quarter Horse','Mustang','Paint Horse'],
+ shetland:['Shetland','Icelandic'],marwari:['Marwari'],
+ zebra:['Plains Zebra',"Grevy's Zebra"],donkey:['Donkey','Mule'],
+ deer:['White-tailed Deer','Reindeer','Fallow Deer','Sika Deer','Muntjac'],
+ moose:['Moose','Elk','Wildebeest'],kudu:['Pronghorn','Kudu','Oryx','Gazelle','Saiga','Blackbuck','Impala','Eland'],
+ llama:['Alpaca','Llama','Vicuna'],bactrian:['Bactrian Camel','Dromedary Camel'],okapi:['Okapi']
+};
+const modelByBreed=Object.fromEntries(Object.entries(modelAliases).flatMap(([model,breeds])=>breeds.map(breed=>[breed,model])));
+export const wholeModelFor=horse=>Object.hasOwn(MODEL_BREEDS,horse?.modelId)?horse.modelId:modelByBreed[horse?.breed]||'haflinger';
+export const DOMESTIC_EQUINES=Object.values(MODEL_BREEDS).slice(0,5);
+export const WILD_BREEDS=Object.values(MODEL_BREEDS).slice(5);
+export const SPAWN_BREEDS=Object.freeze([...DOMESTIC_EQUINES,...WILD_BREEDS]);
+export const SPAWN_GROUPS=[
+ {label:'Domestic',breeds:DOMESTIC_EQUINES},
+ {label:'Wild-caught',breeds:WILD_BREEDS},
+ {label:'Legacy breeds',breeds:BREED_NAMES.filter(b=>!SPAWN_BREEDS.includes(b))}
+];
+export const PATTERN_NAMES={zebra:'Zebra stripes',grevy:'Fine zebra stripes','deer-spots':'Deer spots',appaloosa:'Appaloosa',okapi:'Okapi stripes',pinto:'Pinto',kudu:'Kudu stripes'};
+export const ACTIVE_MORPH=['antlerSize','hornSize','wingSize','patternScale','patternDensity'];
+export function founderAppearance(breed,rng=Math.random){
+ const p={...getDefaultProfile(breed)};
+ // Coat variants remain discoverable even when old breed IDs stop spawning.
+ if(!p.pattern&&DOMESTIC_EQUINES.includes(breed)&&rng()<.16)p.pattern=rng()<.55?'pinto':'appaloosa';
+ if(breed==='Plains Zebra'&&rng()<.18)p.pattern='grevy';
+ if(breed==='White-tailed Deer'&&rng()<.33)p.pattern='deer-spots';
+ return p;
+}
+export function wholeInheritance(bodyParent,colorParent,headParent){
+ const p=appearanceFor(bodyParent),color=appearanceFor(colorParent);
+ const appearance={...p,head:appearanceFor(headParent).head??null,pattern:color.pattern??null,patternSeed:colorParent.appearance?.patternSeed,dualHorns:false};
+ const morphology={...morphologyFor(bodyParent),antlerSize:morphologyFor(headParent).antlerSize,patternScale:morphologyFor(colorParent).patternScale,patternDensity:morphologyFor(colorParent).patternDensity};
+ return {modelId:wholeModelFor(bodyParent),appearance,morphology,anatomy:anatomyFor(bodyParent)};
+}
 const displayNames={
   Shetland:'Shetland Pony',Przewalski:"Przewalski’s Horse",'Quarter Horse':'American Quarter Horse',
   'Paint Horse':'American Paint Horse',Icelandic:'Icelandic Horse',Vicuna:'Vicuña',"Grevy's Zebra":"Grévy’s Zebra",
@@ -186,7 +226,7 @@ export function normalizedHorseAppearance(horse){
   for(const slot of TRAIT_SLOTS)appearance[slot]=a[slot]??null;
   if(Number.isInteger(horse.appearance?.patternSeed))appearance.patternSeed=horse.appearance.patternSeed>>>0;
   else{let h=2166136261;for(const c of String(horse.id||horse.breed||'stable'))h=Math.imul(h^c.charCodeAt(0),16777619);appearance.patternSeed=h>>>0;}
-  return {...horse,breed:horse.breed||'Haflinger',appearance,morphology:morphologyFor(horse),anatomy:anatomyFor(horse)};
+  return {...horse,breed:horse.breed||'Haflinger',modelId:wholeModelFor(horse),appearance,morphology:morphologyFor(horse),anatomy:anatomyFor(horse)};
 }
 
 // Breed anatomy lives in a common physical space separate from the small
