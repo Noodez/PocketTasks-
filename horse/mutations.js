@@ -1,6 +1,6 @@
 // Percent units: 0.0001 means 0.0001%, not a probability of 0.0001.
-import {ACTIVE_MORPH, BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02208';
-import {createCoat, NATURAL_COATS} from './coats.js?v=02208';
+import {ACTIVE_MORPH, BODY_NAMES, TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, appearanceFor, morphologyFor, anatomyFor} from './wildblood-profiles.js?v=02209';
+import {createCoat, NATURAL_COATS} from './coats.js?v=02209';
 
 export const MUTATION_RATE_SCHEMA=Object.freeze({min:0.0001,max:0.05,default:0.005,unit:'percent'});
 export const POTENTIAL_GENES=['speed','endurance','acceleration','power','form','swim'];

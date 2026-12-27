@@ -1,9 +1,9 @@
-import {setSpritePose} from './motion.js?v=02208';
-import {coatPalette, validCoat, validShade} from './coats.js?v=02208';
-import {appearanceFor,morphologyFor,wholeModelFor,ACTIVE_MORPH} from './wildblood-profiles.js?v=02208';
-import {stableHash} from './wildblood-renderer.js?v=02208';
+import {setSpritePose} from './motion.js?v=02209';
+import {coatPalette, validCoat, validShade} from './coats.js?v=02209';
+import {appearanceFor,morphologyFor,wholeModelFor,ACTIVE_MORPH} from './wildblood-profiles.js?v=02209';
+import {stableHash} from './wildblood-renderer.js?v=02209';
 
-import {composeWholeModel,loadWholeAtlas} from './whole-model-renderer.js?v=02208';
+import {composeWholeModel,loadWholeAtlas} from './whole-model-renderer.js?v=02209';
 const cache=new Map();
 let worker,workerDisabled=false,jobId=0;
 const jobs=new Map();
@@ -15,7 +15,7 @@ function renderWorker(horse,shade,points){
  if(workerDisabled||typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return Promise.reject(Error('Background rendering unavailable'));
  try{
   if(!worker){
-   worker=new Worker(new URL('./anatomy-worker.js?v=02208',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./anatomy-worker.js?v=02209',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{const j=jobs.get(data.id);if(!j)return;jobs.delete(data.id);if(data.error)j.reject(Error(data.error));else j.resolve(data);};
    worker.onerror=e=>failWorker(Error(e.message||'Background rendering failed'));
   }
@@ -24,7 +24,7 @@ function renderWorker(horse,shade,points){
 }
 async function renderImage(horse,shade,points,body){
  try{const {blob,diagnostics}=await renderWorker(horse,shade,points);return {url:'url('+URL.createObjectURL(blob)+')',blob:true,diagnostics};}
- catch(error){const atlas=await loadWholeAtlas(body),diagnostics={frames:{}},canvas=composeWholeModel(atlas,horse,shade,points,{diagnostics});return {url:'url('+canvas.toDataURL('image/webp',.94)+')',blob:false,diagnostics};}
+ catch(error){const atlas=await loadWholeAtlas(body),diagnostics={frames:{}},canvas=composeWholeModel(atlas,horse,shade,points,{diagnostics});return {url:'url('+canvas.toDataURL('image/webp',.98)+')',blob:false,diagnostics};}
 }
 function pruneCache(){
  if(cache.size<32)return;
@@ -59,4 +59,4 @@ export function artStyle(horse){
   return {key,...(cache.get(key)||{image:fallback,rows:2})};
 }
 
-export function artDiagnostic(horse,pose='stand'){const a=artStyle(horse),d=a.diagnostics;if(!d)return {status:'Rendering'};return {assetVersion:d.assetVersion,bodyFamily:d.family,fit:d.fit,frame:d.frames[pose]||d.frames.stand};}
+export function artDiagnostic(horse,pose='stand'){const a=artStyle(horse),d=a.diagnostics;if(!d)return {status:'Rendering'};return {assetVersion:d.assetVersion,rendererVersion:d.rendererVersion,bodyFamily:d.family,fit:d.fit,frame:d.frames[pose]||d.frames.stand};}

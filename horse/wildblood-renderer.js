@@ -1,16 +1,16 @@
 // Compose neutral source illustrations with shared pose-space anatomy.
 // Outputs a 4x4 game atlas; existing 4x2 art remains a loading fallback.
-import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02208';
+import {appearanceFor,morphologyFor,renderMorphologyFor} from './wildblood-profiles.js?v=02209';
 // Keep the existing 4x2 logical sprite grid, but retain three times the source detail.
-import {bodyRig} from './anatomy-rig.js?v=02208';
-import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02208';
+import {bodyRig} from './anatomy-rig.js?v=02209';
+import {POSE_ORDER,LEGACY_POSE} from './motion.js?v=02209';
 const R=4,W=96*R,H=80*R, PAD=48*R, SX=W+PAD*2,SY=H+PAD*2;
 const ROOT=new URL('./wildblood/',import.meta.url);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const stableHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const makeCanvas=(width,height)=>{if(typeof document==='undefined'&&typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(width,height);const c=document.createElement('canvas');c.width=width;c.height=height;return c;};
 const readImage=url=>typeof Image==='undefined'?fetch(url).then(r=>{if(!r.ok)throw Error('Could not load '+url);return r.blob();}).then(blob=>createImageBitmap(blob)):new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Could not load '+url));image.src=url;});
-const url=f=>new URL(f+'?v=02208',ROOT).href;
+const url=f=>new URL(f+'?v=02209',ROOT).href;
 let manifestLoading,legacyLoading;
 const familiesLoading=new Map();
 const manifestRead=name=>fetch(url(name)).then(r=>{if(!r.ok)throw Error('Atlas metadata unavailable');return r.json();});

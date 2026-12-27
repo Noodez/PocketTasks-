@@ -1,13 +1,13 @@
-import {POSE_CELLS,posePosition} from './motion.js?v=02208';
-import {coatLabel, createCoat} from './coats.js?v=02208';
-import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02208';
+import {POSE_CELLS,posePosition} from './motion.js?v=02209';
+import {coatLabel, createCoat} from './coats.js?v=02209';
+import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02209';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
-  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02208';
-import {RANKS, TRAINING} from './course.js?v=02208';
-import {GAMES, gameView} from './games.js?v=02208';
+  space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02209';
+import {RANKS, TRAINING} from './course.js?v=02209';
+import {GAMES, gameView} from './games.js?v=02209';
 
-import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02208';
-import {artStyle} from './art.js?v=02208';
+import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02209';
+import {artStyle} from './art.js?v=02209';
 
 export const poseCells=POSE_CELLS;
 export function sprite(horse,pose='forward'){
