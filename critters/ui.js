@@ -1,4 +1,4 @@
-import {fullscreenButton} from '../horse/fullscreen.js?v=023012';
+import {fullscreenButton} from '../horse/fullscreen.js?v=023013';
 import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=023011';
 import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02308';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -22,7 +22,7 @@ const rarityBadge=p=>p.coatRarity&&p.coatRarity!=='natural'?'<span class="coat-r
 
 const panel=(s)=>'<section class="panel">'+s+'</section>';
 export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','course','results','hybrids','collection','breed-guide','critter','hatchery','hatchery-shop','wild','training','race']);
-export function createCritterUI({app,getState,save,render,open,tell}){
+export function createCritterUI({app,getState,save,render,open,tell,scene=mountScene}){
  const randomTestParent=()=>{const p=founder();let n=Math.random()<.65?1:1+Math.floor(Math.random()*5);const pool=[...TRAITS];p.traits=[];while(p.traits.length<n)p.traits.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);p.traits=TRAITS.filter(t=>p.traits.includes(t));Object.assign(p,randomCoat(p.traits));return p};
  let manualTest=false,expandedCoat='',wildLand=null,autoTraining=true,boostEgg='';
  const repeatDelay=5000,raceRoutes=new Set(['race','course','results']);
@@ -122,20 +122,27 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  if(race!==session||!session.finished||!canRepeat(session))return false;
  beginTraining(session.entries.map(e=>e.p.id),session.skill,session.autoRepeat,session.round+1);return true;
  }
- function autoText(session){
- if(!canRepeat(session))return 'Keeper level cap reached · earn keeper XP to unlock training.';
- if(!session.autoRepeat)return 'Automatic training paused.';
- if(!session.finished)return 'Next round starts after everyone finishes.';
- return 'Next round in '+Math.max(0,Math.ceil((session.nextAt-Date.now())/1000))+'s';
+ function autoPending(session){
+ return !!(session.training&&session.finished&&session.autoRepeat&&session.nextAt&&canRepeat(session));
  }
- function autoControls(session){
- const able=canRepeat(session);
- return '<div class="auto-train"><div><strong>Round '+session.round+'</strong><small id="auto-countdown" role="status">'+autoText(session)+'</small></div>'+button('auto-toggle',session.autoRepeat?'Pause auto-training':'Resume auto-training','id="auto-train-toggle" aria-pressed="'+session.autoRepeat+'"','secondary small',!able)+'</div>';
+ function autoText(session){
+ if(!canRepeat(session))return 'Keeper level cap reached';
+ if(!session.autoRepeat)return 'Auto-training off';
+ return 'Auto-training on';
+ }
+ function autoCountdown(session){
+ return Math.max(0,Math.ceil((session.nextAt-Date.now())/1000));
+ }
+ function autoOverlay(session){
+ return '<div class="race-intermission" id="race-intermission"'+(autoPending(session)?'':' hidden')+'><div class="race-intermission-card"><strong>Round '+session.round+' complete!</strong><small>Next round in</small><b id="auto-countdown" role="timer" aria-label="Seconds until next round">'+autoCountdown(session)+'</b>'+button('auto-cancel','Cancel auto-training','id="auto-cancel"','secondary small')+'</div></div>';
  }
  function refreshAuto(){
  const session=race;if(!session?.training)return;
- const label=document.getElementById('auto-countdown'),toggle=document.getElementById('auto-train-toggle');
- if(!label||!toggle)return;label.textContent=autoText(session);toggle.textContent=session.autoRepeat?'Pause auto-training':'Resume auto-training';toggle.setAttribute('aria-pressed',String(session.autoRepeat));toggle.disabled=!canRepeat(session);
+ const label=document.getElementById('auto-countdown'),overlay=document.getElementById('race-intermission'),status=document.getElementById('race-auto-status'),resume=document.getElementById('auto-resume');
+ if(label)label.textContent=autoCountdown(session);
+ if(overlay)overlay.hidden=!autoPending(session);
+ if(status)status.textContent=autoText(session);
+ if(resume)resume.hidden=!session.finished||session.autoRepeat||!canRepeat(session);
  }
  function tickAuto(){
  const session=race;if(!session?.training||!raceRoutes.has(location.hash.slice(1).split('/')[0]))return;
@@ -171,20 +178,21 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  const title=training?(session.size===1?'Individual training':'Party training')+' · '+STAT_LABELS[session.skill]:HABITATS[session.habitat].label+' · '+raceTitle(session.size);
  const resultTitle=training?'Training complete!':session.outcome==='win'?'You won!':session.outcome==='draw'?'A tie!':'Race complete';
  const earned=session.entries.filter(e=>e.team==='you').reduce((a,e)=>({xp:a.xp+(e.earned?.xp||0),stat:a.stat+(e.earned?.stat||0)}),{xp:0,stat:0});
- const fullReward=training&&session.entries.every(e=>e.earned?.xp===10&&e.earned?.stat===1);
- return '<div class="game-toolbar race-toolbar">'+back('training','Training & races')+fullscreenButton('race')+'</div><h1 class="race-title">'+title+'</h1>'+
- '<section class="panel race-card"><div class="race-hud"><div><small>'+HABITATS[session.habitat].domain+' · '+HABITATS[session.habitat].label+'</small><strong id="race-status" role="status">'+(results?'Finished':'Get ready…')+'</strong></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:0)+'</strong></div></div>'+
+ const fullReward=training&&session.entries.every(e=>e.earned?.xp===10&&e.earned?.stat===1),height=raceCanvasHeight(session.entries.length);
+ return '<div class="game-toolbar race-toolbar">'+back('training','Training & races')+fullscreenButton('race','entry')+'</div><h1 class="race-title">'+title+'</h1>'+
+ '<section class="panel race-card"><div class="race-hud"><div><small>'+(training?'Round '+session.round+' · ':'')+HABITATS[session.habitat].domain+' · '+HABITATS[session.habitat].label+'</small><strong id="race-status" role="status">'+(results?'Finished':'Get ready…')+'</strong></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:0)+'</strong></div></div>'+
  '<div class="race-legend"><span><i class="race-dot you"></i> '+(training?'Your trainees':'Your team')+'</span>'+(training?'':'<span><i class="race-dot rival"></i> Rivals</span>')+'</div>'+
- (training&&!results?autoControls(session):'')+canvas('race','critter-race',720,raceCanvasHeight(session.entries.length))+
+ '<div class="race-stage" style="--track-ratio:'+(720/height)+'">'+canvas('race','critter-race',720,height)+(training?autoOverlay(session):'')+'</div>'+
+ (training?'<p class="detail race-auto-status" id="race-auto-status">'+autoText(session)+'</p>':'')+
  (results?'<div class="race-result"><h2>'+resultTitle+'</h2>'+(training?(fullReward?'<p>Everyone earned +1 '+STAT_LABELS[session.skill]+' · +10 XP</p>':'<p>+'+earned.stat+' '+STAT_LABELS[session.skill]+' · +'+earned.xp+' XP total (level & stat caps applied)</p>'):'<div class="race-summary"><div><small>Your '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.playerMs)+'</strong></div><div><small>Rival '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.rivalMs)+'</strong></div></div><p>+'+earned.xp+' XP total · +'+session.reward.coins+' coins</p>')+'</div>':'<div class="race-progress"><i id="race-progress-bar"></i></div><p class="detail race-caption">'+(training?'One shared session · everyone waits for the last finisher.':session.size===1?'First across the finish line wins.':'Team result is based on average finish time.')+'</p>')+
- (training&&results?autoControls(session):'')+groups.map(team=>'<section class="race-lineup"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>'+(e.team==='you'?'<small class="earned-xp">'+(training?'+'+(e.earned?.stat||0)+' '+STAT_LABELS[session.skill]+' · ':'')+'+'+(e.earned?.xp||0)+' XP</small>':''):'')+'</div>').join('')+'</section>').join('')+
- (results?(training?button('next-training','Train again now','','primary race-start',!canRepeat(session))+'<a href="#training" class="button secondary race-start">Change training</a>':'<a href="#training" class="button primary race-start">Race again</a>'):'')+'</section>';
+ groups.map(team=>'<section class="race-lineup"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>'+(e.team==='you'?'<small class="earned-xp">'+(training?'+'+(e.earned?.stat||0)+' '+STAT_LABELS[session.skill]+' · ':'')+'+'+(e.earned?.xp||0)+' XP</small>':''):'')+'</div>').join('')+'</section>').join('')+
+ (results?(training?button('next-training','Train again now','','primary race-start',!canRepeat(session))+button('auto-resume','Resume auto-training','id="auto-resume"'+(session.autoRepeat||!canRepeat(session)?' hidden':''),'secondary race-start')+'<a href="#training" class="button secondary race-start">Change training</a>':'<a href="#training" class="button primary race-start">Race again</a>'):'')+'</section>'+fullscreenButton('race','exit');
  }
  function stopAll(){for(const fn of stop)fn();stop=[]}
  function stopForRoute(route){stopAll();if(route&&!raceRoutes.has(route)&&race?.training){race.autoRepeat=false;race.nextAt=0;}}
  function mount(route,arg){
  const d=model(),motionEnabled=getState().settings.motion!==false,options={motion:motionEnabled};
- const start=(id,p,opts)=>{const c=document.getElementById(id);if(c)stop.push(mountScene(c,p,{...options,...opts}));};
+ const start=(id,p,opts)=>{const c=document.getElementById(id);if(c)stop.push(scene(c,p,{...options,...opts}));};
  if(route==='stable'){const owned=d.party.map(pet).filter(Boolean);start('habitat',owned.length?owned:demo,{kind:'habitat',habitat:d.habitat})}
  if(route==='wild'||route==='catch')start('wild',wild,{kind:'habitat',habitat:d.habitat});
  if(route==='critter'||route==='horse'){const p=pet(arg);if(p)start('detail',[p],{mode:motion});}
@@ -194,7 +202,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  start('race',current.entries.map(e=>e.p),{kind:'race',habitat:current.habitat,raceEntries:current.entries,finished:current.finished,duration:current.duration,training:!!current.training,raceMode:h.domain==='Sky'?'fly':h.domain==='Sea'?'swim':'run',
    progress:(completed,total,elapsed,countdown)=>{
    const el=document.getElementById('race-status'),clock=document.getElementById('race-clock'),bar=document.getElementById('race-progress-bar');
-   if(el)el.textContent=countdown>0?'Starting in '+countdown:completed+' / '+total+' finished'+(current.training&&completed>0&&completed<total?' · waiting':'');
+   if(el)el.textContent=countdown>0?'Starting in '+countdown:(current.training&&completed>0&&completed<total?'Waiting · '+completed+' / '+total:completed+' / '+total+' finished');
    if(clock)clock.textContent=raceTime(elapsed);if(bar)bar.style.width=Math.min(100,elapsed/current.duration*100)+'%';
    },
    done:()=>{if(race!==current||!(current.training?completeTraining(getState(),current):completeRace(getState(),current)))return;if(current.training){current.autoRepeat=current.autoRepeat&&canRepeat(current);current.nextAt=current.autoRepeat?Date.now()+repeatDelay:0;}save();render()}});
@@ -245,7 +253,8 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'debug':debug=!debug;break;
  case 'flag':flag=true;d.flags.unshift({...testChild,stage:testStage,motion,at:Date.now()});d.flags=d.flags.slice(0,20);break;
  case 'train':{const ids=trainId==='all'?[...d.party]:[trainId||d.active].filter(Boolean);beginTraining(ids,raceFocus,autoTraining);return}
- case 'auto-toggle':{if(!race?.training||!canRepeat(race))return;race.autoRepeat=!race.autoRepeat;race.nextAt=race.finished&&race.autoRepeat?Date.now()+repeatDelay:0;refreshAuto();return}
+ case 'auto-cancel':{if(!race?.training)return;race.autoRepeat=false;race.nextAt=0;refreshAuto();return}
+ case 'auto-resume':{if(!race?.finished||!canRepeat(race))return;race.autoRepeat=true;race.nextAt=Date.now()+repeatDelay;refreshAuto();return}
  case 'next-training':{if(race?.training)nextTraining(race);return}
  case 'race-size':if(Object.hasOwn(RACE_FORMATS,b.dataset.size)){raceSize=+b.dataset.size;syncRaceRoster(d)}break;
  case 'race-start':{syncRaceRoster(d);if(raceRoster.length!==raceSize)throw Error('Choose '+raceSize+' eligible racers.');race=makeRace(d,raceRoster,raceHabitat);return open('race')}

@@ -1,11 +1,11 @@
-import {fullscreenButton} from './fullscreen.js?v=023012';
+import {fullscreenButton} from './fullscreen.js?v=023013';
 import {POSE_CELLS,posePosition} from './motion.js?v=02209';
 import {coatLabel, createCoat} from './coats.js?v=02209';
 import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02209';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
   space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02209';
 import {RANKS, TRAINING} from './course.js?v=02209';
-import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023012';
+import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023013';
 
 import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02209';
 import {artStyle} from './art.js?v=02209';

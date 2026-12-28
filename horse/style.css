@@ -219,3 +219,32 @@ body.immersive-maze .maze-grid.game-grid{width:min(100%,48dvh,33rem)}
  .maze-grid.game-grid,body.immersive-maze .maze-grid.game-grid{width:min(100%,55dvh,26rem)}
  .maze-commands{padding:0 .5rem}
 }
+
+/* Race-only fullscreen footer: the exit is always within reach, without changing the session. */
+body.immersive-race #app{padding-bottom:calc(4rem + env(safe-area-inset-bottom))}
+body.immersive-race .race-toolbar,body.immersive-race .race-title{display:none}
+body.immersive-race .race-stage{width:min(100%,max(1px,calc((100dvh - 8rem) * var(--track-ratio))))}
+body.immersive-race .race-stage .critter-race{width:100%;max-height:none;height:auto}
+.fullscreen-exit{position:fixed;z-index:10;bottom:max(.55rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-height:44px;padding:.35rem .9rem;background:#fffdf8f5;box-shadow:0 2px 12px #23483e30;border-radius:2rem}
+
+/* Shape and color are visible on the card and in the matching groups. */
+.sort-card{display:grid;justify-items:center;gap:.15rem;margin:.5rem 0 .65rem;padding:.7rem;background:#f2f5ec;letter-spacing:normal}
+.sort-card .sort-symbol{font-size:3.65rem;line-height:1.1}
+.sort-card strong{font-size:1rem;letter-spacing:0}
+.sort-symbol{display:inline-block;line-height:1.15;font-family:system-ui,sans-serif;font-weight:700}
+.sort-gold{color:#a57422}.sort-blue{color:#3978b7}.sort-pink{color:#b94f82}
+.sort-pens{grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:.5rem;margin:.45rem 0}
+.sort-pen{display:grid;justify-items:center;align-content:center;gap:.35rem;min-height:5rem;padding:.55rem .4rem;text-align:center;font-size:.79rem;line-height:1.25}
+.sort-example{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem .3rem;font-size:1.2rem}
+.sort-progress{margin:.6rem 0 0;text-align:center}
+.sort-instructions{font-size:.9rem;margin:.35rem 0}
+
+/* Example cards are shown only in the tutorial/review, not while guessing. */
+.sort-rule-preview{display:grid;gap:.5rem;margin:.55rem 0 .85rem}
+.sort-rule-example{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.15fr);align-items:center;gap:.45rem;min-height:3.3rem;background:#f0f4eb;border:1px solid var(--line);border-radius:.65rem;padding:.55rem}
+.sort-rule-example strong{font-size:.8rem;line-height:1.3}
+.sort-rule-example .sort-example{font-size:1.35rem}
+.sort-begin{width:100%;min-height:44px}
+.sort-play-head{display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin:.4rem 0}
+.sort-play-head button{min-height:44px}
+.sort-pen{min-height:3.4rem}

@@ -24,3 +24,15 @@ for(const native of [true,false]){
 const m=mock(true),screen=createFullscreenController(m.doc);screen.toggle('race');await Promise.resolve();
 m.doc.fullscreenElement=null;m.listeners.fullscreenchange();assert.equal(screen.mode,'');assert(!m.classes.has('game-immersive'));
 console.log('PASS native and CSS-only fullscreen toggles, rerender persistence, exit and navigation cleanup.');
+
+// Separate race entry and exit buttons, including the fixed footer exit on rerender.
+assert(fullscreenButton('race','exit').includes('hidden'));
+assert(fullscreenButton('race','exit').includes('fullscreen-exit'));
+const footer={dataset:{screen:'race',placement:'exit'},textContent:'',hidden:true,setAttribute(){}};
+const entry={dataset:{screen:'race',placement:'entry'},textContent:'',hidden:false,setAttribute(){}};
+const n=mock(false);n.doc.querySelectorAll=()=>[entry,footer];const separate=createFullscreenController(n.doc);
+separate.sync();assert(!entry.hidden&&footer.hidden);
+separate.toggle('race');assert(entry.hidden&&!footer.hidden);
+separate.sync();assert(entry.hidden&&!footer.hidden);
+separate.toggle('race');assert(!entry.hidden&&footer.hidden);
+console.log('PASS separate race entry and always-reachable exit controls.');

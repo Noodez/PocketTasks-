@@ -61,6 +61,7 @@ for(const mode of Object.keys(GAME_MODES))for(const key of Object.keys(GAMES))fo
     assert.equal(result,'win');assert.equal(g.checkpoints.length,g.collected.length);
   }
   if(key==='sort'){
+    g.phase='play';
     if(mode!=='easy')assert.equal(new Set(g.cards.map(card=>sortPen(g,card))).size,g.penCount);
     for(const card of g.cards)result=playMove(g,sortPen(g,card));
     assert.equal(result,'win');
@@ -162,3 +163,23 @@ for(const mode of Object.keys(GAME_MODES))for(const rating of [1,1000])for(let j
  assert.equal(g.misses,0);directionalRounds++;
 }
 console.log('PASS '+directionalRounds+' directional mazes, corridor auto-glide, wall/boundary stops, fork stops, reversals and diamond collection.');
+
+// The examples on each visible sorting button enumerate exactly the legal cards.
+const {sortRules,sortPhase}=await import('./games.js');
+for(const mode of ['easy','medium','hard'])for(const rating of [1,259,260,1000]){
+ const game=makeGame('sort',rating,Math.random,mode),rules=sortRules(game);
+ assert.equal(rules.length,game.penCount);
+ for(const color of ['Gold','Blue','Pink'])for(const shape of ['Star','Moon','Heart']){
+  const card={color,shape},matching=rules.flatMap((rule,i)=>rule.examples.some(c=>c.color===color&&c.shape===shape)?[i]:[]);
+  assert.deepEqual(matching,[sortPen(game,card)]);
+ }
+ const preview=gameView(game);assert(preview.includes('sort-rule-example'));assert(preview.includes('sort-symbol'));assert(!preview.includes('data-move='));
+ assert(sortPhase(game,'start'));
+ const markup=gameView(game);assert(markup.includes('sort-symbol'));assert(markup.includes('sort-pen'));assert(!markup.includes('Pen A'));assert(!markup.includes('sort-example'));
+ assert(sortPhase(game,'review'));assert(gameView(game).includes('Resume sorting'));assert(!gameView(game).includes('sort-card'));assert.equal(playMove(game,0),undefined);assert.equal(game.correct,0);assert.equal(game.misses,0);assert(sortPhase(game,'start'));
+ const answer=sortPen(game,game.cards[0]);
+ assert.equal(playMove(game,(answer+1)%game.penCount),'wrong');assert(game.sortWrong);assert.equal(game.correct,0);
+ playMove(game,answer);assert(!game.sortWrong);assert.equal(game.correct,1);
+ const savedCard=game.cards[game.correct];assert(sortPhase(game,'review'));assert(sortPhase(game,'start'));assert.equal(game.correct,1);assert.equal(game.cards[game.correct],savedCard);assert.equal(game.misses,0);
+}
+console.log('PASS sorting: all nine cards mapped to exactly one visibly labelled group at every rule tier; wrong-card retry and advance.');

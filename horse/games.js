@@ -121,6 +121,7 @@ export function makeGame(key, rating, rng = Math.random, mode = 'easy') {
     round.collected=[];round.direction=null;round.heading=null;
   }
   if (key === 'sort') {
+    round.phase='ready';
     round.useTwoRules = rating >= 260;
     round.penCount=hard?4:medium?3:2;
     round.cards=Array.from({length:(hard?15:medium?10:5)+Math.floor(t*8)},()=>({
@@ -152,6 +153,34 @@ export const sortPen=(g,card)=>{
   if(g.mode==='medium')return gold?0:star?1:2;
   return star||(g.useTwoRules&&gold)?0:1;
 };
+const SORT_SHAPES={Star:'★',Moon:'☾',Heart:'♥'};
+const SORT_COLORS=['Gold','Blue','Pink'];
+const SORT_OTHERS=['Moon','Heart'];
+const sortExamples=(colors,shapes)=>colors.flatMap(color=>shapes.map(shape=>({color,shape})));
+const sortIcon=card=>'<span class="sort-symbol sort-'+card.color.toLowerCase()+'" aria-hidden="true">'+SORT_SHAPES[card.shape]+'</span>';
+export function sortRules(g){
+ const all=['Star',...SORT_OTHERS],otherColors=['Blue','Pink'];
+ const rule=(label,examples)=>({label,examples});
+ const gold=()=>rule('Gold · any shape',sortExamples(['Gold'],all));
+ const otherStars=()=>rule('Blue or pink stars',sortExamples(otherColors,['Star']));
+ const otherShapes=()=>rule('Blue or pink moons & hearts',sortExamples(otherColors,SORT_OTHERS));
+ if(g.mode==='hard')return [
+   rule('Gold stars',sortExamples(['Gold'],['Star'])),otherStars(),
+   rule('Gold moons & hearts',sortExamples(['Gold'],SORT_OTHERS)),otherShapes()
+ ];
+ if(g.mode==='medium')return [gold(),otherStars(),otherShapes()];
+ if(g.useTwoRules)return [
+   rule('Stars or anything gold',sortExamples(SORT_COLORS,['Star']).concat(sortExamples(['Gold'],SORT_OTHERS))),otherShapes()
+ ];
+ return [rule('Stars · any color',sortExamples(SORT_COLORS,['Star'])),
+   rule('Moons & hearts · any color',sortExamples(['Gold','Blue','Pink'],SORT_OTHERS))];
+}
+export function sortPhase(g,action){
+ if(g?.key!=='sort')return false;
+ if(action==='start'&&['ready','review'].includes(g.phase)){g.phase='play';return true;}
+ if(action==='review'&&g.phase==='play'){g.phase='review';return true;}
+ return false;
+}
 export function gameView(g,state) {
   const title = GAMES[g.key],mode=gameMode(g.mode),caption=GAME_MODES[mode].label+' · Rating '+g.rating+' / 1,000';
   const streak=state?gameStreak(state,g.key):clearsOf(g.streak);
@@ -176,10 +205,21 @@ export function gameView(g,state) {
     ' <b>?</b></p>' + grid(4, g.options.map((symbol, i) => cell(symbol, i, {label:symbol})));
   if (g.key === 'maze') view = mazeView(g);
   if (g.key === 'sort') {
-    const card = g.cards[g.correct];
-    const instructions=mode==='hard'?['Gold stars','Other stars','Other gold cards','Everything else']:mode==='medium'?['All gold cards','Non-gold stars','Everything else']:g.useTwoRules?['Stars or gold cards','Everything else']:['Stars','Everything else'];
-    view='<div class="sort-rules">'+instructions.map((rule,i)=>'<p><strong>'+String.fromCharCode(65+i)+'</strong> · '+rule+'</p>').join('')+'</div>'+
-      '<p class="symbols sort-card">'+card.color+' '+card.shape+'</p><div class="sort-pens">'+instructions.map((_,i)=>'<button data-move="'+i+'">Pen '+String.fromCharCode(65+i)+'</button>').join('')+'</div><p>'+g.correct+' / '+g.cards.length+'</p>';
+    const rules=sortRules(g),review=g.phase==='review';
+    const examples=rule=>'<span class="sort-example" aria-hidden="true">'+rule.examples.map(sortIcon).join('')+'</span>';
+    if(g.phase==='ready'||review){
+      view='<p class="sort-instructions">'+(review?'Paused · Review the groups, then resume where you left off.':'Learn which group each colored shape belongs to.')+'</p>'+
+        '<div class="sort-rule-preview">'+rules.map(rule=>'<div class="sort-rule-example">'+examples(rule)+'<strong>'+esc(rule.label)+'</strong></div>').join('')+'</div>'+
+        (review?'<p class="detail">Sorted '+g.correct+' / '+g.cards.length+' · Your progress and streak are unchanged.</p>':'')+
+        '<button class="sort-begin" data-action="sort-start">'+(review?'Resume sorting':'Start sorting')+'</button>';
+    }else{
+      const card=g.cards[g.correct];
+      view='<div class="sort-play-head"><span class="detail">Sorted '+g.correct+' / '+g.cards.length+'</span><button class="secondary small" data-action="sort-review">⏸ Check rules</button></div>'+
+        '<p class="sort-instructions">Choose the group that matches the card'+(mode==='easy'&&!g.useTwoRules?'’s shape.':'’s color and shape.')+'</p>'+
+        '<div class="sort-card" aria-label="'+card.color+' '+card.shape+'">'+sortIcon(card)+'<strong>'+card.color+' '+card.shape+'</strong></div>'+
+        '<div class="sort-pens">'+rules.map((rule,i)=>'<button type="button" class="secondary sort-pen" data-move="'+i+'">'+esc(rule.label)+'</button>').join('')+'</div>'+
+        (g.sortWrong?'<p class="detail sort-progress" role="status">Not quite — try another group.</p>':'');
+    }
   }
   if (g.key === 'match') view = '<p>Find every matching pair.</p>' + grid(g.size, g.cards.map((symbol, i) => {
     const open = g.matched.includes(i) || g.moves.includes(i);
@@ -261,7 +301,8 @@ export function playMove(g, index) {
     case 'sort': {
       const card = g.cards[g.correct];
       const pen=sortPen(g,card);
-      if (index !== pen) return 'wrong';
+      if (index !== pen){g.sortWrong=true;return 'wrong';}
+      g.sortWrong=false;
       if (++g.correct === g.cards.length) return 'win';
       break;
     }

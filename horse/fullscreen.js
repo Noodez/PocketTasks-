@@ -1,6 +1,7 @@
 // The document stays fullscreen across innerHTML updates. No race or game is remounted by a toggle.
-export function fullscreenButton(kind){
- return '<button type="button" class="secondary small fullscreen-toggle" data-action="fullscreen-toggle" data-screen="'+kind+'" aria-pressed="false">⛶ Full screen</button>';
+export function fullscreenButton(kind,placement='toggle'){
+ const exit=placement==='exit';
+ return '<button type="button" class="secondary small fullscreen-toggle'+(exit?' fullscreen-exit':'')+'" data-action="fullscreen-toggle" data-screen="'+kind+'" data-placement="'+placement+'" aria-pressed="false"'+(exit?' hidden aria-label="Exit full screen"':'')+'>'+(exit?'↙ Exit full screen':'⛶ Full screen')+'</button>';
 }
 export function createFullscreenController(doc){
  let mode='',native=false,serial=0;
@@ -8,7 +9,10 @@ export function createFullscreenController(doc){
   doc.body.classList.toggle('game-immersive',!!mode);
   for(const kind of ['maze','race'])doc.body.classList.toggle('immersive-'+kind,mode===kind);
   doc.querySelectorAll('[data-action="fullscreen-toggle"]').forEach(b=>{
-   const on=b.dataset.screen===mode;b.setAttribute('aria-pressed',String(on));b.textContent=on?'↙ Exit full screen':'⛶ Full screen';
+   const on=b.dataset.screen===mode;b.setAttribute('aria-pressed',String(on));
+   if(b.dataset.placement==='entry'){b.hidden=on;b.textContent='⛶ Full screen'}
+   else if(b.dataset.placement==='exit'){b.hidden=!on;b.textContent='↙ Exit full screen'}
+   else b.textContent=on?'↙ Exit full screen':'⛶ Full screen';
   });
  };
  function leave(){

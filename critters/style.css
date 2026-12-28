@@ -166,3 +166,16 @@
 .hatch-supply-icon.sunstone{background:#ffe3b4;color:#a3692f}.hatch-supply-icon.crystal{background:#e8e0f5;color:#7755a6;border-color:#cec0e3}
 .supply-count{white-space:nowrap;font-size:.75rem;color:var(--muted)}
 .hatch-supply-actions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.hatch-supply-actions button{padding:.55rem .3rem;min-width:0;font-size:.85rem}
+
+/* The course stays put. Countdown is an overlay, never a new layout row. */
+.race-stage{position:relative;width:100%;margin:0 auto;isolation:isolate}
+.race-intermission{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:1}
+.race-intermission-card{pointer-events:auto;display:grid;justify-items:center;gap:.25rem;width:min(88%,16rem);padding:.75rem .9rem;background:#fffdf8f5;border:1px solid #b6cbb9;border-radius:.9rem;box-shadow:0 5px 22px #23483e33;text-align:center;color:var(--accent)}
+.race-intermission-card strong{font-size:1rem}
+.race-intermission-card small{font-size:.8rem;color:var(--muted)}
+.race-intermission-card b{font-size:2.1rem;line-height:1.05;font-variant-numeric:tabular-nums}
+.race-intermission-card button{margin-top:.35rem;min-height:44px;width:100%}
+.race-auto-status{text-align:center;margin:.35rem 0;min-height:1.2em}
+.race-hud>div:first-child{min-width:0;min-height:2.75rem;flex:1}
+.race-hud #race-status,.race-hud>div:first-child>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-card{overflow-anchor:none}

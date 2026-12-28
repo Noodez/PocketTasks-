@@ -214,3 +214,44 @@ const raceHtml=ui.view('race');assert(raceHtml.includes('data-screen="race"'));a
 ui.view('training');click('train');assert.equal(route,'race');
 const trainingHtml=ui.view('race');assert(trainingHtml.includes('data-screen="race"'));assert(trainingHtml.includes('training'));
 console.log('PASS full-screen control present in both races and training.');
+assert(trainingHtml.includes('id="race-intermission" hidden'));
+assert(trainingHtml.indexOf('class="race-stage"')<trainingHtml.indexOf('id="race-intermission"'));
+assert(trainingHtml.includes('data-placement="exit"'));assert(trainingHtml.includes('data-placement="entry"'));
+assert(!trainingHtml.includes('auto-train-toggle'));
+console.log('PASS training overlay and persistent fullscreen footer markup.');
+
+// Drive actual training UI through completed rounds, automatic countdown,
+// cancel, and resumption with an isolated clock and stubbed scene renderer.
+const groupState=freshCreatureSave();
+groupState.player.completed=100;
+const groupPets=['runner','swimmer','jumper','climber','flier','runner'].map(t=>M.addPet(groupState.critters,M.founder(t)));
+let groupUI,groupHtml='',sceneOpts,groupSaves=0,groupRenders=0,now=Date.now();
+const actualNow=Date.now;
+Date.now=()=>now;
+try{
+ globalThis.location={hash:'#training'};
+ const elements={race:{},'race-intermission':{hidden:true},'auto-countdown':{},'race-auto-status':{},'auto-resume':{hidden:true}};
+ document.getElementById=id=>elements[id]??null;document.querySelectorAll=()=>[];document.hidden=false;
+ const renderGroup=()=>{groupRenders++;const r=location.hash.slice(1);groupHtml=groupUI.view(r);groupUI.mount(r)};
+ groupUI=createCritterUI({app:{querySelectorAll:()=>[]},getState:()=>groupState,save:()=>groupSaves++,render:renderGroup,
+  open:r=>{location.hash='#'+r;renderGroup()},tell:m=>{throw Error(m)},scene:(c,p,opts)=>{sceneOpts=opts;return ()=>{}}});
+ renderGroup();
+ listeners.change({target:{dataset:{critterField:'train-creature'},value:'all'}});
+ click('train');
+ assert.equal(location.hash,'#race');assert(groupHtml.includes('Round 1 ·'));assert(groupHtml.includes('id="race-intermission" hidden'));
+ const stageMarkup=()=>groupHtml.match(/<div class="race-stage" style="--track-ratio:[^"]+"><canvas[^>]+>/)?.[0];
+ const track=stageMarkup();assert(track);
+ const complete=sceneOpts.done;complete();
+ assert(groupHtml.includes('id="race-intermission"><div'));assert.equal(stageMarkup(),track);
+ assert(groupHtml.includes('>5</b>'));assert(groupPets.every(p=>p.xp===10));complete();assert(groupPets.every(p=>p.xp===10));
+ now+=4000;groupUI.tick();assert.equal(elements['auto-countdown'].textContent,1);
+ const previousRenders=groupRenders;now+=1000;groupUI.tick();assert(groupRenders>previousRenders);assert(groupHtml.includes('Round 2 ·'));
+ assert.equal(stageMarkup(),track);assert(groupHtml.includes('id="race-intermission" hidden'));
+ sceneOpts.done();assert(groupPets.every(p=>p.xp===20));assert(groupHtml.includes('id="race-intermission"><div'));
+ const rendersBeforeCancel=groupRenders;click('auto-cancel');assert.equal(groupRenders,rendersBeforeCancel);assert(elements['race-intermission'].hidden);assert(!elements['auto-resume'].hidden);
+ now+=12000;groupUI.tick();assert.equal(groupRenders,rendersBeforeCancel);assert(groupPets.every(p=>p.xp===20));
+ click('auto-resume');assert(!elements['race-intermission'].hidden);assert.equal(elements['auto-countdown'].textContent,5);now+=5000;groupUI.tick();
+ assert(groupHtml.includes('Round 3 ·'));assert.equal(stageMarkup(),track);assert(groupPets.every(p=>p.xp===20));
+ assert(groupSaves>=2);
+ console.log('PASS actual training UI: fixed track markup, synchronized payout once, centered intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
+}finally{Date.now=actualNow}
