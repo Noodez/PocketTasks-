@@ -1,11 +1,11 @@
-import './rig.js?v=02300';
+import './rig.js?v=02301';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
 export function ready(){
  if(!loading)loading=(async()=>{
- const meta=await fetch(new URL('./parts-meta.json?v=02300',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
- const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02300',import.meta.url);await im.decode();return [name,im]})));
+ const meta=await fetch(new URL('./parts-meta.json?v=02301',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
+ const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02301',import.meta.url);await im.decode();return [name,im]})));
  rig=R.createRig(images,meta,factory);return rig;
  })();
  return loading;
@@ -41,8 +41,14 @@ function backdrop(ctx,w,h,habitat){
  for(let i=0;i<43;i++){let x=(i*137+35)%w,y=h*.67+(i*23)%(h*.30);if((habitat==='lake'||habitat==='reef')&&x>w*.44)continue;ellipse(ctx,x,y,2+(i%3),.85,p.dark);if(i%7===0){ctx.fillStyle='#ffead1';ctx.fillRect(x-1,y-3,3,3);ctx.strokeStyle=p.dark;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-2,y-6);ctx.stroke()}}
 }
 function drawSprite(ctx,p,x,y,scale,dir,mode,phase,debug=false){
- if(mode!=='fly')ellipse(ctx,x,y+1,scale*114,scale*11,'#38513b24');
+ if(mode!=='fly'&&mode!=='swim')ellipse(ctx,x,y+1,scale*114,scale*11,'#38513b24');
  ctx.save();ctx.translate(x,y);ctx.scale(scale*dir,scale);ctx.drawImage(renderFrame(p,mode,phase,debug,scale>.65),-R.WIDTH/2,-R.FLOOR,R.WIDTH,R.HEIGHT);ctx.restore();
+ if(mode==='swim'){
+ const line=y-scale*68,rx=scale*177;
+ ctx.save();ctx.beginPath();ctx.ellipse(x,line+scale*30,rx,scale*42,0,0,Math.PI*2);ctx.clip();
+ const wave=ctx.createLinearGradient(0,line,0,y);wave.addColorStop(0,'#b3e2e48c');wave.addColorStop(1,'#88bccaad');ctx.fillStyle=wave;ctx.fillRect(x-rx,line,rx*2,y-line+4);ctx.restore();
+ ctx.strokeStyle='#edfcf6b8';ctx.lineWidth=scale*2.2;ctx.beginPath();ctx.moveTo(x-rx,line+Math.sin(phase*Math.PI*2)*2);ctx.quadraticCurveTo(x-rx/2,line-4,x-rx/3,line);ctx.moveTo(x+rx*.5,line);ctx.quadraticCurveTo(x+rx*.8,line-3,x+rx,line+2);ctx.stroke();
+ }
 }
 export function mountScene(canvas,pets,opts={}){
  let stopped=false,handle=0;
@@ -67,16 +73,20 @@ export function mountScene(canvas,pets,opts={}){
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(motion||race)elapsed+=dt;
  ctx.clearRect(0,0,w,h);
- if(preview){ctx.fillStyle='#edf4e9';ctx.fillRect(0,0,w,h);ellipse(ctx,w/2,h*.86+1,w*.23,10,'#c6d6c17d')}
+ if(preview){const aquatic=opts.mode==='swim';ctx.fillStyle=aquatic?'#ddebeb':'#edf4e9';ctx.fillRect(0,0,w,h);if(aquatic){const g=ctx.createLinearGradient(0,h*.69,0,h);g.addColorStop(0,'#a5d9da');g.addColorStop(1,'#8ebbc9');ctx.fillStyle=g;ctx.fillRect(0,h*.69,w,h*.31);}else ellipse(ctx,w/2,h*.86+1,w*.23,10,'#c6d6c17d')}
  else ctx.drawImage(background,0,0);
  if(race){
+ const water=opts.raceMode==='swim',air=opts.raceMode==='fly';
+ if(!air){ctx.fillStyle=water?'#94ced3':'#c9d8a7';ctx.fillRect(0,h*.43,w,h*.57);}
+ for(let i=0;i<2;i++){let y=h*.63+i*h*.26;ctx.fillStyle=water?'#c7eaeb80':'#e6ebc6';ctx.fillRect(0,y-13,w,20);ctx.fillStyle='#345747';ctx.font='12px system-ui';ctx.fillText(i===0?'YOU':'RIVAL',8,y-18);}
+ ctx.strokeStyle='#ffffffb8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w-90,h*.43);ctx.lineTo(w-90,h*.98);ctx.stroke();ctx.lineWidth=1;
  const duration=opts.duration||15000;
  for(const [i,m] of movers.entries()){
  const progress=Math.min(1,(elapsed/(duration*(opts.speeds?.[i]||1))));
  const mode=progress>=1?'idle':opts.raceMode||'run';
- const y=h*.53+i*h*.23;
+ const y=h*.63+i*h*.26;
  ctx.strokeStyle='#ffffff86';ctx.beginPath();ctx.moveTo(0,y+7);ctx.lineTo(w,y+7);ctx.stroke();
- drawSprite(ctx,m.p,90+progress*(w-180),y,.36,1,motion?mode:'idle',elapsed/cycles[mode]);
+ drawSprite(ctx,m.p,90+progress*(w-180),y,.33,1,motion?mode:'idle',elapsed/cycles[mode]);
  }
  if(elapsed>=duration*Math.max(...(opts.speeds||[1]))){opts.done?.();opts.done=null;}
  }else for(const m of [...movers].sort((a,b)=>a.y-b.y)){

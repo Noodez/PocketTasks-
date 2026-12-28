@@ -43,3 +43,12 @@
 .undiscovered{opacity:.8}
 .panel pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.72rem}
 @media(max-width:360px){.critter-heading{display:block}.critter-stats{grid-template-columns:1fr}.egg-slot{min-height:108px}.egg-grid{gap:.3rem}.scene-head{padding:.6rem}}
+.founder-grid .critter-thumb{width:min(100%,215px);align-self:center;background:transparent}
+.critter-preview{max-width:540px}
+.critter-main,.critter-reroll{width:100%;display:flex;justify-content:center}
+.critter-main{font-size:1.12rem;padding:.85rem;margin:.7rem 0}
+.parent-traits{font-size:.78rem;color:var(--muted)}
+.parent-traits summary{cursor:pointer}
+.parent-traits .test-traits{display:grid;grid-template-columns:1fr;gap:.2rem}
+.parent-traits .test-traits label{padding:.2rem .35rem}
+.critter-race{border-radius:.65rem}
