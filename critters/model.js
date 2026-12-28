@@ -1,3 +1,4 @@
+import {brainLevel} from './player.js?v=02307';
 export const UPDATE='Creature Update', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
 export const TYPES={
@@ -109,9 +110,9 @@ export function hatch(d,eggId,now=Date.now()){
  const e=d.eggs.find(x=>x.id===eggId);if(!e||e.readyAt>now)throw Error('This egg is still incubating.');
  d.eggs=d.eggs.filter(x=>x.id!==eggId);e.child.stage='baby';e.child.stageEnd=now+DURATIONS.baby;return addPet(d,e.child);
 }
-export function feed(d,p,now=Date.now()){
+export function feed(d,p,now=Date.now(),maxLevel=Infinity){
  advance(d,now);if(p.lastFed&&now-p.lastFed<2*HOUR)throw Error('This creature is still full.');
- p.lastFed=now;p.xp+=5;if(p.stage!=='adult')p.stageEnd=Math.max(now,p.stageEnd-HOUR);advance(d,now);
+ p.lastFed=now;const earned=grantXP(p,5,maxLevel);if(p.stage!=='adult')p.stageEnd=Math.max(now,p.stageEnd-HOUR);advance(d,now);return earned;
 }
 export function stats(p){
  const s=Object.fromEntries(STATS.map(k=>[k,(p.potential?.[k]??50)+(p.training?.[k]??0)]));
@@ -124,8 +125,22 @@ export function stats(p){
  const grow={baby:.38,juvenile:.65,adolescent:.86,adult:1}[p.stage]||1;
  return Object.fromEntries(STATS.map(k=>[k,Math.max(0,Math.round(s[k]*grow))]));
 }
-export const level=p=>1+Math.floor(Math.sqrt(p.xp/30));
-export function train(p,k){if(!STATS.includes(k))return; p.training[k]=Math.min(30,(p.training[k]??0)+1);p.xp+=10}
+// Preserve old earned XP even if it exceeds a newly introduced keeper cap.
+// It unlocks as the keeper levels up; new rewards never accumulate over cap.
+export const level=(p,maxLevel=Infinity)=>Math.min(maxLevel,1+Math.floor(Math.sqrt(Math.max(0,p.xp||0)/30)));
+export const keeperCap=state=>brainLevel(state.player);
+export const xpCeiling=maxLevel=>maxLevel===Infinity?Infinity:30*Math.max(1,maxLevel)**2-1;
+export const xpRoom=(p,maxLevel)=>Math.max(0,xpCeiling(maxLevel)-(p.xp||0));
+export function grantXP(p,amount,maxLevel=Infinity){
+ const earned=Math.min(Math.max(0,amount),xpRoom(p,maxLevel));
+ p.xp=(p.xp||0)+earned;return earned;
+}
+export const canTrain=(p,maxLevel)=>!!p&&xpRoom(p,maxLevel)>0;
+export function train(p,k,maxLevel=Infinity){
+ if(!STATS.includes(k)||!canTrain(p,maxLevel))return {xp:0,stat:0};
+ const old=p.training[k]??0;p.training[k]=Math.min(30,old+1);
+ return {xp:grantXP(p,10,maxLevel),stat:p.training[k]-old};
+}
 export function formatTime(ms){if(ms<=0)return 'Ready';const n=Math.max(1,Math.ceil(ms/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return h?h+'h '+m+'m':m?m+'m '+s+'s':s+'s'}
 
 // Every entrant runs the same course. Teams finish on their mean member time,
@@ -167,7 +182,7 @@ export function completeRace(state,race){
  race.finished=true;
  for(const e of race.entries)if(e.team==='you'){
    const owned=state.critters.pets.find(p=>p.id===e.p.id);
-   if(owned)owned.xp+=race.reward.xp;
+   e.earned={xp:owned?grantXP(owned,race.reward.xp,keeperCap(state)):0};
  }
  state.coins+=race.reward.coins;
  if(race.outcome==='win')state.critters.raceWins++;
@@ -179,11 +194,12 @@ export function completeRace(state,race){
 // Practice is one shared session. Every participant gets one identical XP
 // reward, only after the slowest participant has finished; no solo requeue.
 export const TRAIN_HABITAT={speed:'meadow',acceleration:'meadow',jump:'highlands',climb:'woodland',fly:'sky',swim:'lake',endurance:'meadow',focus:'meadow'};
-export function makeTraining(d,ids,skill){
+export function makeTraining(d,ids,skill,maxLevel=Infinity){
  if(!STATS.includes(skill)||ids.length<1||ids.length>PARTY||new Set(ids).size!==ids.length)throw Error('Choose your training creatures and skill.');
  const list=ids.map(id=>d.party.includes(id)?d.pets.find(p=>p.id===id):null);
  if(list.some(p=>!p))throw Error('Choose creatures from your party.');
  if(skill==='fly'&&list.some(p=>!p.traits.includes('flier')))throw Error('Every creature training flight needs wings.');
+ if(!list.some(p=>canTrain(p,maxLevel)))throw Error('Everyone is at your keeper level cap. Complete more tasks to raise it.');
  const size=ids.length,habitat=TRAIN_HABITAT[skill];
  const entries=list.map(p=>{
    const quality=concentration(p,size),s=stats(p),pace=Math.max(22,(s[skill]*.75+s.endurance*.25)*(.4+.6*quality));
@@ -197,7 +213,7 @@ export function completeTraining(state,session){
  session.finished=true;
  for(const e of session.entries){
    const p=state.critters.pets.find(p=>p.id===e.p.id);
-   if(p)train(p,session.skill);
+   e.earned=p?train(p,session.skill,keeperCap(state)):{xp:0,stat:0};
  }
  return true;
 }

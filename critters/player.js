@@ -36,4 +36,4 @@ export function completeBrainTask(state){
  if(milestone)state.treats++;
  return {completed:state.player.completed,milestone};
 }
-export const brainLevel=player=>1+Math.floor(player.completed/5);
+export const brainLevel=player=>1+Math.floor(Math.max(0,Number(player?.completed)||0)/5);

@@ -22,7 +22,7 @@ for(const t of M.TRAITS)for(let i=0;i<300;i++){
 }
 const legacy=structuredClone(a);delete legacy.shade;delete legacy.saturation;legacy.marking='socks';const migrated=M.normalizeData({pets:[legacy]});assert.equal(migrated.pets[0].shade,0);assert.equal(migrated.pets[0].saturation,.52);assert.equal(migrated.pets[0].marking,'socks');console.log('PASS 1,500 coat inheritance trials and legacy color defaults.');
 
-const raceState=freshCreatureSave();
+const raceState=freshCreatureSave();raceState.player.completed=50;
 const roster=['runner','climber','swimmer','flier','jumper','flier'].map(t=>M.addPet(raceState.critters,M.founder(t,()=>.5)));
 const rc=raceState.critters;
 for(const count of [1,2,3]){
@@ -60,6 +60,34 @@ const golden=M.wildFounder('runner',()=>0);assert.equal(golden.coatRarity,'gold'
 const {normalizePlayer,friendCode,addFriend,completeBrainTask,brainLevel}=await import('./player.js');
 const player=normalizePlayer(),other=normalizePlayer(),code=friendCode(other,'Étoile ✦');assert.equal(addFriend(player,code).name,'Étoile ✦');addFriend(player,code);assert.equal(player.friends.length,1);
 assert.throws(()=>addFriend(player,friendCode(player,'Me')));assert.throws(()=>addFriend(player,'garbage'));
-const oldTreats=raceState.treats;for(let i=0;i<5;i++)completeBrainTask(raceState);assert.equal(brainLevel(raceState.player),2);assert.equal(raceState.treats,oldTreats+1);
+raceState.player.completed=0;const oldTreats=raceState.treats;for(let i=0;i<5;i++)completeBrainTask(raceState);assert.equal(brainLevel(raceState.player),2);assert.equal(raceState.treats,oldTreats+1);
 const backup=loadCreatureSave(JSON.parse(JSON.stringify(raceState)));assert.equal(backup.player.id,raceState.player.id);assert.equal(backup.player.completed,5);
 console.log('PASS solo/duo/trio races, matching rivals, sky eligibility, payout once, whole party training barrier, focus, older saves, rare coats, local friend cards and Brain garden.');
+
+// Keeper cap is enforced for every award, even on old saves and mixed-level parties.
+const cappedState=freshCreatureSave(),cd=cappedState.critters;
+const fast=M.addPet(cd,M.founder('runner',()=>.5)),slow=M.addPet(cd,M.founder('swimmer',()=>.5));
+fast.xp=25;slow.xp=0;
+assert.equal(M.keeperCap(cappedState),1);assert.equal(M.xpCeiling(1),29);
+for(let round=1;round<=3;round++){
+ const training=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));
+ const prev=fast.xp;assert(M.completeTraining(cappedState,training));assert(!M.completeTraining(cappedState,training));
+ assert.equal(fast.xp,29);assert.equal(training.entries[0].earned.xp,round===1?4:0);
+ assert.equal(training.entries[0].earned.stat,round===1?1:0);
+ assert.equal(slow.xp,Math.min(29,round*10));
+ assert(M.level(fast,1)<=1&&M.level(slow,1)<=1);
+ assert(fast.xp>=prev);
+}
+assert.equal(fast.training.speed,1);assert.equal(slow.training.speed,3);
+assert.throws(()=>M.makeTraining(cd,[fast.id,slow.id],'speed',1),/keeper level cap/);
+const cappedRace=M.makeRace(cd,[fast.id,slow.id],'meadow',()=>.5),beforeCoins=cappedState.coins;
+assert(M.completeRace(cappedState,cappedRace));assert.equal(fast.xp,29);assert.equal(slow.xp,29);assert.equal(cappedState.coins,beforeCoins+cappedRace.reward.coins);
+assert.equal(cappedRace.entries[0].earned.xp,0);
+assert.equal(M.feed(cd,fast,Date.now(),1),0);assert.equal(fast.xp,29);
+const legacyHigh=M.addPet(cd,M.founder('climber'));legacyHigh.xp=150;
+assert.equal(M.level(legacyHigh,1),1);assert.equal(M.grantXP(legacyHigh,50,1),0);assert.equal(legacyHigh.xp,150);
+for(let i=0;i<5;i++)completeBrainTask(cappedState);
+assert.equal(M.keeperCap(cappedState),2);assert.equal(M.level(legacyHigh,2),2);assert.equal(M.level(fast,2),1);
+const again=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));M.completeTraining(cappedState,again);assert.equal(fast.xp,39);assert.equal(M.level(fast,2),2);
+const migration=loadCreatureSave(JSON.parse(JSON.stringify(cappedState)));assert.equal(migration.critters.pets.find(p=>p.id===legacyHigh.id).xp,150);assert.equal(M.keeperCap(migration),2);
+console.log('PASS keeper level cap, synchronized partial XP & stats, capped racing/feeding, preserved legacy XP and unlocked higher levels.');

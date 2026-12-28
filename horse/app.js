@@ -10,9 +10,9 @@ import {GAMES, makeGame, playMove} from './games.js?v=02209';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
   poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02209';
 
-import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02306';
-import {friendCode,addFriend,completeBrainTask,brainLevel} from '../critters/player.js?v=02306';
-import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02306';
+import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02307';
+import {friendCode,addFriend,completeBrainTask,brainLevel} from '../critters/player.js?v=02307';
+import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02307';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
 const notice = document.querySelector('#notice');
@@ -132,12 +132,12 @@ function render() {
   });
   document.querySelector('#wallet').textContent = state.treats + ' treats · ' + state.coins + ' coins';
   document.body.classList.toggle('reduce-motion', !state.settings.motion);
-  critterUI.stop();
+  critterUI.stop(route);
   if(CRITTER_ROUTES.has(route)){app.innerHTML=critterUI.view(route,arg);critterUI.mount(route,arg);return;}
   switch (route) {
     case 'tasks': {
       const n=state.player.completed,level=brainLevel(state.player),progress=n%5;
-      app.innerHTML=tasksHome(state)+'<section class="panel brain-card"><div class="brain-heading"><span class="brain-bloom" aria-hidden="true">✿</span><div><h2>Brain garden · Lv '+level+'</h2><small>'+n+' tasks completed since the Racing Update</small></div></div><div class="brain-progress" role="progressbar" aria-label="Next brain garden level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+progress+'"><i style="width:'+(progress*20)+'%"></i></div><p class="detail">'+progress+' / 5 tasks toward your next bloom · +1 treat at each bloom. Progress never expires.</p></section>';
+      app.innerHTML=tasksHome(state)+'<section class="panel brain-card"><div class="brain-heading"><span class="brain-bloom" aria-hidden="true">✿</span><div><h2>Brain garden · Lv '+level+'</h2><small>'+n+' tasks completed since the Racing Update</small></div></div><div class="brain-progress" role="progressbar" aria-label="Next brain garden level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+progress+'"><i style="width:'+(progress*20)+'%"></i></div><p class="detail">'+progress+' / 5 tasks toward your next bloom · each bloom raises your creature level cap and earns +1 treat. Progress never expires.</p></section>';
       break;
     }
     case 'work': case 'personal':
@@ -164,7 +164,7 @@ function render() {
       break;
     }
     case 'updates':
-      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
+      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.7 · Creature Update</p><h2>Training montage</h2><p>The critters requested a five-second snack break between training rounds. We negotiated.</p><ul><li>Automatic training repeats after everyone finishes, with a countdown and pause button.</li><li>Your Brain garden keeper level determines the creature level cap. Earned XP is preserved; new XP and training stop at the cap.</li><li>Creatures can still race and receive care at the cap. Existing excess XP unlocks as you grow.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
       break;
     case 'settings':
       app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +

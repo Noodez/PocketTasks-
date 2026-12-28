@@ -142,3 +142,12 @@
 .brain-progress i{display:block;background:#619775;height:100%;border-radius:8px}
 .friend-entry{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1px solid var(--line);padding:.6rem 0}
 .friend-entry strong{overflow-wrap:anywhere}
+.keeper-cap{display:flex;flex-direction:column;gap:.25rem;padding:.7rem .8rem;background:#edf3e8;border:1px solid var(--line);border-radius:.7rem;margin:.5rem 0 .8rem}
+.keeper-cap small{font-size:.77rem;color:var(--muted)}
+.cap-note{font-size:.78rem;color:#856338}
+.training-auto-setting{display:flex;align-items:center;gap:.55rem;font-weight:650;margin:.75rem 0}
+.training-auto-setting input{accent-color:var(--accent);width:1.05rem;height:1.05rem}
+.auto-train{display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.65rem .7rem;border:1px solid var(--line);background:#edf3e8;border-radius:.8rem;margin:.65rem 0}
+.auto-train strong,.auto-train small{display:block}.auto-train small{color:var(--muted);font-size:.77rem;margin-top:.2rem}
+.auto-train button{flex-shrink:0;white-space:normal;max-width:48%;font-size:.75rem;padding:.45rem .55rem}
+.race-entry .earned-xp{flex:0 0 100%;text-align:right;font-size:.72rem;color:var(--muted)}

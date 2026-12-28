@@ -1,5 +1,5 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=02306';
-import {normalizePlayer} from './player.js?v=02306';
+import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=02307';
+import {normalizePlayer} from './player.js?v=02307';
 export {STORE};
 export function freshCreatureSave(){
  return {creatureUpdate:SCHEMA,version:6,treats:3,coins:0,tasks:[],lists:{work:['Shift','Closing'],personal:['Personal','Goals']},games:{},wins:0,ranks:{},settings:{name:'',motion:true,reminders:true},critters:defaultCritterData(),player:normalizePlayer()};

@@ -1,5 +1,5 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=02306';
-import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02306';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=02307';
+import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02307';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -18,15 +18,18 @@ const levelStats=p=>'<div class="critter-stats">'+Object.entries(stats(p)).map((
 const canvas=(id,cls='critter-preview',w=640,h=440)=>'<canvas id="'+id+'" class="'+cls+'" width="'+w+'" height="'+h+'" aria-label="Animated creature preview"></canvas>';
 const thumb=p=>'<canvas class="critter-thumb" width="320" height="220" data-thumb="'+esc(p.id)+'" aria-label="'+esc(p.name)+'"></canvas>';
 const rarityBadge=p=>p.coatRarity&&p.coatRarity!=='natural'?'<span class="coat-rarity '+esc(p.coatRarity)+'">✧ '+esc(COAT_RARITIES[p.coatRarity])+'</span>':'';
-const brief=p=>'<strong>'+esc(p.name)+'</strong>'+rarityBadge(p)+chips(p)+'<small>'+cap(p.stage)+' · Lv '+level(p)+'</small>';
+
 const panel=(s)=>'<section class="panel">'+s+'</section>';
 export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','course','results','hybrids','collection','breed-guide','critter','hatchery','wild','training','race']);
 export function createCritterUI({app,getState,save,render,open,tell}){
  const randomTestParent=()=>{const p=founder();let n=Math.random()<.65?1:1+Math.floor(Math.random()*5);const pool=[...TRAITS];p.traits=[];while(p.traits.length<n)p.traits.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);p.traits=TRAITS.filter(t=>p.traits.includes(t));Object.assign(p,randomCoat(p.traits));return p};
- let manualTest=false,expandedCoat='',wildLand=null;
+ let manualTest=false,expandedCoat='',wildLand=null,autoTraining=true;
+ const repeatDelay=5000,raceRoutes=new Set(['race','course','results']);
  let stop=[],thumbs=new Map(),motion='idle',parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow',raceSize=1,raceRoster=[],trainId='';
  const demo=TRAITS.map((t,i)=>({...founder(t,()=>.5),id:'demo-'+t,name:['Pip','Clover','Moss','Wren','River'][i],marking:'plain'}));
  const model=()=>getState().critters;
+ const capLevel=()=>keeperCap(getState()),level=p=>creatureLevel(p,capLevel());
+ const brief=p=>'<strong>'+esc(p.name)+'</strong>'+rarityBadge(p)+chips(p)+'<small>'+cap(p.stage)+' · Lv '+level(p)+'</small>';
  const pet=id=>model().pets.find(p=>p.id===id);
  const active=()=>pet(model().active)||model().pets[0];
  function track(p){thumbs.set(p.id,p);return thumb(p)}
@@ -41,7 +44,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function detail(p,d){
  if(!p)return herd(d);
  const full=p.lastFed&&Date.now()-p.lastFed<2*HOUR;
- return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+chips(p)+'<p class="detail">'+cap(p.stage)+' · Level '+level(p)+' · '+p.xp+' XP</p>'+(p.stage==='adult'?'': '<p>Next stage · '+timer(p.stageEnd)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+(p.stage==='adult'?'+5 XP':'Reduces growth timer by one hour · +5 XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+'<details><summary>Genes & family</summary><pre>'+esc(JSON.stringify({traits:p.traits,hue:p.hue,saturation:p.saturation,shade:p.shade,marking:p.marking,potential:p.potential,parents:p.parents,mutationRates:p.mutationRates,mutations:p.mutations},null,2))+'</pre></details>');
+ return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+chips(p)+'<p class="detail">'+cap(p.stage)+' · Level '+level(p)+' · '+Math.min(p.xp,xpCeiling(capLevel()))+' XP</p>'+ (xpRoom(p,capLevel())===0?'<p class="cap-note">Keeper level '+capLevel()+' cap reached. '+(p.xp>xpCeiling(capLevel())?'Previously earned XP is reserved until your keeper level rises. ':'')+'Complete tasks in your Brain garden to unlock higher levels.</p>':'')+(p.stage==='adult'?'': '<p>Next stage · '+timer(p.stageEnd)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+(p.stage==='adult'?'+ '+Math.min(5,xpRoom(p,capLevel()))+' XP':'Reduces growth timer by one hour · +'+Math.min(5,xpRoom(p,capLevel()))+' XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+'<details><summary>Genes & family</summary><pre>'+esc(JSON.stringify({traits:p.traits,hue:p.hue,saturation:p.saturation,shade:p.shade,marking:p.marking,potential:p.potential,parents:p.parents,mutationRates:p.mutationRates,mutations:p.mutations},null,2))+'</pre></details>');
  }
  function hatchery(d){
  const now=Date.now();return back()+'<h1>Hatchery</h1><p class="detail">'+d.eggs.length+' of 12 slots · Eggs incubate for 12 real-life hours.</p><div class="egg-grid">'+Array.from({length:SLOTS},(_,i)=>{const e=d.eggs[i],ready=e&&e.readyAt<=now;return '<div class="egg-slot'+(e?' occupied':'')+(e&&!ready?' incubating':'')+'">'+(e?eggArt(e.child.hue)+'<strong>Egg '+(i+1)+'</strong><small>'+timer(e.readyAt,'Ready to hatch')+'</small>'+button('hatch','Hatch',attr('id',e.id)+' data-hatch-at="'+e.readyAt+'"','secondary small',!ready):'<div class="egg-empty">+</div><span class="detail">Empty slot</span>')+'</div>'}).join('')+'</div><a class="button" href="#breed">Breed creatures</a>';
@@ -86,40 +89,76 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  const raceTime=ms=>(ms/1000).toFixed(2)+' s';
  const raceTitle=size=>RACE_FORMATS[size]+' race';
  
+ function canRepeat(session){
+ return !!session?.training&&session.entries.every(e=>model().party.includes(e.p.id)&&pet(e.p.id))&&session.entries.some(e=>canTrain(pet(e.p.id),capLevel()));
+ }
+ function beginTraining(ids,skill,repeat,round=1){
+ const next=makeTraining(model(),ids,skill,capLevel());next.autoRepeat=!!repeat;next.nextAt=0;next.round=round;race=next;open('race');
+ }
+ function nextTraining(session){
+ if(race!==session||!session.finished||!canRepeat(session))return false;
+ beginTraining(session.entries.map(e=>e.p.id),session.skill,session.autoRepeat,session.round+1);return true;
+ }
+ function autoText(session){
+ if(!canRepeat(session))return 'Keeper level cap reached · complete more tasks to unlock training.';
+ if(!session.autoRepeat)return 'Automatic training paused.';
+ if(!session.finished)return 'Next round starts after everyone finishes.';
+ return 'Next round in '+Math.max(0,Math.ceil((session.nextAt-Date.now())/1000))+'s';
+ }
+ function autoControls(session){
+ const able=canRepeat(session);
+ return '<div class="auto-train"><div><strong>Round '+session.round+'</strong><small id="auto-countdown" role="status">'+autoText(session)+'</small></div>'+button('auto-toggle',session.autoRepeat?'Pause auto-training':'Resume auto-training','id="auto-train-toggle" aria-pressed="'+session.autoRepeat+'"','secondary small',!able)+'</div>';
+ }
+ function refreshAuto(){
+ const session=race;if(!session?.training)return;
+ const label=document.getElementById('auto-countdown'),toggle=document.getElementById('auto-train-toggle');
+ if(!label||!toggle)return;label.textContent=autoText(session);toggle.textContent=session.autoRepeat?'Pause auto-training':'Resume auto-training';toggle.setAttribute('aria-pressed',String(session.autoRepeat));toggle.disabled=!canRepeat(session);
+ }
+ function tickAuto(){
+ const session=race;if(!session?.training||!raceRoutes.has(location.hash.slice(1).split('/')[0]))return;
+ if(session.finished&&session.autoRepeat&&!canRepeat(session)){session.autoRepeat=false;session.nextAt=0;}
+ if(session.finished&&session.autoRepeat&&session.nextAt&&Date.now()>=session.nextAt){nextTraining(session);return;}
+ refreshAuto();
+ }
  function training(d){
  const eligible=syncRaceRoster(d),party=d.party.map(pet).filter(Boolean);
  const p=party.find(q=>q.id===trainId)||party.find(q=>q.id===d.active)||party[0];
  if(trainId!=='all')trainId=p?.id||'';
  const group=trainId==='all',trainingPets=group?party:p?[p]:[],focusOptions=STATS.filter(k=>k!=='fly'||trainingPets.every(q=>q.traits.includes('flier')));
  if(!focusOptions.includes(raceFocus))raceFocus='speed';
- const ready=raceRoster.length===raceSize,sky=HABITATS[raceHabitat].domain==='Sky';
+ const ready=raceRoster.length===raceSize,sky=HABITATS[raceHabitat].domain==='Sky',trainReady=trainingPets.some(q=>canTrain(q,capLevel()));
  return back()+'<h1>Training & races</h1>'+
  panel('<h2>Race</h2><div class="race-formats" role="group" aria-label="Race format">'+Object.entries(RACE_FORMATS).map(([size,label])=>button('race-size',label+' · '+size,attr('size',size)+' aria-pressed="'+(raceSize===+size)+'"')).join('')+'</div>'+
  select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+
  '<div class="race-roster">'+Array.from({length:raceSize},(_,i)=>{const q=pet(raceRoster[i]),available=eligible.filter(p=>p.id===q?.id||!raceRoster.includes(p.id));return '<div class="race-roster-slot">'+select('racer-'+i,'Racer '+(i+1),[['','Choose a creature'],...available.map(x=>[x.id,x.name+' · '+display(x.traits)])],q?.id||'')+(q?chips(q)+'<small class="focus-readout">'+Math.round(concentration(q,raceSize*2)*100)+'% concentration</small>':'')+'</div>'}).join('')+'</div>'+
  '<p class="detail">'+(ready?(raceSize===1?'Race against one rival.':'Race against an equal-sized rival team. Lowest average finish time wins.'):(sky?'You need '+raceSize+' adult winged creature'+(raceSize===1?'':'s')+' in your party.':'You need '+raceSize+' adult creature'+(raceSize===1?'':'s')+' in your party.'))+'</p>'+
  button('race-start','Start '+raceTitle(raceSize).toLowerCase(),'','primary race-start',!ready))+
- panel('<h2>Training</h2>'+(!p?'Catch creatures first.<br><a href="#wild">Explore habitats</a>':
+ panel('<h2>Training</h2><div class="keeper-cap"><strong>Keeper level '+capLevel()+'</strong><small>Creature level limit '+capLevel()+' · <a href="#tasks">Grow your Brain garden</a></small></div>'+(!p?'Catch creatures first.<br><a href="#wild">Explore habitats</a>':
  select('train-creature','Train',[[ 'all','Whole party · '+party.length+' creatures'],...party.map(x=>[x.id,x.name+' · Lv '+level(x)])],trainId)+
  select('race-focus','Training focus',focusOptions.map(t=>[t,STAT_LABELS[t]]),raceFocus)+
- (group?'<p class="detail">Everyone practices together at a slower pace. Rewards are granted when the last creature finishes.</p><div class="training-party">'+trainingPets.map(q=>'<div class="training-member">'+track(q)+'<div><strong>'+esc(q.name)+'</strong><small>Lv '+level(q)+' · '+STAT_LABELS[raceFocus]+' '+stats(q)[raceFocus]+'</small><small>'+Math.round(concentration(q,trainingPets.length)*100)+'% concentration</small></div></div>').join('')+'</div>':track(p)+chips(p)+levelStats(p))+
+ (group?'<p class="detail">Everyone practices together at a slower pace. Rewards are granted when the last creature finishes.</p><div class="training-party">'+trainingPets.map(q=>'<div class="training-member">'+track(q)+'<div><strong>'+esc(q.name)+'</strong><small>Lv '+level(q)+' · '+STAT_LABELS[raceFocus]+' '+stats(q)[raceFocus]+'</small><small>'+Math.round(concentration(q,trainingPets.length)*100)+'% concentration</small>'+(canTrain(q,capLevel())?'':'<small class="cap-note">At level cap</small>')+'</div></div>').join('')+'</div>':track(p)+chips(p)+levelStats(p))+
  '<p class="detail">Focus helps creatures stay concentrated when others are nearby.</p>'+
- button('train','Start '+(group?'party':'individual')+' training','','primary race-start')));
+ '<label class="training-auto-setting"><input type="checkbox" data-critter-field="auto-training"'+(autoTraining?' checked':'')+'> Automatically repeat after 5 seconds</label>'+
+ (!trainReady?'<p class="cap-note">Level cap reached. Complete five tasks per keeper level to unlock more training.</p>':'')+
+ button('train','Start '+(group?'party':'individual')+' training','','primary race-start',!trainReady)));
  }
  function raceView(){
  if(!race)return training(model());
  const session=race,training=session.training,groups=training?['you']:['you','rival'],results=session.finished;
  const title=training?(session.size===1?'Individual training':'Party training')+' · '+STAT_LABELS[session.skill]:HABITATS[session.habitat].label+' · '+raceTitle(session.size);
  const resultTitle=training?'Training complete!':session.outcome==='win'?'You won!':session.outcome==='draw'?'A tie!':'Race complete';
+ const earned=session.entries.filter(e=>e.team==='you').reduce((a,e)=>({xp:a.xp+(e.earned?.xp||0),stat:a.stat+(e.earned?.stat||0)}),{xp:0,stat:0});
+ const fullReward=training&&session.entries.every(e=>e.earned?.xp===10&&e.earned?.stat===1);
  return back('training','Training & races')+'<h1>'+title+'</h1>'+
  '<section class="panel race-card"><div class="race-hud"><div><small>'+HABITATS[session.habitat].domain+' · '+HABITATS[session.habitat].label+'</small><strong id="race-status" role="status">'+(results?'Finished':'Get ready…')+'</strong></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:0)+'</strong></div></div>'+
  '<div class="race-legend"><span><i class="race-dot you"></i> '+(training?'Your trainees':'Your team')+'</span>'+(training?'':'<span><i class="race-dot rival"></i> Rivals</span>')+'</div>'+
- canvas('race','critter-race',720,raceCanvasHeight(session.entries.length))+
- (results?'<div class="race-result"><h2>'+resultTitle+'</h2>'+(training?'<p>Everyone earned +1 '+STAT_LABELS[session.skill]+' (up to cap) · +10 XP</p>':'<div class="race-summary"><div><small>Your '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.playerMs)+'</strong></div><div><small>Rival '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.rivalMs)+'</strong></div></div><p>+'+session.reward.xp+' XP per racer · +'+session.reward.coins+' coins</p>')+'</div>':'<div class="race-progress"><i id="race-progress-bar"></i></div><p class="detail race-caption">'+(training?'One shared session · everyone waits for the last finisher.':session.size===1?'First across the finish line wins.':'Team result is based on average finish time.')+'</p>')+
- groups.map(team=>'<section class="race-lineup"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>':'')+'</div>').join('')+'</section>').join('')+
- (results?'<a href="#training" class="button primary race-start">'+(training?'Train again':'Race again')+'</a>':'')+'</section>';
+ (training&&!results?autoControls(session):'')+canvas('race','critter-race',720,raceCanvasHeight(session.entries.length))+
+ (results?'<div class="race-result"><h2>'+resultTitle+'</h2>'+(training?(fullReward?'<p>Everyone earned +1 '+STAT_LABELS[session.skill]+' · +10 XP</p>':'<p>+'+earned.stat+' '+STAT_LABELS[session.skill]+' · +'+earned.xp+' XP total (level & stat caps applied)</p>'):'<div class="race-summary"><div><small>Your '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.playerMs)+'</strong></div><div><small>Rival '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.rivalMs)+'</strong></div></div><p>+'+earned.xp+' XP total · +'+session.reward.coins+' coins</p>')+'</div>':'<div class="race-progress"><i id="race-progress-bar"></i></div><p class="detail race-caption">'+(training?'One shared session · everyone waits for the last finisher.':session.size===1?'First across the finish line wins.':'Team result is based on average finish time.')+'</p>')+
+ (training&&results?autoControls(session):'')+groups.map(team=>'<section class="race-lineup"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>'+(e.team==='you'?'<small class="earned-xp">'+(training?'+'+(e.earned?.stat||0)+' '+STAT_LABELS[session.skill]+' · ':'')+'+'+(e.earned?.xp||0)+' XP</small>':''):'')+'</div>').join('')+'</section>').join('')+
+ (results?(training?button('next-training','Train again now','','primary race-start',!canRepeat(session))+'<a href="#training" class="button secondary race-start">Change training</a>':'<a href="#training" class="button primary race-start">Race again</a>'):'')+'</section>';
  }
  function stopAll(){for(const fn of stop)fn();stop=[]}
+ function stopForRoute(route){stopAll();if(route&&!raceRoutes.has(route)&&race?.training){race.autoRepeat=false;race.nextAt=0;}}
  function mount(route,arg){
  const d=model(),motionEnabled=getState().settings.motion!==false,options={motion:motionEnabled};
  const start=(id,p,opts)=>{const c=document.getElementById(id);if(c)stop.push(mountScene(c,p,{...options,...opts}));};
@@ -135,7 +174,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
    if(el)el.textContent=countdown>0?'Starting in '+countdown:completed+' / '+total+' finished'+(current.training&&completed>0&&completed<total?' · waiting':'');
    if(clock)clock.textContent=raceTime(elapsed);if(bar)bar.style.width=Math.min(100,elapsed/current.duration*100)+'%';
    },
-   done:()=>{if(race!==current||!(current.training?completeTraining(getState(),current):completeRace(getState(),current)))return;save();render()}});
+   done:()=>{if(race!==current||!(current.training?completeTraining(getState(),current):completeRace(getState(),current)))return;if(current.training){current.autoRepeat=current.autoRepeat&&canRepeat(current);current.nextAt=current.autoRepeat?Date.now()+repeatDelay:0;}save();render()}});
  }
  for(const c of app.querySelectorAll('[data-thumb]')){const p=thumbs.get(c.dataset.thumb);if(p)drawThumbnail(c,p).catch(()=>{})}
  }
@@ -161,7 +200,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  try{
  switch(a){
  case 'motion':motion=b.dataset.mode;break;
- case 'feed':if(!p||s.treats<1)throw Error('You need a treat.');feed(d,p);s.treats--;tell('Fed '+p.name);break;
+ case 'feed':if(!p||s.treats<1)throw Error('You need a treat.');const gained=feed(d,p,Date.now(),capLevel());s.treats--;tell('Fed '+p.name+(gained?' · +'+gained+' XP':' · level cap reached'));break;
  case 'party':if(!p)return;if(d.party.includes(p.id)){d.party=d.party.filter(id=>id!==p.id);if(d.active===p.id)d.active=d.party[0]||null}else{if(d.party.length>=PARTY)throw Error('Your party is full.');d.party.push(p.id);d.active??=p.id}break;
  case 'active':d.active=p.id;break;
  case 'release':if(!p||!confirm('Set '+p.name+' free?'))return;d.pets=d.pets.filter(x=>x!==p);d.party=d.party.filter(id=>id!==p.id);if(d.active===p.id)d.active=d.party[0]||null;save();return open('herd');
@@ -178,7 +217,9 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'random-all':testParents=[randomTestParent(),randomTestParent()];testChild=childOf(...testParents);flag=false;manualTest=false;break;
  case 'debug':debug=!debug;break;
  case 'flag':flag=true;d.flags.unshift({...testChild,stage:testStage,motion,at:Date.now()});d.flags=d.flags.slice(0,20);break;
- case 'train':{const ids=trainId==='all'?[...d.party]:[trainId||d.active].filter(Boolean);race=makeTraining(d,ids,raceFocus);return open('race')}
+ case 'train':{const ids=trainId==='all'?[...d.party]:[trainId||d.active].filter(Boolean);beginTraining(ids,raceFocus,autoTraining);return}
+ case 'auto-toggle':{if(!race?.training||!canRepeat(race))return;race.autoRepeat=!race.autoRepeat;race.nextAt=race.finished&&race.autoRepeat?Date.now()+repeatDelay:0;refreshAuto();return}
+ case 'next-training':{if(race?.training)nextTraining(race);return}
  case 'race-size':if(Object.hasOwn(RACE_FORMATS,b.dataset.size)){raceSize=+b.dataset.size;syncRaceRoster(d)}break;
  case 'race-start':{syncRaceRoster(d);if(raceRoster.length!==raceSize)throw Error('Choose '+raceSize+' eligible racers.');race=makeRace(d,raceRoster,raceHabitat);return open('race')}
  default:return;
@@ -197,11 +238,13 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  else if(k==='trait'){const t=TRAITS.filter(x=>x===v?el.checked:testChild.traits.includes(x));if(t.length){testChild={...testChild,traits:t,hue:traitHue(t)};flag=false;manualTest=true}if(!t.includes('flier')&&motion==='fly')motion='idle'}
  else if(k==='rename'){const p=pet(el.dataset.id);if(p&&v.trim())p.name=v.trim().slice(0,30)}
  else if(k==='train-creature')trainId=v;
+ else if(k==='auto-training')autoTraining=el.checked;
  else if(k.startsWith('racer-')){const i=Number(k.slice(6));if(v&&!raceRoster.includes(v)&&raceEligible(d,raceHabitat).some(p=>p.id===v))raceRoster[i]=v;syncRaceRoster(d)}
  else if(k==='race-focus')raceFocus=v;
  else if(k==='race-habitat')raceHabitat=v;
  save();render();
  }
  document.addEventListener('click',eventClick);document.addEventListener('change',eventChange);
- return {view,mount,stop:stopAll,tick(){if(document.hidden)return;const d=model();if(advance(d)){save();if(['stable','herd','critter','horse','breed'].includes(location.hash.slice(1).split('/')[0]))render()}document.querySelectorAll('[data-critter-until]').forEach(node=>{let until=+node.dataset.critterUntil;node.textContent=until<=Date.now()?node.dataset.readyLabel:formatTime(until-Date.now())});document.querySelectorAll('[data-feed-at]').forEach(node=>{node.disabled=+node.dataset.feedAt>Date.now()||getState().treats<1});document.querySelectorAll('[data-hatch-at]').forEach(node=>{if(+node.dataset.hatchAt<=Date.now()){node.disabled=false;node.closest('.egg-slot')?.classList.remove('incubating')}})}};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&race?.training){race.autoRepeat=false;race.nextAt=0;}else refreshAuto();});
+ return {view,mount,stop:stopForRoute,tick(){if(document.hidden)return;tickAuto();const d=model();if(advance(d)){save();if(['stable','herd','critter','horse','breed'].includes(location.hash.slice(1).split('/')[0]))render()}document.querySelectorAll('[data-critter-until]').forEach(node=>{let until=+node.dataset.critterUntil;node.textContent=until<=Date.now()?node.dataset.readyLabel:formatTime(until-Date.now())});document.querySelectorAll('[data-feed-at]').forEach(node=>{node.disabled=+node.dataset.feedAt>Date.now()||getState().treats<1});document.querySelectorAll('[data-hatch-at]').forEach(node=>{if(+node.dataset.hatchAt<=Date.now()){node.disabled=false;node.closest('.egg-slot')?.classList.remove('incubating')}})}};
 }
