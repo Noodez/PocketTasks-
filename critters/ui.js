@@ -1,5 +1,5 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS} from './model.js?v=02305';
-import {mountScene,drawThumbnail} from './scene.js?v=02305';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=02306';
+import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02306';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -17,13 +17,14 @@ const timer=(until,ready='Ready')=>'<span data-critter-until="'+until+'" data-re
 const levelStats=p=>'<div class="critter-stats">'+Object.entries(stats(p)).map(([k,v])=>'<div><span>'+STAT_LABELS[k]+'</span><strong>'+v+'</strong><div class="stat-track"><i style="width:'+Math.min(100,v/1.55)+'%"></i></div><small>Gene '+p.potential[k]+' · trained +'+p.training[k]+'</small></div>').join('')+'</div>';
 const canvas=(id,cls='critter-preview',w=640,h=440)=>'<canvas id="'+id+'" class="'+cls+'" width="'+w+'" height="'+h+'" aria-label="Animated creature preview"></canvas>';
 const thumb=p=>'<canvas class="critter-thumb" width="320" height="220" data-thumb="'+esc(p.id)+'" aria-label="'+esc(p.name)+'"></canvas>';
-const brief=p=>'<strong>'+esc(p.name)+'</strong>'+chips(p)+'<small>'+cap(p.stage)+' · Lv '+level(p)+'</small>';
+const rarityBadge=p=>p.coatRarity&&p.coatRarity!=='natural'?'<span class="coat-rarity '+esc(p.coatRarity)+'">✧ '+esc(COAT_RARITIES[p.coatRarity])+'</span>':'';
+const brief=p=>'<strong>'+esc(p.name)+'</strong>'+rarityBadge(p)+chips(p)+'<small>'+cap(p.stage)+' · Lv '+level(p)+'</small>';
 const panel=(s)=>'<section class="panel">'+s+'</section>';
 export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','course','results','hybrids','collection','breed-guide','critter','hatchery','wild','training','race']);
 export function createCritterUI({app,getState,save,render,open,tell}){
  const randomTestParent=()=>{const p=founder();let n=Math.random()<.65?1:1+Math.floor(Math.random()*5);const pool=[...TRAITS];p.traits=[];while(p.traits.length<n)p.traits.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);p.traits=TRAITS.filter(t=>p.traits.includes(t));Object.assign(p,randomCoat(p.traits));return p};
- let manualTest=false,expandedCoat='';
- let stop=[],thumbs=new Map(),motion='idle',parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow';
+ let manualTest=false,expandedCoat='',wildLand=null;
+ let stop=[],thumbs=new Map(),motion='idle',parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow',raceSize=1,raceRoster=[],trainId='';
  const demo=TRAITS.map((t,i)=>({...founder(t,()=>.5),id:'demo-'+t,name:['Pip','Clover','Moss','Wren','River'][i],marking:'plain'}));
  const model=()=>getState().critters;
  const pet=id=>model().pets.find(p=>p.id===id);
@@ -40,7 +41,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function detail(p,d){
  if(!p)return herd(d);
  const full=p.lastFed&&Date.now()-p.lastFed<2*HOUR;
- return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+chips(p)+'<p class="detail">'+cap(p.stage)+' · Level '+level(p)+' · '+p.xp+' XP</p>'+(p.stage==='adult'?'': '<p>Next stage · '+timer(p.stageEnd)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+(p.stage==='adult'?'+5 XP':'Reduces growth timer by one hour · +5 XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+'<details><summary>Genes & family</summary><pre>'+esc(JSON.stringify({traits:p.traits,hue:p.hue,saturation:p.saturation,shade:p.shade,marking:p.marking,potential:p.potential,parents:p.parents,mutationRates:p.mutationRates,mutations:p.mutations},null,2))+'</pre></details>');
+ return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+chips(p)+'<p class="detail">'+cap(p.stage)+' · Level '+level(p)+' · '+p.xp+' XP</p>'+(p.stage==='adult'?'': '<p>Next stage · '+timer(p.stageEnd)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+(p.stage==='adult'?'+5 XP':'Reduces growth timer by one hour · +5 XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+'<details><summary>Genes & family</summary><pre>'+esc(JSON.stringify({traits:p.traits,hue:p.hue,saturation:p.saturation,shade:p.shade,marking:p.marking,potential:p.potential,parents:p.parents,mutationRates:p.mutationRates,mutations:p.mutations},null,2))+'</pre></details>');
  }
  function hatchery(d){
  const now=Date.now();return back()+'<h1>Hatchery</h1><p class="detail">'+d.eggs.length+' of 12 slots · Eggs incubate for 12 real-life hours.</p><div class="egg-grid">'+Array.from({length:SLOTS},(_,i)=>{const e=d.eggs[i],ready=e&&e.readyAt<=now;return '<div class="egg-slot'+(e?' occupied':'')+(e&&!ready?' incubating':'')+'">'+(e?eggArt(e.child.hue)+'<strong>Egg '+(i+1)+'</strong><small>'+timer(e.readyAt,'Ready to hatch')+'</small>'+button('hatch','Hatch',attr('id',e.id)+' data-hatch-at="'+e.readyAt+'"','secondary small',!ready):'<div class="egg-empty">+</div><span class="detail">Empty slot</span>')+'</div>'}).join('')+'</div><a class="button" href="#breed">Breed creatures</a>';
@@ -50,7 +51,12 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  const a=pet(parents[0]),b=pet(parents[1]),valid=a&&b&&a.id!==b.id;
  return back()+'<h1>Breeding</h1>'+panel('<p class="detail">Choose two unrelated adults. Their offspring inherits traits, coat genes and stat potential.</p><div class="founder-grid">'+[a,b].map((p,i)=>'<div>'+select('parent'+i,'Parent '+(i+1),[['','Choose a creature'],...adults.map(x=>[x.id,x.name+' · '+display(x.traits)])],parents[i])+(p?track(p)+chips(p):'')+'</div>').join('')+'</div>'+(valid?'<p>Possible specialties: '+display(TRAITS.filter(t=>a.traits.includes(t)||b.traits.includes(t)))+'</p>':'')+button('breed','Create egg · '+d.eggs.length+'/12','','primary',!valid||d.eggs.length>=SLOTS)+'<small class="detail">50/50 parent trait-count inheritance; a rare 1% chance of an additional shared-family specialty when possible. Different pure founders can produce a dual-specialty offspring.</small>');
  }
- function explore(d){if(!wild.length)wild=Array.from({length:3},()=>founder(HABITATS[d.habitat].types[Math.floor(Math.random()*HABITATS[d.habitat].types.length)]));return back()+'<h1>Explore</h1>'+panel(select('wild-habitat','Location',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),d.habitat)+canvas('wild','critter-habitat',800,360)+button('wild-reroll','Visit again'))+'<div class="creature-grid">'+wild.map(p=>'<div class="creature-card">'+track(p)+brief(p)+button('catch','Offer 1 treat',attr('id',p.id),'secondary small',getState().treats<1)+'</div>').join('')+'</div>'}
+ function explore(d){
+ const lands=Object.keys(HABITATS),n=lands.indexOf(d.habitat),h=HABITATS[d.habitat];
+ if(wildLand!==d.habitat||wildLand===null){wildLand=d.habitat;wild=Array.from({length:Math.random()<.5?1:2},()=>wildFounder(h.types[Math.floor(Math.random()*h.types.length)]));}
+ return back()+'<h1>Explore</h1>'+panel('<div class="land-header"><strong>'+h.label+'</strong><small>'+h.domain+' · '+(n+1)+' / '+lands.length+' habitats</small></div>'+canvas('wild','critter-habitat',800,360)+'<div class="land-navigation">'+button('wild-prev','‹ Previous land')+button('wild-next','Next land ›')+'</div>'+button('wild-reroll','Visit again','','secondary race-start'))+
+ '<div class="creature-grid">'+(wild.length?wild.map(p=>'<div class="creature-card">'+track(p)+brief(p)+button('catch','Offer 1 treat',attr('id',p.id),'secondary small',getState().treats<1)+'</div>').join(''):'<p class="detail">The wild creatures have gone home with you. Visit another habitat to explore.</p>')+'</div>';
+ }
  const coatOptions=MARKINGS.map(m=>[m,MARKING_LABELS[m]]);
  const coatControls=(p,prefix)=>'<details class="coat-details"'+(expandedCoat===prefix?' open':'')+'><summary>Coat · '+esc(MARKING_LABELS[p.marking]||'Solid')+'</summary>'+select(prefix+'-marking','Pattern',coatOptions,p.marking)+
  '<label>Hue <input type="range" min="0" max="359" step="1" data-critter-field="'+prefix+'-hue" value="'+Math.min(359,Math.round(p.hue))+'"></label>'+
@@ -70,10 +76,49 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  (flag?'<textarea aria-label="Hybrid variables" readonly rows="10">'+esc(JSON.stringify({offspring:{...testChild,stage:testStage,motion},parents:testParents},null,2))+'</textarea>':'')+levelStats({...testChild,stage:testStage}));
  }
  function collection(d){return back('utilities','Utilities')+'<h1>Collection</h1><p class="detail">'+d.discovered.length+' / 31 specialty combinations discovered</p><div class="creature-grid">'+Array.from({length:31},(_,n)=>{const ts=TRAITS.filter((_,i)=>(n+1)&(1<<i)),found=d.discovered.includes(specialtyKey(ts)),p={...demo[0],id:'collection-'+(n+1),traits:ts,hue:traitHue(ts)};return '<div class="creature-card '+(found?'':'undiscovered')+'">'+(found?track(p):'<div class="unknown-creature">?</div>')+chips(p)+'<small>'+(found?'Discovered':'Not discovered')+'</small></div>'}).join('')+'</div>'+panel('<h2>Founder specialties</h2>'+TRAITS.map(t=>'<p><strong>'+TYPES[t].label+'</strong> · '+TYPES[t].part+'<br>'+TYPES[t].benefit+' / '+TYPES[t].drawback+'</p>').join(''))}
- function training(d){
- const p=active();return back()+'<h1>Training & races</h1>'+(!p?panel('Catch creatures first.<br><a href="#wild">Explore habitats</a>'):panel('<h2>'+esc(p.name)+'</h2>'+track(p)+chips(p)+levelStats(p)+select('race-focus','Training focus',STATS.filter(t=>t!=='fly'||p.traits.includes('flier')).map(t=>[t,STAT_LABELS[t]]),raceFocus)+button('train','Practice · +1 '+STAT_LABELS[raceFocus])+'<h2>Race terrain</h2>'+select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+button('race-start','Start race','','primary',p.stage!=='adult'||(HABITATS[raceHabitat].domain==='Sky'&&!p.traits.includes('flier')))+'<small class="detail">Adults race. Wings are required for sky courses. Race stats use each terrain’s specialty, speed and endurance.</small>'));
+ function syncRaceRoster(d){
+ const eligible=raceEligible(d,raceHabitat),validIds=new Set(eligible.map(p=>p.id));
+ raceRoster=[...new Set(raceRoster.filter(id=>validIds.has(id)))].slice(0,raceSize);
+ const preferred=[...eligible].sort((a,b)=>Number(b.id===d.active)-Number(a.id===d.active));
+ for(const p of preferred)if(raceRoster.length<raceSize&&!raceRoster.includes(p.id))raceRoster.push(p.id);
+ return eligible;
  }
- function raceView(){if(!race)return training(model());return back('training','Training & races')+'<h1>'+HABITATS[race.habitat].label+' race</h1>'+panel(canvas('race','critter-race',800,320)+'<div class="row spread"><strong>'+esc(race.p.name)+' (you)</strong><strong>'+esc(race.opponent.name)+'</strong></div>'+(race.finished?'<h2>'+ (race.win?'You won!':'Race complete')+'</h2><p>+'+(race.win?30:15)+' XP · +'+(race.win?8:3)+' coins</p><a href="#training" class="button">Train again</a>':'<p class="detail">Race in progress…</p>'))}
+ const raceTime=ms=>(ms/1000).toFixed(2)+' s';
+ const raceTitle=size=>RACE_FORMATS[size]+' race';
+ 
+ function training(d){
+ const eligible=syncRaceRoster(d),party=d.party.map(pet).filter(Boolean);
+ const p=party.find(q=>q.id===trainId)||party.find(q=>q.id===d.active)||party[0];
+ if(trainId!=='all')trainId=p?.id||'';
+ const group=trainId==='all',trainingPets=group?party:p?[p]:[],focusOptions=STATS.filter(k=>k!=='fly'||trainingPets.every(q=>q.traits.includes('flier')));
+ if(!focusOptions.includes(raceFocus))raceFocus='speed';
+ const ready=raceRoster.length===raceSize,sky=HABITATS[raceHabitat].domain==='Sky';
+ return back()+'<h1>Training & races</h1>'+
+ panel('<h2>Race</h2><div class="race-formats" role="group" aria-label="Race format">'+Object.entries(RACE_FORMATS).map(([size,label])=>button('race-size',label+' · '+size,attr('size',size)+' aria-pressed="'+(raceSize===+size)+'"')).join('')+'</div>'+
+ select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+
+ '<div class="race-roster">'+Array.from({length:raceSize},(_,i)=>{const q=pet(raceRoster[i]),available=eligible.filter(p=>p.id===q?.id||!raceRoster.includes(p.id));return '<div class="race-roster-slot">'+select('racer-'+i,'Racer '+(i+1),[['','Choose a creature'],...available.map(x=>[x.id,x.name+' · '+display(x.traits)])],q?.id||'')+(q?chips(q)+'<small class="focus-readout">'+Math.round(concentration(q,raceSize*2)*100)+'% concentration</small>':'')+'</div>'}).join('')+'</div>'+
+ '<p class="detail">'+(ready?(raceSize===1?'Race against one rival.':'Race against an equal-sized rival team. Lowest average finish time wins.'):(sky?'You need '+raceSize+' adult winged creature'+(raceSize===1?'':'s')+' in your party.':'You need '+raceSize+' adult creature'+(raceSize===1?'':'s')+' in your party.'))+'</p>'+
+ button('race-start','Start '+raceTitle(raceSize).toLowerCase(),'','primary race-start',!ready))+
+ panel('<h2>Training</h2>'+(!p?'Catch creatures first.<br><a href="#wild">Explore habitats</a>':
+ select('train-creature','Train',[[ 'all','Whole party · '+party.length+' creatures'],...party.map(x=>[x.id,x.name+' · Lv '+level(x)])],trainId)+
+ select('race-focus','Training focus',focusOptions.map(t=>[t,STAT_LABELS[t]]),raceFocus)+
+ (group?'<p class="detail">Everyone practices together at a slower pace. Rewards are granted when the last creature finishes.</p><div class="training-party">'+trainingPets.map(q=>'<div class="training-member">'+track(q)+'<div><strong>'+esc(q.name)+'</strong><small>Lv '+level(q)+' · '+STAT_LABELS[raceFocus]+' '+stats(q)[raceFocus]+'</small><small>'+Math.round(concentration(q,trainingPets.length)*100)+'% concentration</small></div></div>').join('')+'</div>':track(p)+chips(p)+levelStats(p))+
+ '<p class="detail">Focus helps creatures stay concentrated when others are nearby.</p>'+
+ button('train','Start '+(group?'party':'individual')+' training','','primary race-start')));
+ }
+ function raceView(){
+ if(!race)return training(model());
+ const session=race,training=session.training,groups=training?['you']:['you','rival'],results=session.finished;
+ const title=training?(session.size===1?'Individual training':'Party training')+' · '+STAT_LABELS[session.skill]:HABITATS[session.habitat].label+' · '+raceTitle(session.size);
+ const resultTitle=training?'Training complete!':session.outcome==='win'?'You won!':session.outcome==='draw'?'A tie!':'Race complete';
+ return back('training','Training & races')+'<h1>'+title+'</h1>'+
+ '<section class="panel race-card"><div class="race-hud"><div><small>'+HABITATS[session.habitat].domain+' · '+HABITATS[session.habitat].label+'</small><strong id="race-status" role="status">'+(results?'Finished':'Get ready…')+'</strong></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:0)+'</strong></div></div>'+
+ '<div class="race-legend"><span><i class="race-dot you"></i> '+(training?'Your trainees':'Your team')+'</span>'+(training?'':'<span><i class="race-dot rival"></i> Rivals</span>')+'</div>'+
+ canvas('race','critter-race',720,raceCanvasHeight(session.entries.length))+
+ (results?'<div class="race-result"><h2>'+resultTitle+'</h2>'+(training?'<p>Everyone earned +1 '+STAT_LABELS[session.skill]+' (up to cap) · +10 XP</p>':'<div class="race-summary"><div><small>Your '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.playerMs)+'</strong></div><div><small>Rival '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.rivalMs)+'</strong></div></div><p>+'+session.reward.xp+' XP per racer · +'+session.reward.coins+' coins</p>')+'</div>':'<div class="race-progress"><i id="race-progress-bar"></i></div><p class="detail race-caption">'+(training?'One shared session · everyone waits for the last finisher.':session.size===1?'First across the finish line wins.':'Team result is based on average finish time.')+'</p>')+
+ groups.map(team=>'<section class="race-lineup"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>':'')+'</div>').join('')+'</section>').join('')+
+ (results?'<a href="#training" class="button primary race-start">'+(training?'Train again':'Race again')+'</a>':'')+'</section>';
+ }
  function stopAll(){for(const fn of stop)fn();stop=[]}
  function mount(route,arg){
  const d=model(),motionEnabled=getState().settings.motion!==false,options={motion:motionEnabled};
@@ -83,8 +128,14 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  if(route==='critter'||route==='horse'){const p=pet(arg);if(p)start('detail',[p],{mode:motion});}
  if(route==='hybrids')start('hybrid',[{...testChild,stage:testStage}],{mode:motion,debug});
  if(route==='race'||route==='course'||route==='results')if(race){
- if(race.finished){start('race',[race.p,race.opponent],{kind:'race',habitat:race.habitat,motion:false,duration:1,speeds:race.speeds,raceMode:HABITATS[race.habitat].domain==='Sky'?'fly':HABITATS[race.habitat].domain==='Sea'?'swim':'run'})}
- else start('race',[race.p,race.opponent],{kind:'race',habitat:race.habitat,duration:9000,speeds:race.speeds,raceMode:HABITATS[race.habitat].domain==='Sky'?'fly':HABITATS[race.habitat].domain==='Sea'?'swim':'run',done:()=>{if(!race||race.finished)return;race.finished=true;race.p.xp+=race.win?30:15;getState().coins+=race.win?8:3;if(race.win)d.raceWins++;save();render()}})
+ const current=race,h=HABITATS[current.habitat];
+ start('race',current.entries.map(e=>e.p),{kind:'race',habitat:current.habitat,raceEntries:current.entries,finished:current.finished,duration:current.duration,training:!!current.training,raceMode:h.domain==='Sky'?'fly':h.domain==='Sea'?'swim':'run',
+   progress:(completed,total,elapsed,countdown)=>{
+   const el=document.getElementById('race-status'),clock=document.getElementById('race-clock'),bar=document.getElementById('race-progress-bar');
+   if(el)el.textContent=countdown>0?'Starting in '+countdown:completed+' / '+total+' finished'+(current.training&&completed>0&&completed<total?' · waiting':'');
+   if(clock)clock.textContent=raceTime(elapsed);if(bar)bar.style.width=Math.min(100,elapsed/current.duration*100)+'%';
+   },
+   done:()=>{if(race!==current||!(current.training?completeTraining(getState(),current):completeRace(getState(),current)))return;save();render()}});
  }
  for(const c of app.querySelectorAll('[data-thumb]')){const p=thumbs.get(c.dataset.thumb);if(p)drawThumbnail(c,p).catch(()=>{})}
  }
@@ -116,7 +167,8 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'release':if(!p||!confirm('Set '+p.name+' free?'))return;d.pets=d.pets.filter(x=>x!==p);d.party=d.party.filter(id=>id!==p.id);if(d.active===p.id)d.active=d.party[0]||null;save();return open('herd');
  case 'breed':breedEgg(d,pet(parents[0]),pet(parents[1]));save();tell('Egg placed in the hatchery.');return open('hatchery');
  case 'hatch':{const h=hatch(d,b.dataset.id);save();tell(h.name+' hatched!');return open('critter/'+h.id)}
- case 'wild-reroll':wild=[];break;
+ case 'wild-reroll':wildLand=null;wild=[];break;
+ case 'wild-prev':case 'wild-next':{const lands=Object.keys(HABITATS),i=lands.indexOf(d.habitat),step=a==='wild-prev'?-1:1;d.habitat=lands[(i+step+lands.length)%lands.length];wildLand=null;wild=[];break}
  case 'catch':{const f=wild.find(x=>x.id===b.dataset.id);if(!f||s.treats<1)throw Error('You need a treat.');s.treats--;addPet(d,f);d.adopted=true;wild=wild.filter(x=>x!==f);tell(f.name+' joined your collection.');break}
  case 'test-parent-toggle':{const i=+b.dataset.index,t=b.dataset.trait,q=testParents[i],ts=TRAITS.filter(x=>x===t?!q.traits.includes(x):q.traits.includes(x));if(ts.length){q.traits=ts;Object.assign(q,randomCoat(ts));testChild=childOf(...testParents);flag=false;manualTest=false}break}
  case 'test-offspring-toggle':{const t=b.dataset.trait,ts=TRAITS.filter(x=>x===t?!testChild.traits.includes(x):testChild.traits.includes(x));if(ts.length){testChild={...testChild,traits:ts};flag=false;manualTest=true}break}
@@ -126,8 +178,9 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'random-all':testParents=[randomTestParent(),randomTestParent()];testChild=childOf(...testParents);flag=false;manualTest=false;break;
  case 'debug':debug=!debug;break;
  case 'flag':flag=true;d.flags.unshift({...testChild,stage:testStage,motion,at:Date.now()});d.flags=d.flags.slice(0,20);break;
- case 'train':{const q=active();if(!q)return;train(q,raceFocus);tell('+1 '+STAT_LABELS[raceFocus]+' · +10 XP');break}
- case 'race-start':{const q=active();if(!q||q.stage!=='adult')return;const h=HABITATS[raceHabitat];if(h.domain==='Sky'&&!q.traits.includes('flier'))return;const opp=founder(h.types[0]);const score=x=>{const st=stats(x);return st[h.stat]*.62+st.speed*.15+st.endurance*.23};const relative=Math.min(1.5,Math.max(.72,score(q)/Math.max(1,score(opp))));race={p:q,opponent:opp,habitat:raceHabitat,win:relative>=1,speeds:[1,relative],finished:false};return open('race')}
+ case 'train':{const ids=trainId==='all'?[...d.party]:[trainId||d.active].filter(Boolean);race=makeTraining(d,ids,raceFocus);return open('race')}
+ case 'race-size':if(Object.hasOwn(RACE_FORMATS,b.dataset.size)){raceSize=+b.dataset.size;syncRaceRoster(d)}break;
+ case 'race-start':{syncRaceRoster(d);if(raceRoster.length!==raceSize)throw Error('Choose '+raceSize+' eligible racers.');race=makeRace(d,raceRoster,raceHabitat);return open('race')}
  default:return;
  }
  save();render();
@@ -135,7 +188,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  }
  function eventChange(e){
  const el=e.target,k=el.dataset.critterField;if(!k)return;const d=model(),v=el.value;
- if(k==='habitat'||k==='wild-habitat'){d.habitat=v;wild=[]}
+ if(k==='habitat'||k==='wild-habitat'){d.habitat=v;wildLand=null;wild=[]}
  else if(k.startsWith('parent'))parents[+k.slice(-1)]=v;
  else if(k.startsWith('test-parent-trait')){const i=+k.slice(-1),q=testParents[i],t=TRAITS.filter(x=>x===v?el.checked:q.traits.includes(x));if(t.length){q.traits=t;q.hue=traitHue(t);testChild=childOf(...testParents);flag=false;manualTest=false}}
  else if(k.startsWith('test-parent')){if(v==='mixed')return;testParents[+k.slice(-1)]=founder(v);testChild=childOf(...testParents);flag=false;manualTest=false}
@@ -143,6 +196,8 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  else if(k==='test-stage')testStage=v;
  else if(k==='trait'){const t=TRAITS.filter(x=>x===v?el.checked:testChild.traits.includes(x));if(t.length){testChild={...testChild,traits:t,hue:traitHue(t)};flag=false;manualTest=true}if(!t.includes('flier')&&motion==='fly')motion='idle'}
  else if(k==='rename'){const p=pet(el.dataset.id);if(p&&v.trim())p.name=v.trim().slice(0,30)}
+ else if(k==='train-creature')trainId=v;
+ else if(k.startsWith('racer-')){const i=Number(k.slice(6));if(v&&!raceRoster.includes(v)&&raceEligible(d,raceHabitat).some(p=>p.id===v))raceRoster[i]=v;syncRaceRoster(d)}
  else if(k==='race-focus')raceFocus=v;
  else if(k==='race-habitat')raceHabitat=v;
  save();render();

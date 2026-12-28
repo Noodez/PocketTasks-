@@ -21,3 +21,45 @@ for(const t of M.TRAITS)for(let i=0;i<300;i++){
  assert(delta<=22.0001);assert(M.MARKINGS.includes(h.marking));assert(h.saturation>=.30&&h.saturation<=.83);assert(h.shade>=-.20&&h.shade<=.22);
 }
 const legacy=structuredClone(a);delete legacy.shade;delete legacy.saturation;legacy.marking='socks';const migrated=M.normalizeData({pets:[legacy]});assert.equal(migrated.pets[0].shade,0);assert.equal(migrated.pets[0].saturation,.52);assert.equal(migrated.pets[0].marking,'socks');console.log('PASS 1,500 coat inheritance trials and legacy color defaults.');
+
+const raceState=freshCreatureSave();
+const roster=['runner','climber','swimmer','flier','jumper','flier'].map(t=>M.addPet(raceState.critters,M.founder(t,()=>.5)));
+const rc=raceState.critters;
+for(const count of [1,2,3]){
+ const contestants=roster.slice(0,count),ids=contestants.map(p=>p.id);
+ const race=M.makeRace(rc,ids,'meadow',()=>.5);
+ assert.equal(race.entries.filter(e=>e.team==='you').length,count);assert.equal(race.entries.filter(e=>e.team==='rival').length,count);
+ assert(race.entries.every(e=>e.finishMs>0&&Number.isFinite(e.finishMs)));
+ assert.equal(race.duration,Math.max(...race.entries.map(e=>e.finishMs)));
+ assert.equal(race.playerMs,M.raceMean(race.entries.filter(e=>e.team==='you')));
+ const before=roster.map(e=>e.xp),coins=raceState.coins;
+ assert(M.completeRace(raceState,race));assert(!M.completeRace(raceState,race));assert.equal(raceState.coins,coins+race.reward.coins);
+ for(let i=0;i<roster.length;i++)assert.equal(roster[i].xp,before[i]+(i<count?race.reward.xp:0));
+}
+assert.throws(()=>M.makeRace(rc,[roster[0].id,roster[0].id],'meadow'));
+assert.throws(()=>M.makeRace(rc,roster.slice(0,4).map(p=>p.id),'meadow'));
+assert.throws(()=>M.makeRace(rc,[roster[0].id],'sky'));
+assert(M.makeRace(rc,[roster[3].id,roster[5].id],'sky').entries.every(e=>e.p.traits.includes('flier')));
+assert(M.makeRace(rc,[roster[2].id],'lake').entries.every(e=>Number.isFinite(e.finishMs)));
+const trainee=roster[0],single=M.makeTraining(rc,[trainee.id],'speed'),team=M.makeTraining(rc,roster.map(p=>p.id),'speed');
+assert(team.entries[0].finishMs>single.entries[0].finishMs);
+assert.equal(team.duration,Math.max(...team.entries.map(e=>e.finishMs)));
+const before=roster.map(p=>({xp:p.xp,stat:p.training.speed}));
+assert(roster.every((p,i)=>p.xp===before[i].xp)); // creating the session awards nothing.
+assert(M.completeTraining(raceState,team));assert(!M.completeTraining(raceState,team));
+for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+10);assert.equal(roster[i].training.speed,before[i].stat+1)}
+assert.throws(()=>M.makeTraining(rc,roster.map(p=>p.id),'fly'));
+assert.equal(M.concentration(trainee,1),1);assert(M.concentration(trainee,6)<M.concentration(trainee,2));
+const prior=trainee.potential.focus;trainee.potential.focus=120;const highFocus=M.concentration(trainee,6);trainee.potential.focus=20;assert(highFocus>M.concentration(trainee,6));trainee.potential.focus=prior;
+const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,1);
+const focusLegacy=structuredClone(trainee);delete focusLegacy.potential.focus;delete focusLegacy.training.focus;delete focusLegacy.mutationRates.focus;
+const focusRestored=M.normalizeData({pets:[focusLegacy]}).pets[0];assert.equal(focusRestored.potential.focus,50);assert.equal(focusRestored.training.focus,0);assert(Number.isFinite(M.stats(focusRestored).focus));
+let rare=0;for(let i=0;i<2000;i++){const p=M.wildFounder('runner');assert(Object.hasOwn(M.COAT_RARITIES,p.coatRarity));if(p.coatRarity!=='natural')rare++;}
+assert(rare>55&&rare<190);
+const golden=M.wildFounder('runner',()=>0);assert.equal(golden.coatRarity,'gold');assert.equal(M.childOf(golden,M.founder('runner'),()=>0,{mutate:false}).coatRarity,'gold');
+const {normalizePlayer,friendCode,addFriend,completeBrainTask,brainLevel}=await import('./player.js');
+const player=normalizePlayer(),other=normalizePlayer(),code=friendCode(other,'Étoile ✦');assert.equal(addFriend(player,code).name,'Étoile ✦');addFriend(player,code);assert.equal(player.friends.length,1);
+assert.throws(()=>addFriend(player,friendCode(player,'Me')));assert.throws(()=>addFriend(player,'garbage'));
+const oldTreats=raceState.treats;for(let i=0;i<5;i++)completeBrainTask(raceState);assert.equal(brainLevel(raceState.player),2);assert.equal(raceState.treats,oldTreats+1);
+const backup=loadCreatureSave(JSON.parse(JSON.stringify(raceState)));assert.equal(backup.player.id,raceState.player.id);assert.equal(backup.player.completed,5);
+console.log('PASS solo/duo/trio races, matching rivals, sky eligibility, payout once, whole party training barrier, focus, older saves, rare coats, local friend cards and Brain garden.');

@@ -1,10 +1,11 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=02305';
+import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=02306';
+import {normalizePlayer} from './player.js?v=02306';
 export {STORE};
 export function freshCreatureSave(){
- return {creatureUpdate:SCHEMA,version:6,treats:3,coins:0,tasks:[],lists:{work:['Shift','Closing'],personal:['Personal','Goals']},games:{},wins:0,ranks:{},settings:{name:'',motion:true,reminders:true},critters:defaultCritterData()};
+ return {creatureUpdate:SCHEMA,version:6,treats:3,coins:0,tasks:[],lists:{work:['Shift','Closing'],personal:['Personal','Goals']},games:{},wins:0,ranks:{},settings:{name:'',motion:true,reminders:true},critters:defaultCritterData(),player:normalizePlayer()};
 }
 export function loadCreatureSave(raw){
  if(!raw||raw.creatureUpdate!==SCHEMA||!raw.critters)throw Error('This backup predates the Creature Update or is not a valid creature save.');
  if(!Array.isArray(raw.tasks)||!raw.tasks.every(t=>t&&typeof t.id==='string'&&typeof t.title==='string'&&['work','personal'].includes(t.group)&&Array.isArray(t.steps)&&Array.isArray(t.weekdays)&&t.progress&&typeof t.progress==='object')||!Array.isArray(raw.lists?.work)||!Array.isArray(raw.lists?.personal)||!raw.games||!raw.settings||![raw.treats,raw.coins].every(x=>Number.isFinite(x)&&x>=0))throw Error('This backup has incomplete progress records.');
- return {...freshCreatureSave(),...raw,settings:{...freshCreatureSave().settings,...raw.settings},critters:normalizeData(raw.critters)};
+ return {...freshCreatureSave(),...raw,settings:{...freshCreatureSave().settings,...raw.settings},critters:normalizeData(raw.critters),player:normalizePlayer(raw.player)};
 }

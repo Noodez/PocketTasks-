@@ -10,8 +10,9 @@ import {GAMES, makeGame, playMove} from './games.js?v=02209';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
   poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02209';
 
-import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02305';
-import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02305';
+import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02306';
+import {friendCode,addFriend,completeBrainTask,brainLevel} from '../critters/player.js?v=02306';
+import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02306';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
 const notice = document.querySelector('#notice');
@@ -24,6 +25,7 @@ try {
   state = freshCreatureSave();
   loadIssue = 'This browser has unreadable creature data. Import a Creature Update backup to restore it.';
 }
+if(!loadIssue)try{localStorage.setItem(STORE,JSON.stringify(state))}catch{}
 const critterUI = createCritterUI({app,getState:()=>state,save,render,open:route=>open(route),tell});
 const homeRoutes = ['tasks','stable','utilities'];
 let groupList = {work:'', personal:''};
@@ -123,7 +125,7 @@ function hybridView(){
 function render() {
   const [route,arg] = page();
   const section = ['tasks','work','personal','rewards'].includes(route) ? 'tasks' :
-    ['utilities','settings','collection','breed-guide','save'].includes(route) ? 'utilities' : 'stable';
+    ['utilities','settings','collection','breed-guide','save','updates','players'].includes(route) ? 'utilities' : 'stable';
   dock.querySelectorAll('a').forEach(a => {
     if (a.hash === '#' + section) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
@@ -133,7 +135,11 @@ function render() {
   critterUI.stop();
   if(CRITTER_ROUTES.has(route)){app.innerHTML=critterUI.view(route,arg);critterUI.mount(route,arg);return;}
   switch (route) {
-    case 'tasks': app.innerHTML = tasksHome(state); break;
+    case 'tasks': {
+      const n=state.player.completed,level=brainLevel(state.player),progress=n%5;
+      app.innerHTML=tasksHome(state)+'<section class="panel brain-card"><div class="brain-heading"><span class="brain-bloom" aria-hidden="true">✿</span><div><h2>Brain garden · Lv '+level+'</h2><small>'+n+' tasks completed since the Racing Update</small></div></div><div class="brain-progress" role="progressbar" aria-label="Next brain garden level" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+progress+'"><i style="width:'+(progress*20)+'%"></i></div><p class="detail">'+progress+' / 5 tasks toward your next bloom · +1 treat at each bloom. Progress never expires.</p></section>';
+      break;
+    }
     case 'work': case 'personal':
       app.innerHTML = taskList(state,route,groupList[route]) +
         (editor ? taskEditor(state,route,editor.task,groupList[route]) : '');
@@ -151,13 +157,21 @@ function render() {
     case 'fun': app.innerHTML = funView(state,active()); break;
     case 'course': app.innerHTML = course ? courseView(course) : funView(state,active()); break;
     case 'results': app.innerHTML = result ? resultView(result) : funView(state,active()); break;
-    case 'utilities': app.innerHTML = utilitiesHome(); break;
+    case 'utilities': app.innerHTML = utilitiesHome()+'<a href="#players" class="app-card"><span class="critter-app-icon">♡</span><strong>Players & friends</strong><small>Your keeper profile and friend book</small></a>'; break;
+    case 'players': {
+      const name=state.settings.name||'Creature keeper',code=friendCode(state.player,name);
+      app.innerHTML=back('utilities','Utilities')+'<h1>Players & friends</h1><section class="panel"><h2>'+esc(name)+'</h2><p class="detail">Keeper level '+brainLevel(state.player)+' · '+state.critters.pets.length+' creatures · '+state.critters.raceWins+' race wins</p><label>Your friend card<textarea id="friend-code" readonly rows="3">'+esc(code)+'</textarea></label><button class="secondary" data-action="copy-friend">Copy friend card</button><p class="detail">Send this card to a friend so they can save you in their friend book. Only your public name and ID are included.</p><a href="#settings">Edit keeper name</a></section><section class="panel"><h2>Friend book · '+state.player.friends.length+'</h2><form id="friend-form"><label>Add a friend card<textarea name="code" rows="3" placeholder="PS1.…" required></textarea></label><button>Add friend</button></form>'+ (state.player.friends.length?state.player.friends.map(f=>'<div class="friend-entry"><strong>'+esc(f.name)+'</strong><button class="secondary small" data-action="remove-friend" data-id="'+esc(f.id)+'">Remove</button></div>').join(''):'<p class="detail">No friends added yet.</p>')+'<p class="detail">Friend cards are saved on this device for now. Online accounts, mutual requests and visits are future work.</p></section>';
+      break;
+    }
+    case 'updates':
+      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
+      break;
     case 'settings':
       app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +
         '<label>Trainer name<input name="name" maxlength="30" value="' + esc(state.settings.name) +
         '"></label><label><input name="motion" type="checkbox"' + (state.settings.motion ? ' checked' : '') +
         '> Animate creatures in the sanctuary</label><label><input name="reminders" type="checkbox"' +
-        (state.settings.reminders ? ' checked' : '') + '> Show task reminders while Pocket Stable is open</label><button>Save settings</button></form>';
+        (state.settings.reminders ? ' checked' : '') + '> Show task reminders while Pocket Stable is open</label><button>Save settings</button></form><p class="settings-patches"><a href="#updates">Patch notes · what on earth changed?</a></p>';
       break;
     case 'breed-guide': app.innerHTML=breedGuideView();break;
     case 'collection':
@@ -235,6 +249,8 @@ function completeTask(id, starting) {
   if (!starting && progress.count === t.target) {
     if (state.daily?.date !== dateKey()) state.daily = {date:dateKey(), count:0, claimed:false};
     state.daily.count++;
+    const bloom=completeBrainTask(state);
+    if(bloom.milestone){state.treats+=award;save();tell('✿ Brain garden bloomed! Level '+brainLevel(state.player)+' · +'+(award+1)+' treats');render();return;}
   }
   if (award) addTreats(award);
   else { save(); tell('Progress saved'); }
@@ -509,7 +525,9 @@ document.addEventListener('click', event => {
     case 'hybrid-flag': return flagHybrid();
     case 'hybrid-copy': {const field=document.getElementById('hybrid-diagnostic');if(field){field.select();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(field.value).then(()=>tell('Hybrid variables copied.')).catch(()=>tell('Variables selected. Copy them from the field.'));else tell('Variables selected. Copy them from the field.');}return;}
     case 'reset-sprite': previewHorse.appearance={};previewHorse.morphology={};previewAdvanced=true;break;
-    case 'export': return exportSave();
+    case 'copy-friend': {const code=friendCode(state.player,state.settings.name);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>tell('Friend card copied!')).catch(()=>{document.getElementById('friend-code')?.select();tell('Select and copy your friend card.')});else{document.getElementById('friend-code')?.select();tell('Select and copy your friend card.')}return;}
+      case 'remove-friend': state.player.friends=state.player.friends.filter(f=>f.id!==button.dataset.id);save();break;
+      case 'export': return exportSave();
     default: return;
   }
   render();
@@ -578,6 +596,7 @@ document.addEventListener('submit', async event => {
         if (STATS.includes(focus)) beginCourse(0,focus);
         return;
       }
+      case 'friend-form': {const f=addFriend(state.player,fd.get('code'));tell(f.name+' added to your friend book.');break;}
       case 'settings-form':
         state.settings = {name:fd.get('name').trim(), motion:fd.has('motion'), reminders:fd.has('reminders')};
         break;
