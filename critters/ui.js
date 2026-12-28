@@ -1,5 +1,5 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS} from './model.js?v=02304';
-import {mountScene,drawThumbnail} from './scene.js?v=02304';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS} from './model.js?v=02305';
+import {mountScene,drawThumbnail} from './scene.js?v=02305';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -34,7 +34,6 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  return '<div class="critter-heading"><div><h1>Creature sanctuary</h1><p class="detail">Creature Update</p></div><a href="#herd" class="button secondary small">'+d.pets.length+' creatures</a></div>'+
  '<a href="#wild" class="button primary explore-first">Explore & catch creatures</a>'+
  '<section class="sanctuary"><div class="scene-head"><div><strong>'+hab.label+'</strong><small>'+hab.domain+(pets.length?' · '+pets.length+' in your party':' · Wild creature preview')+'</small></div>'+select('habitat','Habitat',Object.entries(HABITATS).map(([k,v])=>[k,v.label]),d.habitat)+'</div>'+canvas('habitat','critter-habitat',800,360)+'<p class="scene-foot">'+(pets.length?'Your creatures explore on their own.':'Explore a habitat and offer treats to catch your first creatures.')+'</p></section>'+
- (pets.length?'<div class="party-heading"><h2>My party</h2><span class="detail">'+pets.length+' / '+PARTY+'</span></div><div class="creature-grid home-party">'+pets.map(p=>'<a class="creature-card" href="#critter/'+esc(p.id)+'">'+track(p)+brief(p)+(d.active===p.id?'<small>Active racer</small>':'')+'</a>').join('')+'</div>':'')+
  '<div class="app-grid critter-apps">'+card('herd','My creatures','Party & storage','✦')+card('hatchery','Hatchery',d.eggs.length+' / 12 slots','◉')+card('breed','Breeding','Combine specialties','♡')+card('training','Training & races','Land, sky and sea','↗')+card('hybrids','Hybrids','Test all combinations','✧')+'</div>';
  }
  function herd(d){return back()+'<h1>My creatures</h1><p class="detail">Party '+d.party.length+' / '+PARTY+' · '+d.pets.length+' total</p>'+['Party','Storage'].map((label,i)=>'<h2>'+label+'</h2><div class="creature-grid">'+(d.pets.filter(p=>i?!d.party.includes(p.id):d.party.includes(p.id)).map(p=>'<a class="creature-card" href="#critter/'+esc(p.id)+'">'+track(p)+brief(p)+(d.active===p.id?'<small>Active racer</small>':'')+'</a>').join('')||'<p class="detail">No creatures here yet.</p>')+'</div>').join('')+(!d.pets.length?'<a class="button" href="#wild">Explore & catch creatures</a>':'')}
