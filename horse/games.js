@@ -11,7 +11,23 @@ export const GAME_MODES={
 };
 export const gameMode=value=>Object.hasOwn(GAME_MODES,value)?value:'easy';
 const ratingOf=v=>clamp(Math.floor(Number(v)||1),1,1000);
-const clearsOf=v=>Math.max(0,Math.floor(Number(v)||0));
+const clearsOf=v=>Math.max(0,Math.min(1e8,Math.floor(Number(v)||0)));
+export const STREAK_TARGET=3;
+// One saved streak per game, shared across its difficulty modes.
+export function gameStreak(state,key){
+  return Object.hasOwn(GAMES,key)?clearsOf(state.games?.[key]?.streak):0;
+}
+export function recordGameMistake(state,round){
+  if(round?.phase!=='play'||!Object.hasOwn(GAMES,round.key))return false;
+  round.misses=clearsOf(round.misses)+1;
+  const base=state.games?.[round.key];
+  if(base&&gameStreak(state,round.key)>0){base.streak=0;return true;}
+  return false;
+}
+export function streakDisplay(streak){
+  const active=streak>=STREAK_TARGET-1;
+  return '<div class="game-streak'+(active?' streak-active':'')+'"><strong>✦ '+streak+' win streak</strong><small>'+(active?'2× XP on next qualifying clear':(STREAK_TARGET-streak)+' '+(STREAK_TARGET-streak===1?'clear':'clears')+' to 2× XP')+'</small></div>';
+}
 // Easy keeps the original record. New modes have their own independent ratings.
 export function gameProgress(state,key,mode='easy'){
   const m=gameMode(mode),base=Object.hasOwn(GAMES,key)?state.games?.[key]:null,
@@ -29,7 +45,12 @@ export function recordGameClear(state,round){
   if(round.rating===prior.rating)entry.rating=clamp(prior.rating+(entry.clears%4===0&&!round.misses?4:1),1,1000);
   const base=state.games[key]??={rating:1,clears:0};
   if(mode==='easy')Object.assign(base,entry);else (base.modes??={})[mode]=entry;
-  round.earnedXP=gameClearXP(round);round.phase='done';return true;
+  const qualified=clearsOf(round.misses)===0;
+  const streak=qualified?Math.min(1e8,gameStreak(state,key)+1):0;
+  base.streak=streak;
+  round.streak=streak;round.streakQualified=qualified;
+  round.baseXP=gameClearXP(round);round.multiplier=streak>=STREAK_TARGET?2:1;
+  round.earnedXP=round.baseXP*round.multiplier;round.phase='done';return true;
 }
 const SYMBOLS = ['●', '△', '■', '★', '◆', '✚', '☾', '☀', '♥', '♣', '✿', '⬟'];
 export const shuffle = (items, rng = Math.random) => {
@@ -131,9 +152,12 @@ export const sortPen=(g,card)=>{
   if(g.mode==='medium')return gold?0:star?1:2;
   return star||(g.useTwoRules&&gold)?0:1;
 };
-export function gameView(g) {
+export function gameView(g,state) {
   const title = GAMES[g.key],mode=gameMode(g.mode),caption=GAME_MODES[mode].label+' · Rating '+g.rating+' / 1,000';
-  if (g.phase === 'done') return '<h2>' + title + '</h2><p class="detail">'+caption+'</p><p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat.</p>' +
+  const streak=state?gameStreak(state,g.key):clearsOf(g.streak);
+  const status=streakDisplay(streak);
+  if (g.phase === 'done') return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>'+status+'<p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat'+(g.multiplier===2?' · 2× streak bonus!':'')+'.</p>' +
+    (g.streakQualified===false?'<p class="detail">You still earned XP! Your next qualifying clear starts a new streak.</p>':'')+
     '<button data-action="game" data-key="' + g.key + '" data-mode="'+mode+'">Play again</button>';
   let view = '';
   if (g.key === 'memory' || g.key === 'trail') {
@@ -170,7 +194,8 @@ export function gameView(g) {
     return cell(open ? symbol : '•', i, {disabled:open || g.moves.length === 2, className:open ? 'lit' : '',
       label:open ? symbol : 'Hidden card ' + (i + 1)});
   }));
-  return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>' + view;
+  return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>'+status+
+    (g.misses>0?'<p class="detail">Streak ended. Finish for normal XP; a new streak can start next round.</p>':'')+view;
 }
 
 export function adjacent(a, b, size) {

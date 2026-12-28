@@ -186,3 +186,8 @@ fieldset label{display:inline-block;margin:.15rem .35rem}
 .sort-rules p{margin:0;font-size:.9rem}
 .sort-card{padding:1.1rem;text-align:center;background:#eaf1e5;border:1px solid var(--line);border-radius:.7rem;font-weight:700}
 .sort-pens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.75rem 0}
+
+/* Local win streaks: clear feedback without time pressure. */
+.game-streak{display:flex;flex-direction:column;gap:.15rem;background:#edf2e8;border:1px solid #d1dfcf;border-radius:.55rem;padding:.45rem .55rem;margin:.45rem 0 .65rem;color:#325e50;line-height:1.35}
+.game-streak strong{font-size:.9rem}.game-streak small{font-size:.74rem;color:inherit}
+.game-streak.streak-active{background:#fbefd0;border-color:#e3c88a;color:#725017}

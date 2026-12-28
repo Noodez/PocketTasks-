@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {GAMES,GAME_MODES,makeGame,playMove,gameView,gameProgress,recordGameClear,gameClearXP,adjacent,sortPen} from './games.js';
+import {GAMES,GAME_MODES,makeGame,playMove,gameView,gameProgress,recordGameClear,recordGameMistake,gameStreak,gameClearXP,adjacent,sortPen} from './games.js';
 import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
 import {recordBrainGame,brainXP,brainLevel} from '../critters/player.js';
 
@@ -85,7 +85,7 @@ for(const mode of ['medium','hard']){
 const easy=makeGame('memory',22,Math.random,'easy');easy.phase='play';assert(recordGameClear(s,easy));recordBrainGame(s,easy.earnedXP);
 assert.equal(gameProgress(s,'memory','easy').rating,23);assert.equal(gameProgress(s,'memory','hard').rating,2);
 const restored=loadCreatureSave(JSON.parse(JSON.stringify(s)));
-assert.equal(restored.settings.brainDifficulty,'hard');assert.deepEqual(restored.games,s.games);assert.equal(brainXP(restored.player),12);assert.equal(brainLevel(restored.player),1);
+assert.equal(restored.settings.brainDifficulty,'hard');assert.deepEqual(restored.games,s.games);assert.equal(brainXP(restored.player),13);assert.equal(brainLevel(restored.player),1);
 for(const key of ['memory','trail','maze','sort','match']){
   const modes=['easy','medium','hard'].map(m=>makeGame(key,1,Math.random,m));
   const count=g=>key==='memory'||key==='trail'?g.sequence.length:key==='maze'?g.size:g.cards.length;
@@ -95,3 +95,38 @@ for(const [mode,expected] of [['easy',[1,1,1]],['medium',[4,3,3]],['hard',[7,6,5
  for(let misses=0;misses<3;misses++)assert.equal(gameClearXP({mode,misses}),expected[misses]);
 }
 console.log('PASS '+tested+' solvable games across all 18 game/mode combinations and ratings 1–1000; independent mode ratings, double-clear prevention, saved preference, tiered 1/3–4/5–7 XP and saved-game migration.');
+
+// Each game owns its streak even when difficulty or other games change.
+let streakSave=freshCreatureSave();
+for(const key of Object.keys(GAMES)){
+ assert.equal(gameStreak(streakSave,key),0);
+ for(const [i,mode] of ['easy','medium','hard','hard'].entries()){
+  const round=makeGame(key,gameProgress(streakSave,key,mode).rating,Math.random,mode);
+  round.phase='play';
+  assert(recordGameClear(streakSave,round));
+  assert.equal(gameStreak(streakSave,key),i+1);
+  assert.equal(round.earnedXP,[1,4,14,14][i]);
+  assert.equal(recordGameClear(streakSave,round),false);
+  recordBrainGame(streakSave,round.earnedXP);
+  assert(gameView(round,streakSave).includes((i+1)+' win streak'));
+  // Reload after each clear, and change difficulty.
+  streakSave=loadCreatureSave(JSON.parse(JSON.stringify(streakSave)));
+  assert.equal(gameStreak(streakSave,key),i+1);
+ }
+}
+assert.equal(brainXP(streakSave.player),6*(1+4+14+14));
+for(const key of Object.keys(GAMES)){
+ const other=Object.keys(GAMES).find(x=>x!==key&&gameStreak(streakSave,x)>0);
+ const oldOther=other?gameStreak(streakSave,other):null;
+ const round=makeGame(key,1,Math.random,'hard');round.phase='play';
+ // A single mistake breaks only this streak, immediately and persistently.
+ assert(recordGameMistake(streakSave,round));
+ assert.equal(gameStreak(streakSave,key),0);
+ streakSave=loadCreatureSave(JSON.parse(JSON.stringify(streakSave)));
+ assert.equal(gameStreak(streakSave,key),0);
+ if(other)assert.equal(gameStreak(streakSave,other),oldOther);
+ assert(recordGameClear(streakSave,round));assert.equal(round.earnedXP,6);assert.equal(gameStreak(streakSave,key),0);
+ const retry=makeGame(key,1,Math.random,'hard');retry.phase='play';
+ assert(recordGameClear(streakSave,retry));assert.equal(retry.earnedXP,7);assert.equal(gameStreak(streakSave,key),1);
+}
+console.log('PASS all six game streaks: third perfect clear doubles payouts; mode switches, persistence, immediate single-mistake reset, independent streaks, normal XP after mistake, no repeated rewards.');

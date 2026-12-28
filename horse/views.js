@@ -4,7 +4,7 @@ import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLa
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
   space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02209';
 import {RANKS, TRAINING} from './course.js?v=02209';
-import {GAMES,GAME_MODES,gameMode,gameProgress,gameView} from './games.js?v=02309';
+import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023010';
 
 import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02209';
 import {artStyle} from './art.js?v=02209';
@@ -118,13 +118,13 @@ export function taskEditor(state, group, task, currentList) {
 }
 
 export function rewardsView(state, game) {
-  if (game) return '<button class="link" data-action="games-back">‹ Rewards</button><section class="panel game">' + gameView(game) + '</section>';
+  if (game) return '<button class="link" data-action="games-back">‹ Rewards</button><section class="panel game">' + gameView(game,state) + '</section>';
   const mode=gameMode(state.settings?.brainDifficulty);
   return back('tasks','Tasks') + '<h1>Rewards</h1><h2>Brain games</h2>'+
-    '<section class="panel brain-game-difficulty"><p class="detail">Choose your challenge · suggested age ranges</p><div class="game-mode-picker" role="group" aria-label="Brain game difficulty">'+Object.entries(GAME_MODES).map(([key,info])=>'<button class="'+(mode===key?'':'secondary')+'" data-action="game-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"><strong>'+info.label+'</strong><small>'+info.ages+'</small><small>'+info.description+'</small></button>').join('')+'</div><p class="detail">All modes are available to everyone. Ratings are saved separately. Clear a game for one treat and earn bonus XP for fewer mistakes.</p></section><div class="game-list">' +
+    '<section class="panel brain-game-difficulty"><p class="detail">Choose your challenge · suggested age ranges</p><div class="game-mode-picker" role="group" aria-label="Brain game difficulty">'+Object.entries(GAME_MODES).map(([key,info])=>'<button class="'+(mode===key?'':'secondary')+'" data-action="game-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"><strong>'+info.label+'</strong><small>'+info.ages+'</small><small>'+info.description+'</small></button>').join('')+'</div><p class="detail">All modes are available to everyone. Ratings are saved separately. Clear a game for one treat. Three consecutive mistake-free clears in a game unlock 2× XP. One mistake breaks only that game’s streak. Streaks are saved and never expire.</p></section><div class="game-list">' +
     Object.entries(GAMES).map(([key,label]) => {
       const tier=gameProgress(state,key,mode).rating;
-      return '<article class="panel"><h3>'+label+'</h3><p class="detail">Rating '+tier+' / 1,000</p><div class="row"><button data-action="game" data-key="'+key+'" data-mode="'+mode+'">Play</button>'+
+      return '<article class="panel"><h3>'+label+'</h3><p class="detail">Rating '+tier+' / 1,000</p>'+streakDisplay(gameStreak(state,key))+'<div class="row"><button data-action="game" data-key="'+key+'" data-mode="'+mode+'">Play</button>'+
         (tier>1?'<button class="secondary" data-action="game" data-key="'+key+'" data-mode="'+mode+'" data-easy="yes">Practice</button>':'')+
         '</div></article>';
     }).join('') + '</div><h2>Reset & movement</h2><div class="game-list">' +

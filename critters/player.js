@@ -4,7 +4,7 @@ const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9-]{10,80}$/.test(x);
 const newId=()=>globalThis.crypto?.randomUUID?.()||'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const cleanName=x=>String(x||'Creature keeper').trim().slice(0,30)||'Creature keeper';
 // One-time progression reset. Keeper XP is stored as two durable counters:
-// 10 XP per completed real-life task, 1–7 XP per successful brain-game round.
+// 10 XP per completed real-life task, 1–7 XP per successful brain-game round, doubled on a streak.
 export const PROGRESS_EPOCH=2,TASK_XP=10,GAME_XP=1,LEVEL_XP=50;
 const count=v=>Math.max(0,Math.min(1e8,Math.floor(Number(v)||0)));
 export function normalizePlayer(raw){
@@ -46,6 +46,6 @@ export function completeBrainTask(state){
 }
 export function recordBrainGame(state,earnedXP=GAME_XP){
  const before=brainLevel(state.player);
- state.player.gameXP=count(state.player.gameXP)+Math.min(7,Math.max(1,count(earnedXP)));
+ state.player.gameXP=count(state.player.gameXP)+Math.min(14,Math.max(1,count(earnedXP)));
  return brainLevel(state.player)>before;
 }

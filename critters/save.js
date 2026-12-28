@@ -1,5 +1,5 @@
 import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=02308';
-import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=02309';
+import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=023010';
 export {STORE};
 export function freshCreatureSave(){
  return {creatureUpdate:SCHEMA,version:6,treats:3,coins:0,tasks:[],lists:{work:['Shift','Closing'],personal:['Personal','Goals']},games:{},wins:0,ranks:{},settings:{name:'',motion:true,reminders:true,brainDifficulty:'easy'},critters:defaultCritterData(),player:normalizePlayer()};
