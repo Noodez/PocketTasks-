@@ -3,13 +3,15 @@ import {frameForMotion,setSpritePose} from './motion.js?v=02209';
 import {SPAWN_BREEDS, wholeModelFor, MODEL_BREEDS, PATTERN_NAMES, ACTIVE_MORPH, BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, anatomyFor, renderMorphologyFor, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02209';
 import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel,applyMutations} from './mutations.js?v=02209';
 import {createCoat, wildCoat} from './coats.js?v=02209';
-import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, STORE, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
+import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
   freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02209';
 import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02209';
 import {GAMES, makeGame, playMove} from './games.js?v=02209';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
   poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02209';
 
+import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02300';
+import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02300';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
 const notice = document.querySelector('#notice');
@@ -17,11 +19,12 @@ let state;
 let loadIssue = '';
 try {
   const data = localStorage.getItem(STORE);
-  state = data ? loadState(JSON.parse(data)) : freshState();
+  state = data ? loadCreatureSave(JSON.parse(data)) : freshCreatureSave();
 } catch {
-  state = freshState();
-  loadIssue = 'This browser has unreadable horse data. Import a backup to restore it.';
+  state = freshCreatureSave();
+  loadIssue = 'This browser has unreadable creature data. Import a Creature Update backup to restore it.';
 }
+const critterUI = createCritterUI({app,getState:()=>state,save,render,open:route=>open(route),tell});
 const homeRoutes = ['tasks','stable','utilities'];
 let groupList = {work:'', personal:''};
 let editor = null, game = null, course = null, result = null, wild = null, herdSort = 'arrival';
@@ -37,8 +40,8 @@ function spriteSettings(){
   return '<details class="sprite-settings"'+(previewAdvanced?' open':'')+'><summary>Whole-model sprite tester</summary><div class="form-grid">'+body+traits+'</div><h3>Horn, wing and pattern settings</h3><div class="form-grid">'+ranges+'</div><button class="secondary" data-action="reset-sprite">Restore breed defaults</button></details>';
 }
 const page = () => (location.hash.slice(1) || 'stable').split('/');
-const active = () => activeHorse(state);
-const horseById = id => state.horses.find(h => h.id === id);
+const active = () => state.horses?activeHorse(state):null;
+const horseById = id => state.horses?.find(h => h.id === id);
 const open = route => { if (location.hash !== '#' + route) location.hash = route; else render(); };
 const getEditor = () => document.getElementById('task-form');
 
@@ -49,13 +52,13 @@ function tell(message) {
 }
 function save() {
   if (loadIssue) { tell(loadIssue); return; }
-  try { localStorage.setItem(STORE, JSON.stringify(state)); }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); if(localStorage.getItem('pocket-stable-horses')!==null)localStorage.removeItem('pocket-stable-horses'); }
   catch { tell('Progress could not save in this browser. Export a backup from Utilities.'); }
 }
 function addTreats(amount) {
   state.treats += amount;
   save();
-  tell('+' + amount + ' pony ' + (amount === 1 ? 'treat' : 'treats'));
+  tell('+' + amount + ' ' + (amount === 1 ? 'treat' : 'treats'));
 }
 
 
@@ -127,6 +130,8 @@ function render() {
   });
   document.querySelector('#wallet').textContent = state.treats + ' treats · ' + state.coins + ' coins';
   document.body.classList.toggle('reduce-motion', !state.settings.motion);
+  critterUI.stop();
+  if(CRITTER_ROUTES.has(route)){app.innerHTML=critterUI.view(route,arg);critterUI.mount(route,arg);return;}
   switch (route) {
     case 'tasks': app.innerHTML = tasksHome(state); break;
     case 'work': case 'personal':
@@ -151,7 +156,7 @@ function render() {
       app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +
         '<label>Trainer name<input name="name" maxlength="30" value="' + esc(state.settings.name) +
         '"></label><label><input name="motion" type="checkbox"' + (state.settings.motion ? ' checked' : '') +
-        '> Animate horses in the clearing</label><label><input name="reminders" type="checkbox"' +
+        '> Animate creatures in the sanctuary</label><label><input name="reminders" type="checkbox"' +
         (state.settings.reminders ? ' checked' : '') + '> Show task reminders while Pocket Stable is open</label><button>Save settings</button></form>';
       break;
     case 'breed-guide': app.innerHTML=breedGuideView();break;
@@ -174,11 +179,11 @@ function render() {
         '</div>'+spriteSettings()+'</section>';
       break;
     case 'save':
-      app.innerHTML = back('utilities','Utilities') + '<h1>Save data</h1><section class="panel"><p>Progress saves in this browser. Keep a copy to move your herd or restore it later.</p>' +
-        '<button data-action="export">Export horse save</button><form id="import-form"><label>Import a horse save<input name="file" type="file" accept=".json,application/json" required></label>' +
+      app.innerHTML = back('utilities','Utilities') + '<h1>Save data</h1><section class="panel"><p>Progress saves in this browser. Keep a copy to move your creatures or restore them later.</p>' +
+        '<button data-action="export">Export creature save</button><form id="import-form"><label>Import a creature save<input name="file" type="file" accept=".json,application/json" required></label>' +
         '<button class="secondary">Import</button></form></section>';
       break;
-    default: app.innerHTML = stableHome(state,active());
+    default: app.innerHTML=critterUI.view('stable');critterUI.mount('stable');
   }
 }
 function syncTaskEditor() {
@@ -191,7 +196,7 @@ function syncTaskEditor() {
   const inputs = form.elements;
   const quote = taskBudget({repeat, difficulty:+inputs.difficulty.value, avoidance:+inputs.avoidance.value,
     target:Math.max(1,+inputs.target.value), from:+inputs.from.value, to:+inputs.to.value});
-  form.querySelector('#reward-quote').textContent = quote + ' pony treats ' + (repeat === 'shift' ? 'per shift' : 'on completion');
+  form.querySelector('#reward-quote').textContent = quote + ' treats ' + (repeat === 'shift' ? 'per shift' : 'on completion');
 }
 function taskFromForm(form, group) {
   const fd = new FormData(form), old = editor.task;
@@ -412,7 +417,7 @@ function approachHorse() {
 }
 function exportSave() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)], {type:'application/json'}));
-  const link = Object.assign(document.createElement('a'),{href:url,download:'pocket-stable-horse-save.json'});
+  const link = Object.assign(document.createElement('a'),{href:url,download:'pocket-stable-creature-save.json'});
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),60000);
 }
@@ -577,8 +582,8 @@ document.addEventListener('submit', async event => {
         state.settings = {name:fd.get('name').trim(), motion:fd.has('motion'), reminders:fd.has('reminders')};
         break;
       case 'import-form': {
-        const imported = loadState(JSON.parse(await fd.get('file').text()));
-        if (!confirm('Replace this browser’s herd and tasks with the imported save?')) return;
+        const imported = loadCreatureSave(JSON.parse(await fd.get('file').text()));
+        if (!confirm('Replace this browser’s creatures and tasks with the imported save?')) return;
         state = imported; loadIssue = ''; result = null; wild = null; game = null; break;
       }
       default: return;
@@ -615,11 +620,12 @@ app.addEventListener('click', e => {
 },true);
 
 setInterval(checkReminders,15000);
+setInterval(()=>critterUI.tick(),1000);
 // Animate authored poses directly. Switching movement never changes genetics.
 setInterval(()=>{
  if(document.hidden||state.settings?.motion===false||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
  const route=page()[0],t=performance.now();
- if(route==='hybrids'){const node=document.querySelector('.hybrid-sprite .pony');setSpritePose(node,frameForMotion(hybridMotion,t-hybridMotionStart));}
+ if(route==='horse-hybrids'){const node=document.querySelector('.hybrid-sprite .pony');setSpritePose(node,frameForMotion(hybridMotion,t-hybridMotionStart));}
  if(route==='location'||route==='catch')document.querySelectorAll('.wild-horse .pony').forEach((node,i)=>setSpritePose(node,frameForMotion('walk',t+i*190)));
 },70);
 render();
