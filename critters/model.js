@@ -1,4 +1,4 @@
-import {brainLevel} from './player.js?v=02307';
+import {brainLevel} from './player.js?v=02308';
 export const UPDATE='Creature Update', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
 export const TYPES={
@@ -13,7 +13,10 @@ export const MARKINGS=['plain','blaze','socks','freckles','piebald','blanket','d
 export const MARKING_LABELS={plain:'Solid',blaze:'Face blaze',socks:'Socks',freckles:'Freckles',piebald:'Piebald',blanket:'Spotted blanket',dapple:'Dapple',sable:'Sable',countershaded:'Pale belly',mask:'Face mask',saddle:'Saddle',roan:'Roan',brindle:'Brindle',spotted:'Spotted',points:'Dark points',collar:'White collar',marbled:'Marbled',tipped:'Pale tips',tobiano:'Tobiano',overo:'Overo',mealy:'Mealy muzzle',dorsal:'Dorsal stripe',mottled:'Mottled',ringtail:'Ringed tail',eartips:'Dark ear tips','two-tone':'Two-tone'};
 export const STATS=['speed','acceleration','jump','climb','fly','swim','endurance','focus'];
 export const STAT_LABELS={speed:'Speed',acceleration:'Acceleration',jump:'Jump power',climb:'Grip',fly:'Flight',swim:'Swim speed',endurance:'Endurance',focus:'Focus'};
-export const STAGES=['baby','juvenile','adolescent','adult'],DURATIONS={baby:24*HOUR,juvenile:24*HOUR,adolescent:48*HOUR,adult:0},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
+export const STAGES=['baby','adult','evolved','ascended'],DURATIONS={baby:24*HOUR},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
+export const STAGE_LABELS={baby:'Baby',adult:'Adult',evolved:'Evolution I',ascended:'Evolution II'};
+export const EVOLUTION_LEVELS={evolved:50,ascended:100};
+export const isMature=p=>!!p&&STAGES.includes(p.stage)&&p.stage!=='baby';
 export const HABITATS={meadow:{label:'Meadow',domain:'Land',stat:'speed',types:['runner','jumper','climber']},woodland:{label:'Woodland',domain:'Land',stat:'climb',types:['climber','jumper','runner']},highlands:{label:'Highlands',domain:'Land',stat:'jump',types:['jumper','climber','flier']},sky:{label:'Sky islands',domain:'Sky',stat:'fly',types:['flier','jumper']},lake:{label:'Lakeshore',domain:'Sea',stat:'swim',types:['swimmer','runner']},reef:{label:'Coral coast',domain:'Sea',stat:'swim',types:['swimmer','flier']}};
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),cap=s=>s[0].toUpperCase()+s.slice(1);
 const num=(x,d,a,b)=>Number.isFinite(x)?clamp(x,a,b):d;
@@ -34,7 +37,7 @@ function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
  return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:num(p.xp,0,0,1e9),parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',potential:Object.fromEntries(STATS.map(k=>[k,num(p.potential?.[k],50,20,120)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,30)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
 }
-export function normalizeData(raw,now=Date.now()){
+export function normalizeData(raw,now=Date.now(),maxLevel=1){
  const d=defaultCritterData();if(!raw)return d;
  d.pets=(Array.isArray(raw.pets)?raw.pets:[]).map(p=>normalizePet(p,now)).filter(Boolean);
  d.pets=d.pets.filter((p,i,a)=>a.findIndex(q=>q.id===p.id)===i);
@@ -46,7 +49,7 @@ export function normalizeData(raw,now=Date.now()){
  d.habitat=Object.hasOwn(HABITATS,raw.habitat)?raw.habitat:'meadow';
  d.raceWins=num(raw.raceWins,0,0,1e9);d.best=raw.best&&typeof raw.best==='object'?raw.best:{};
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
- advance(d,now);return d;
+ advance(d,now,maxLevel);return d;
 }
 export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
 // A wild encounter can produce a wider spectrum than the founder palettes.
@@ -94,14 +97,24 @@ export function addPet(d,p){
  d.pets.push(p);if(d.party.length<PARTY)d.party.push(p.id);if(!d.active)d.active=p.id;
  const key=specialtyKey(p.traits);if(!d.discovered.includes(key))d.discovered.push(key);return p;
 }
-export function advance(d,now=Date.now()){
+// Only the baby stage is time based. Evolutions depend on earned, usable
+// levels, never on reserved XP above the keeper's current cap.
+export function advancePet(p,now=Date.now(),maxLevel=Infinity){
+ const previous=p.stage,previousEnd=p.stageEnd;
+ if(p.stage==='baby'&&p.stageEnd>now)return false;
+ const lv=level(p,maxLevel);
+ p.stage=lv>=EVOLUTION_LEVELS.ascended?'ascended':lv>=EVOLUTION_LEVELS.evolved?'evolved':'adult';
+ p.stageEnd=0;
+ return p.stage!==previous||p.stageEnd!==previousEnd;
+}
+export function advance(d,now=Date.now(),maxLevel=Infinity){
  let changed=false;
- for(const p of d.pets){while(p.stage!=='adult'&&p.stageEnd<=now){p.stage=STAGES[STAGES.indexOf(p.stage)+1];p.stageEnd=p.stage==='adult'?0:p.stageEnd+DURATIONS[p.stage];changed=true}}
+ for(const p of d.pets)if(advancePet(p,now,maxLevel))changed=true;
  return changed;
 }
-export function breedEgg(d,a,b,now=Date.now(),rng=Math.random){
- advance(d,now);
- if(!a||!b||a.id===b.id||a.stage!=='adult'||b.stage!=='adult')throw Error('Choose two different adult creatures.');
+export function breedEgg(d,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity){
+ advance(d,now,maxLevel);
+ if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
  if(a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(x=>b.parents.includes(x)))throw Error('Choose unrelated creatures.');
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
  const egg={id:id(),readyAt:now+EGG_TIME,child:childOf(a,b,rng)};d.eggs.push(egg);return egg;
@@ -111,8 +124,8 @@ export function hatch(d,eggId,now=Date.now()){
  d.eggs=d.eggs.filter(x=>x.id!==eggId);e.child.stage='baby';e.child.stageEnd=now+DURATIONS.baby;return addPet(d,e.child);
 }
 export function feed(d,p,now=Date.now(),maxLevel=Infinity){
- advance(d,now);if(p.lastFed&&now-p.lastFed<2*HOUR)throw Error('This creature is still full.');
- p.lastFed=now;const earned=grantXP(p,5,maxLevel);if(p.stage!=='adult')p.stageEnd=Math.max(now,p.stageEnd-HOUR);advance(d,now);return earned;
+ advance(d,now,maxLevel);if(p.lastFed&&now-p.lastFed<2*HOUR)throw Error('This creature is still full.');
+ p.lastFed=now;const earned=grantXP(p,5,maxLevel);if(p.stage==='baby')p.stageEnd=Math.max(now,p.stageEnd-HOUR);advance(d,now,maxLevel);return earned;
 }
 export function stats(p){
  const s=Object.fromEntries(STATS.map(k=>[k,(p.potential?.[k]??50)+(p.training?.[k]??0)]));
@@ -122,7 +135,7 @@ export function stats(p){
  if(has('climber')){s.climb+=25;s.speed-=9}
  if(has('flier')){s.fly+=35;s.speed-=5;s.endurance-=12}else s.fly=0;
  if(has('swimmer')){s.swim+=26;s.climb-=8;s.acceleration-=5}
- const grow={baby:.38,juvenile:.65,adolescent:.86,adult:1}[p.stage]||1;
+ const grow=p.stage==='baby'?.38:1;
  return Object.fromEntries(STATS.map(k=>[k,Math.max(0,Math.round(s[k]*grow))]));
 }
 // Preserve old earned XP even if it exceeds a newly introduced keeper cap.
@@ -133,7 +146,7 @@ export const xpCeiling=maxLevel=>maxLevel===Infinity?Infinity:30*Math.max(1,maxL
 export const xpRoom=(p,maxLevel)=>Math.max(0,xpCeiling(maxLevel)-(p.xp||0));
 export function grantXP(p,amount,maxLevel=Infinity){
  const earned=Math.min(Math.max(0,amount),xpRoom(p,maxLevel));
- p.xp=(p.xp||0)+earned;return earned;
+ p.xp=(p.xp||0)+earned;if(isMature(p))advancePet(p,Date.now(),maxLevel);return earned;
 }
 export const canTrain=(p,maxLevel)=>!!p&&xpRoom(p,maxLevel)>0;
 export function train(p,k,maxLevel=Infinity){
@@ -148,7 +161,7 @@ export function formatTime(ms){if(ms<=0)return 'Ready';const n=Math.max(1,Math.c
 export const RACE_FORMATS={1:'Solo',2:'Duo',3:'Trio'};
 export function raceEligible(d,habitat){
  const h=HABITATS[habitat];if(!h)return [];
- return d.party.map(id=>d.pets.find(p=>p.id===id)).filter(p=>p?.stage==='adult'&&(h.domain!=='Sky'||p.traits.includes('flier')));
+ return d.party.map(id=>d.pets.find(p=>p.id===id)).filter(p=>isMature(p)&&(h.domain!=='Sky'||p.traits.includes('flier')));
 }
 // Focus is inherited and trainable. More nearby competitors cost concentration;
 // better focus resists that cost without ever granting a crowd bonus.
@@ -199,7 +212,7 @@ export function makeTraining(d,ids,skill,maxLevel=Infinity){
  const list=ids.map(id=>d.party.includes(id)?d.pets.find(p=>p.id===id):null);
  if(list.some(p=>!p))throw Error('Choose creatures from your party.');
  if(skill==='fly'&&list.some(p=>!p.traits.includes('flier')))throw Error('Every creature training flight needs wings.');
- if(!list.some(p=>canTrain(p,maxLevel)))throw Error('Everyone is at your keeper level cap. Complete more tasks to raise it.');
+ if(!list.some(p=>canTrain(p,maxLevel)))throw Error('Everyone is at your keeper level cap. Earn more keeper XP to raise it.');
  const size=ids.length,habitat=TRAIN_HABITAT[skill];
  const entries=list.map(p=>{
    const quality=concentration(p,size),s=stats(p),pace=Math.max(22,(s[skill]*.75+s.endurance*.25)*(.4+.6*quality));

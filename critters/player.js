@@ -3,8 +3,13 @@
 const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9-]{10,80}$/.test(x);
 const newId=()=>globalThis.crypto?.randomUUID?.()||'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const cleanName=x=>String(x||'Creature keeper').trim().slice(0,30)||'Creature keeper';
+// One-time progression reset. Keeper XP is stored as two durable counters:
+// 10 XP per completed real-life task, 1 XP per successful brain-game round.
+export const PROGRESS_EPOCH=2,TASK_XP=10,GAME_XP=1,LEVEL_XP=50;
+const count=v=>Math.max(0,Math.min(1e8,Math.floor(Number(v)||0)));
 export function normalizePlayer(raw){
- const player={id:validId(raw?.id)?raw.id:newId(),friends:[],completed:Math.max(0,Math.min(1e8,Math.floor(Number(raw?.completed)||0)))};
+ const keep=raw?.progressEpoch===PROGRESS_EPOCH;
+ const player={id:validId(raw?.id)?raw.id:newId(),friends:[],progressEpoch:PROGRESS_EPOCH,completed:keep?count(raw.completed):0,gameXP:keep?count(raw.gameXP):0};
  if(Array.isArray(raw?.friends))for(const f of raw.friends.slice(0,200)){
    if(validId(f?.id)&&f.id!==player.id&&!player.friends.some(q=>q.id===f.id))player.friends.push({id:f.id,name:cleanName(f.name)});
  }
@@ -30,10 +35,17 @@ export function addFriend(player,code){
  if(i>=0)player.friends[i]=f;else player.friends.push(f);
  return f;
 }
+export const brainXP=player=>count(player?.completed)*TASK_XP+count(player?.gameXP);
+export const brainLevel=player=>1+Math.floor(brainXP(player)/LEVEL_XP);
 export function completeBrainTask(state){
- state.player.completed++;
- const milestone=state.player.completed%5===0;
+ const before=brainLevel(state.player);
+ state.player.completed=count(state.player.completed)+1;
+ const milestone=brainLevel(state.player)>before;
  if(milestone)state.treats++;
  return {completed:state.player.completed,milestone};
 }
-export const brainLevel=player=>1+Math.floor(Math.max(0,Number(player?.completed)||0)/5);
+export function recordBrainGame(state){
+ const before=brainLevel(state.player);
+ state.player.gameXP=count(state.player.gameXP)+GAME_XP;
+ return brainLevel(state.player)>before;
+}

@@ -9,7 +9,7 @@ for(let i=0;i<12;i++)M.breedEgg(d,a,b,0);
 assert.throws(()=>M.breedEgg(d,a,b,0));assert.throws(()=>M.hatch(d,d.eggs[0].id,0));
 const p=M.hatch(d,d.eggs[0].id,12*M.HOUR);assert.equal(p.stage,'baby');
 assert.equal(p.stageEnd,36*M.HOUR);M.feed(d,p,13*M.HOUR);assert.equal(p.stageEnd,35*M.HOUR);assert.throws(()=>M.feed(d,p,13*M.HOUR+1));
-M.advance(d,35*M.HOUR);assert.equal(p.stage,'juvenile');M.advance(d,59*M.HOUR);assert.equal(p.stage,'adolescent');M.advance(d,107*M.HOUR);assert.equal(p.stage,'adult');
+M.advance(d,35*M.HOUR);assert.equal(p.stage,'adult');M.advance(d,107*M.HOUR);assert.equal(p.stage,'adult');assert.equal(p.stageEnd,0);
 const save=freshCreatureSave();save.critters=d;const restored=loadCreatureSave(JSON.parse(JSON.stringify(save)));assert.equal(restored.critters.pets.length,3);assert.equal(restored.critters.eggs.length,11);assert.throws(()=>loadCreatureSave({version:5,horses:[]}));
 for(let i=1;i<=31;i++){let t=M.TRAITS.filter((_,n)=>i&(1<<n));const q={...a,traits:t};assert(Object.values(M.stats(q)).every(Number.isFinite));}
 console.log('PASS 10k inheritance trials, hatchery capacity, incubation, feeding cooldown, offline growth, 31 stat combinations, save roundtrip.');console.log(counts);
@@ -91,3 +91,44 @@ assert.equal(M.keeperCap(cappedState),2);assert.equal(M.level(legacyHigh,2),2);a
 const again=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));M.completeTraining(cappedState,again);assert.equal(fast.xp,39);assert.equal(M.level(fast,2),2);
 const migration=loadCreatureSave(JSON.parse(JSON.stringify(cappedState)));assert.equal(migration.critters.pets.find(p=>p.id===legacyHigh.id).xp,150);assert.equal(M.keeperCap(migration),2);
 console.log('PASS keeper level cap, synchronized partial XP & stats, capped racing/feeding, preserved legacy XP and unlocked higher levels.');
+
+// Evolution gates honor the keeper cap, even with reserved XP from an older save.
+const ev=freshCreatureSave(),ed=ev.critters,adult=M.addPet(ed,M.founder('runner',()=>.5));
+const baby=M.addPet(ed,M.founder('flier',()=>.5));baby.stage='baby';baby.stageEnd=100*M.HOUR;
+const baseStats=M.stats(adult);
+for(const [lv,expected] of [[1,'adult'],[49,'adult'],[50,'evolved'],[99,'evolved'],[100,'ascended']]){
+ adult.xp=30*(lv-1)**2;
+ ev.player.completed=(lv-1)*5;
+ M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,expected);assert.equal(baby.stage,'baby');
+ assert.deepEqual(M.stats(adult),baseStats); // mature creatures retain their performance
+ assert(M.raceEligible(ed,'meadow').includes(adult));assert(!M.raceEligible(ed,'meadow').includes(baby));
+}
+adult.xp=30*99**2;ev.player.completed=0;M.advance(ed,0,1);assert.equal(adult.stage,'adult');
+assert.equal(M.grantXP(adult,10,1),0);assert.equal(adult.stage,'adult');
+ev.player.completed=245;M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,'evolved');
+ev.player.completed=495;M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,'ascended');
+assert(!M.advance(ed,0,100)); // idempotent
+// Training and race rewards can trigger the exact threshold.
+adult.xp=30*49**2-10;adult.stage='adult';ev.player.completed=245;
+M.completeTraining(ev,M.makeTraining(ed,[adult.id],'speed',50));assert.equal(adult.stage,'evolved');
+ev.player.completed=495;adult.xp=30*99**2-10;adult.stage='evolved';
+M.completeRace(ev,M.makeRace(ed,[adult.id],'meadow',()=>.5));assert.equal(adult.stage,'ascended');
+M.advance(ed,100*M.HOUR,100);assert.equal(baby.stage,'adult');
+assert(M.breedEgg(ed,adult,baby,100*M.HOUR,()=>.5,100));
+const oldSave=freshCreatureSave();
+oldSave.games.memory={rating:22,clears:13};oldSave.player.completed=5;delete oldSave.player.progressEpoch;
+oldSave.treats=7;oldSave.coins=42;
+M.addPet(oldSave.critters,{...M.founder('jumper'),stage:'juvenile',stageEnd:999*M.HOUR,xp:30});
+M.addPet(oldSave.critters,{...M.founder('swimmer'),stage:'adolescent',stageEnd:999*M.HOUR});
+const migratedSave=loadCreatureSave(JSON.parse(JSON.stringify(oldSave)));
+assert.equal(M.keeperCap(migratedSave),1);assert.deepEqual(migratedSave.games,{});assert.equal(migratedSave.player.completed,0);
+assert.equal(migratedSave.player.id,oldSave.player.id);assert.equal(migratedSave.treats,7);assert.equal(migratedSave.coins,42);
+assert.equal(migratedSave.critters.pets[0].stage,'adult');assert.equal(migratedSave.critters.pets[0].xp,30);assert.equal(migratedSave.critters.pets[1].stage,'adult');
+const {recordBrainGame,brainXP}=await import('./player.js');
+for(let i=0;i<10;i++){migratedSave.games.memory={rating:i+2,clears:i+1};assert(!recordBrainGame(migratedSave))}
+assert.equal(brainXP(migratedSave.player),10);assert.equal(M.keeperCap(migratedSave),1);
+for(let i=0;i<4;i++)completeBrainTask(migratedSave);
+assert.equal(brainXP(migratedSave.player),50);assert.equal(M.keeperCap(migratedSave),2);
+const reopened=loadCreatureSave(JSON.parse(JSON.stringify(migratedSave)));
+assert.equal(M.keeperCap(reopened),2);assert.equal(brainXP(reopened.player),50);assert.equal(reopened.games.memory.rating,11);assert.equal(reopened.player.completed,4);
+console.log('PASS evolution gates 50 and 100, time-based baby only, cap-aware saved XP, race & breeding eligibility, thresholds from rewards, no stat nerfs, one-time coupled player/game reset and persistent 10:1 XP progression.');

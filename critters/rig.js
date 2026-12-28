@@ -29,7 +29,7 @@
       tail:climb&&swim?'tail-mixed':climb?'tail-climber':swim?'tail-swimmer':'tail-standard',
       wing:fly?'wing':null,
       frontLength:run?113:climb?79:swim?63:89,
-      rearLength:run?(jump?116:111):jump?100:climb?80:swim?67:88,
+      rearLength:run?(jump?105:102):jump?92:climb?73:swim?61:80,
       frontWidth:climb?1.02:run?.88:swim?1.06:.91,
       rearWidth:jump?1.08:run?.84:climb?1.03:swim?1.03:.92,
       tailY:run&&!climb&&!swim?.72:1,
@@ -133,7 +133,7 @@
       traits=[...new Set(traits.filter(x=>TRAITS.includes(x)))];activeMarking=opts.marking||"plain";activeShade=Number.isFinite(opts.shade)?clamp(opts.shade,-.20,.22):0;activeSat=Number.isFinite(opts.saturation)?clamp(opts.saturation,.30,.83):.52;
       let a=anatomy(traits),hue=Number.isFinite(opts.hue)?opts.hue:inheritedHue(traits),neutral=!!opts.neutral;
       activeRump=a.rear;
-      const stage=opts.stage||'adult',age={baby:[.49,.52,.30],juvenile:[.70,.77,.55],adolescent:[.87,.91,.80],adult:[1,1,1]}[stage]||[1,1,1];
+      const stage=({baby:'baby',adult:'juvenile',evolved:'adolescent',ascended:'adult'})[opts.stage||'adult']||'juvenile',age={baby:[.49,.52,.30],juvenile:[.70,.77,.55],adolescent:[.87,.91,.80],adult:[1,1,1]}[stage]||[1,1,1];
       const bodyName=meta['body-'+stage]?'body-'+stage:'body',B=meta[bodyName],bs=252/B.w;
       const bodyWidth=clamp(1+(traits.includes('swimmer')?.09:0)+(traits.includes('climber')?.055:0)-(traits.includes('runner')?.02:0),.98,1.12);
       const bodyHeight=clamp(1-(traits.includes('swimmer')?.06:0)+(traits.includes('runner')?.045:0)-(traits.includes('climber')?.035:0),.94,1.045);
@@ -170,7 +170,7 @@
       // One silhouette. Both gait and proportion variants reference these fixed coordinates.
       const anchors=(stage==='baby'?{hip:[.23,.80],shoulder:[.69,.83],tail:[.08,.79],wing:[.56,.70]}:stage==='juvenile'?{hip:[.23,.78],shoulder:[.70,.80],tail:[.075,.77],wing:[.55,.70]}:stage==='adolescent'?{hip:[.23,.78],shoulder:[.70,.76],tail:[.075,.755],wing:[.55,.665]}:{hip:[.23,.77],shoulder:[.70,.73],tail:[.075,.755],wing:[.55,.665]});
       // The femur originates at the center of the existing rump, not in front of it.
-      anchors.hip[0]-=.075;anchors.hip[1]-=.012;anchors.shoulder[0]+=.025;
+      anchors.hip[0]-=.075;anchors.hip[1]+=.004;anchors.shoulder[0]+=.025;
       const ax=anchors.hip[0]*bw,fx=anchors.shoulder[0]*bw,hy=anchors.hip[1]*bh,fy=anchors.shoulder[1]*bh;
       const ankleY=ground-footH,frontLen=a.frontLength*age[1]*(swimming?.53:1),rearLen=a.rearLength*age[1]*(swimming?.54:1);
       const ang=clamp((rearLen-frontLen-(fy-hy))/Math.max(1,fx-ax),-.11,.11)+(running?.047*Math.sin(t):swimming?-.05+.02*Math.sin(t):moving?.012*Math.sin(t):0),cos=Math.cos(ang),sin=Math.sin(ang);
@@ -208,7 +208,7 @@
         const padOffset=(pm.w*.54-pivot[0])*ps;
         const runner=traits.includes('runner'),jumper=traits.includes('jumper'),climber=traits.includes('climber'),swimmer=traits.includes('swimmer');
         // Hind paws remain behind the hips; feet never converge beneath the belly.
-        const rearSet=runner?11:jumper?14:climber?10:swimmer?9:11;
+        const rearSet=runner?15:jumper?17:climber?13:swimmer?11:14;
         const rest=front?-padOffset-1:-padOffset-(swimming?6:rearSet);
         const spread=far?(front?16:-12):(front?-6:1);
         const footX=root[0]+rest+spread+swing-(swimming?(front?14:19):0)-idleShift;
@@ -224,7 +224,7 @@
         function map(y){
           let j=0;while(j<points.length-2&&y>points[j+1][1])j++;const p=points[j],q=points[j+1],u=(y-p[1])/Math.max(1,q[1]-p[1]);
           const X=lerp(p[0],q[0],u),ty=lerp(targets[j][1],targets[j+1][1],u),tx=lerp(targets[j][0],targets[j+1][0],u);
-          const ws=widthScale*(!front&&!far?1+.33*(1-smooth(.31,.59,y/m.h)):1);
+          const ws=widthScale*(!front&&!far?1+.20*(1-smooth(.31,.59,y/m.h)):1);
           return [tx-X*ws,ty,ws];
         }
         // Pixel-sized strips make one continuous deforming skin.

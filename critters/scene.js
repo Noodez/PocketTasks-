@@ -1,11 +1,11 @@
-import './rig.js?v=02307';
+import './rig.js?v=02308';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
 export function ready(){
  if(!loading)loading=(async()=>{
- const meta=await fetch(new URL('./parts-meta.json?v=02307',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
- const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02307',import.meta.url);await im.decode();return [name,im]})));
+ const meta=await fetch(new URL('./parts-meta.json?v=02308',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
+ const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02308',import.meta.url);await im.decode();return [name,im]})));
  rig=R.createRig(images,meta,factory);return rig;
  })();
  return loading;
@@ -122,7 +122,7 @@ export function mountScene(canvas,pets,opts={}){
  if(m.until<0){if(m.mode==='idle'){m.mode=Math.random()<.12?'run':'walk';m.until=1800+Math.random()*3100;}else{m.mode='idle';m.until=1600+Math.random()*2800;if(Math.random()<.46)m.dir*=-1;}}
  if(m.mode!=='idle'){
    const v=m.mode==='run'?130:34;
-   const age={baby:.49,juvenile:.70,adolescent:.87,adult:1}[m.p.stage]||1;
+   const age={baby:.49,adult:.70,evolved:.87,ascended:1}[m.p.stage]||1;
    m.x+=dt/1000*v*m.dir*m.base/.46*age*(m.p.traits.includes('runner')?1.15:1);
    const edge=95;if(m.x<edge||m.x>w-edge){m.x=Math.max(edge,Math.min(w-edge,m.x));m.dir*=-1;m.mode='idle';m.until=600;}
  }
