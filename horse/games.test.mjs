@@ -183,3 +183,18 @@ for(const mode of ['easy','medium','hard'])for(const rating of [1,259,260,1000])
  const savedCard=game.cards[game.correct];assert(sortPhase(game,'review'));assert(sortPhase(game,'start'));assert.equal(game.correct,1);assert.equal(game.cards[game.correct],savedCard);assert.equal(game.misses,0);
 }
 console.log('PASS sorting: all nine cards mapped to exactly one visibly labelled group at every rule tier; wrong-card retry and advance.');
+
+// Each brain game exposes a bottom-right entry and independent exit on its play panel.
+const {rewardsView}=await import('./views.js');
+for(const key of Object.keys(GAMES)){
+ const g=makeGame(key,1,Math.random,'medium'),kind=key==='maze'?'maze':'game';
+ for(const phase of [g.phase,'play','done']){
+  g.phase=phase;
+  const markup=rewardsView(freshCreatureSave(),g);
+  assert(markup.includes('data-screen="'+kind+'" data-placement="entry"'));
+  assert(markup.includes('data-screen="'+kind+'" data-placement="exit"'));
+  assert(markup.indexOf('class="game-content"')<markup.indexOf('class="game-fullscreen-actions"'));
+  assert(markup.indexOf('class="game-fullscreen-actions"')>0);
+ }
+}
+console.log('PASS bottom-right fullscreen entry and exit on all six brain games.');

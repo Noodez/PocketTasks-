@@ -185,9 +185,10 @@ export function gameView(g,state) {
   const title = GAMES[g.key],mode=gameMode(g.mode),caption=GAME_MODES[mode].label+' · Rating '+g.rating+' / 1,000';
   const streak=state?gameStreak(state,g.key):clearsOf(g.streak);
   const status=streakDisplay(streak);
-  if (g.phase === 'done') return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>'+status+'<p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat'+(g.multiplier===2?' · 2× streak bonus!':'')+'.</p>' +
+  const meta='<div class="game-meta"><h2>'+title+'</h2><p class="detail">'+caption+'</p>'+status+'</div>';
+  if (g.phase === 'done') return meta+'<div class="game-content"><p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat'+(g.multiplier===2?' · 2× streak bonus!':'')+'.</p>' +
     (g.streakQualified===false?'<p class="detail">You still earned XP! Your next qualifying clear starts a new streak.</p>':'')+
-    '<button data-action="game" data-key="' + g.key + '" data-mode="'+mode+'">Play again</button>';
+    '<button data-action="game" data-key="' + g.key + '" data-mode="'+mode+'">Play again</button></div>';
   let view = '';
   if (g.key === 'memory' || g.key === 'trail') {
     const trail = g.key === 'trail';
@@ -226,8 +227,8 @@ export function gameView(g,state) {
     return cell(open ? symbol : '•', i, {disabled:open || g.moves.length === 2, className:open ? 'lit' : '',
       label:open ? symbol : 'Hidden card ' + (i + 1)});
   }));
-  return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>'+status+
-    (g.misses>0?'<p class="detail">Streak ended. Finish for normal XP; a new streak can start next round.</p>':'')+view;
+  return meta+'<div class="game-content">'+
+    (g.misses>0?'<p class="detail">Streak ended. Finish for normal XP; a new streak can start next round.</p>':'')+view+'</div>';
 }
 
 export function adjacent(a, b, size) {

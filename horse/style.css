@@ -248,3 +248,40 @@ body.immersive-race .race-stage .critter-race{width:100%;max-height:none;height:
 .sort-play-head{display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin:.4rem 0}
 .sort-play-head button{min-height:44px}
 .sort-pen{min-height:3.4rem}
+
+/* Whole-site fullscreen keeps the ordinary navigation. Independent game focus
+   hides it only for that playfield, and the bottom-right exit stays reachable. */
+header{gap:.45rem}
+header a{font-size:clamp(1.05rem,5vw,1.32rem)}
+header output{margin-inline-start:auto;min-width:0;text-align:right;white-space:normal;font-size:clamp(.68rem,2.8vw,.82rem)}
+.site-fullscreen-icon{width:44px;height:44px;min-height:44px;flex:0 0 44px;align-self:center;padding:0;font-size:1.35rem;border-radius:.65rem}
+body.site-fullscreen:not(.game-immersive)>header{padding-top:max(.65rem,env(safe-area-inset-top));padding-left:max(1rem,env(safe-area-inset-left),calc((100% - 52rem)/2));padding-right:max(1rem,env(safe-area-inset-right),calc((100% - 52rem)/2))}
+body.site-fullscreen:not(.game-immersive)>#dock{padding-left:max(.6rem,env(safe-area-inset-left));padding-right:max(.6rem,env(safe-area-inset-right))}
+body.site-fullscreen:not(.game-immersive)>#app{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
+#dock .site-fullscreen-icon{margin-inline-start:.15rem}
+.game-fullscreen-actions{display:flex;justify-content:flex-end;margin:.4rem 0 0}
+.game-fullscreen-actions button{min-height:44px}
+body.game-immersive .game-fullscreen-actions{display:none}
+body.game-immersive>#app{padding-bottom:calc(4rem + env(safe-area-inset-bottom))}
+.fullscreen-exit{left:auto;right:max(.55rem,env(safe-area-inset-right));transform:none;bottom:max(.55rem,env(safe-area-inset-bottom));z-index:10}
+body.immersive-game .game{width:min(100%,36rem);max-width:none;border:0;background:transparent;margin:0 auto;padding:.35rem .5rem}
+body.immersive-maze .maze-game{width:min(100%,42rem);margin:0 auto}
+body.game-immersive .game-meta h2{margin:.15rem 0 .3rem}
+body.game-immersive .game-meta>.detail{margin-bottom:.35rem}
+body.game-immersive .game-meta .game-streak{margin:.35rem 0 .5rem;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+body.immersive-game .game-content{min-width:0}
+body.immersive-game .game-grid{width:min(100%,27rem,max(12rem,calc(100dvh - 15.5rem)));margin:.45rem auto}
+body.immersive-game .game-content>p{margin:.3rem 0 .5rem}
+body.immersive-game .game-content>button{min-height:44px}
+body.immersive-game .sort-card{padding:.5rem}
+body.immersive-game .sort-pen{min-height:44px}
+body.immersive-maze .maze-grid.game-grid{width:min(100%,43dvh,27rem)}
+@media (orientation:landscape) and (max-height:600px){
+ body.immersive-game .game{width:min(100%,48rem);display:grid;grid-template-columns:minmax(10rem,.75fr) minmax(0,1.25fr);column-gap:1rem;align-items:start}
+ body.immersive-game .game-grid{width:min(100%,25rem,max(11rem,calc(100dvh - 8.5rem)))}
+ body.immersive-maze .maze-game{width:min(100%,50rem)}
+ body.immersive-maze .maze-grid.game-grid{width:min(100%,52dvh,26rem)}
+ body.immersive-maze .maze-game .maze-playfield{grid-template-columns:minmax(0,1fr) auto}
+ /* Short landscape screens can scroll rather than cropping rules or buttons. */
+ body.immersive-game .game-meta{position:sticky;top:3rem;min-width:0}
+}

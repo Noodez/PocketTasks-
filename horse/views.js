@@ -1,11 +1,11 @@
-import {fullscreenButton} from './fullscreen.js?v=023013';
+import {fullscreenButton} from './fullscreen.js?v=023014';
 import {POSE_CELLS,posePosition} from './motion.js?v=02209';
 import {coatLabel, createCoat} from './coats.js?v=02209';
 import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLabel} from './mutations.js?v=02209';
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
   space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02209';
 import {RANKS, TRAINING} from './course.js?v=02209';
-import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023013';
+import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023014';
 
 import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02209';
 import {artStyle} from './art.js?v=02209';
@@ -119,7 +119,10 @@ export function taskEditor(state, group, task, currentList) {
 }
 
 export function rewardsView(state, game) {
-  if (game) return '<div class="game-toolbar"><button class="link" data-action="games-back">‹ Rewards</button>'+(game.key==='maze'?fullscreenButton('maze'):'')+'</div><section class="panel game'+(game.key==='maze'?' maze-game':'')+'">' + gameView(game,state) + '</section>';
+  if (game){
+    const kind=game.key==='maze'?'maze':'game';
+    return '<div class="game-toolbar"><button class="link" data-action="games-back">‹ Rewards</button></div><section class="panel game '+(game.key==='maze'?'maze-game':'game-'+game.key)+'">'+gameView(game,state)+'<div class="game-fullscreen-actions">'+fullscreenButton(kind,'entry')+'</div></section>'+fullscreenButton(kind,'exit');
+  }
   const mode=gameMode(state.settings?.brainDifficulty);
   return back('tasks','Tasks') + '<h1>Rewards</h1><h2>Brain games</h2>'+
     '<section class="panel brain-game-difficulty"><p class="detail">Choose your challenge · suggested age ranges</p><div class="game-mode-picker" role="group" aria-label="Brain game difficulty">'+Object.entries(GAME_MODES).map(([key,info])=>'<button class="'+(mode===key?'':'secondary')+'" data-action="game-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"><strong>'+info.label+'</strong><small>'+info.ages+'</small><small>'+info.description+'</small></button>').join('')+'</div><p class="detail">All modes are available to everyone. Ratings are saved separately. Clear a game for one treat. Three consecutive mistake-free clears in a game unlock 2× XP. One mistake breaks only that game’s streak. Streaks are saved and never expire.</p></section><div class="game-list">' +

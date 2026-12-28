@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="version" content="alpha.02.30.13">
+  <meta name="version" content="alpha.02.30.14">
   <title>Pocket Stable</title>
-  <link rel="stylesheet" href="horse/style.css?v=023013">
+  <link rel="stylesheet" href="horse/style.css?v=023014">
   <link rel="stylesheet" href="critters/style.css?v=023013">
-  <script type="module" src="horse/app.js?v=023013"></script>
+  <script type="module" src="horse/app.js?v=023014"></script>
 </head>
 <body>
-  <header><a href="#stable" aria-label="Pocket Stable home">Pocket Stable</a><output id="wallet"></output></header>
+  <header><a href="#stable" aria-label="Pocket Stable home">Pocket Stable</a><output id="wallet"></output><button type="button" class="secondary small site-fullscreen-icon" data-action="fullscreen-toggle" data-screen="site" data-placement="site-entry" aria-label="Enter website full screen" title="Full screen" aria-pressed="false">⛶</button></header>
   <main id="app"></main>
   <nav id="dock" aria-label="Stable Phone screens">
-    <a href="#tasks">Tasks</a><a href="#stable">Creatures</a><a href="#utilities">Utilities</a>
+    <a href="#tasks">Tasks</a><a href="#stable">Creatures</a><a href="#utilities">Utilities</a><button type="button" class="secondary small site-fullscreen-icon" data-action="fullscreen-toggle" data-screen="site" data-placement="site-exit" aria-label="Exit website full screen" title="Exit full screen" aria-pressed="false" hidden>↙</button>
   </nav>
   <aside id="notice" role="status" aria-live="polite"></aside>
 </body>

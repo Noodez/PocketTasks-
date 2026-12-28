@@ -255,3 +255,9 @@ try{
  assert(groupSaves>=2);
  console.log('PASS actual training UI: fixed track markup, synchronized payout once, centered intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
 }finally{Date.now=actualNow}
+for(const markup of [raceHtml,trainingHtml]){
+ assert(markup.indexOf('class="race-stage"')<markup.indexOf('class="game-fullscreen-actions"'));
+ assert(markup.indexOf('class="game-fullscreen-actions"')<markup.indexOf('data-placement="entry"'));
+ assert(markup.includes('data-placement="exit"'));
+}
+console.log('PASS fullscreen entry follows race/training playfield, exit remains separate.');

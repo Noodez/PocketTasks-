@@ -36,3 +36,27 @@ separate.toggle('race');assert(entry.hidden&&!footer.hidden);
 separate.sync();assert(entry.hidden&&!footer.hidden);
 separate.toggle('race');assert(!entry.hidden&&footer.hidden);
 console.log('PASS separate race entry and always-reachable exit controls.');
+
+// Site mode survives navigation and independent focused playfields, with one native request.
+for(const native of [true,false]){
+ const m=mock(native),make=(screen,placement)=>({dataset:{screen,placement},hidden:false,textContent:'',setAttribute(){}});
+ const siteEntry=make('site','site-entry'),siteExit=make('site','site-exit');
+ let routeButtons=[];
+ m.doc.querySelectorAll=()=>[siteEntry,siteExit,...routeButtons];
+ const s=createFullscreenController(m.doc);
+ s.sync();assert(!siteEntry.hidden&&siteExit.hidden);
+ s.toggle('site');await Promise.resolve();
+ assert.equal(s.mode,'site');assert(s.site);assert(m.classes.has('site-fullscreen'));assert(!m.classes.has('game-immersive'));assert(siteEntry.hidden&&!siteExit.hidden);
+ for(const kind of ['race','maze','game']){
+  const entry=make(kind,'entry'),exit=make(kind,'exit');
+  routeButtons=[entry,exit];s.sync();assert(!entry.hidden&&exit.hidden);
+  s.toggle(kind);assert.equal(s.mode,kind);assert(s.site);assert(m.classes.has('site-fullscreen')&&m.classes.has('game-immersive'));assert(entry.hidden&&!exit.hidden);
+  s.sync();assert.equal(m.natives(),native?1:0);
+  s.toggle(kind);assert.equal(s.mode,'site');assert(!m.classes.has('game-immersive'));assert(!entry.hidden&&exit.hidden);assert.equal(m.exits(),0);
+  s.toggle(kind);routeButtons=[];s.sync();assert.equal(s.mode,'site');assert(!m.classes.has('game-immersive'));
+ }
+ s.toggle('site');assert(!s.site);assert.equal(s.mode,'');assert.equal(m.exits(),native?1:0);
+ routeButtons=[make('game','entry'),make('game','exit')];s.toggle('game');await Promise.resolve();assert(!s.site&&s.mode==='game');
+ s.toggle('game');assert.equal(s.mode,'');assert(!m.classes.has('game-immersive'));
+}
+console.log('PASS independent site fullscreen, focused race/maze/game modes, route persistence, nested exits and native/CSS fallback.');
