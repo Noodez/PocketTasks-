@@ -203,3 +203,14 @@ listeners.change({target:{dataset:{critterField:'boost-egg'},value:eggA.id}});
 assert(html.includes(eggA.id+'" selected'));
 assert(saves>=3);
 console.log('PASS hatchery shop UI: navigation, egg selection, buy/use actions, re-render and saves.');
+
+// Race and training screens expose the same fullscreen toggle without changing the race instance.
+M.addPet(uiState.critters,M.founder('runner'));
+uiState.player.completed=10;
+ui.view('training');
+click('race-start');
+assert.equal(route,'race');
+const raceHtml=ui.view('race');assert(raceHtml.includes('data-screen="race"'));assert(raceHtml.includes('id="race"'));
+ui.view('training');click('train');assert.equal(route,'race');
+const trainingHtml=ui.view('race');assert(trainingHtml.includes('data-screen="race"'));assert(trainingHtml.includes('training'));
+console.log('PASS full-screen control present in both races and training.');

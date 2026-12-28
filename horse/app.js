@@ -1,3 +1,4 @@
+import {createFullscreenController} from './fullscreen.js?v=023012';
 import {artDiagnostic} from './art.js?v=02209';
 import {frameForMotion,setSpritePose} from './motion.js?v=02209';
 import {SPAWN_BREEDS, wholeModelFor, MODEL_BREEDS, PATTERN_NAMES, ACTIVE_MORPH, BODY_NAMES,TRAIT_OPTIONS, MORPH_SCHEMA, ANATOMY_SCHEMA, anatomyFor, renderMorphologyFor, morphologyFor, appearanceFor, getDefaultProfile} from './wildblood-profiles.js?v=02209';
@@ -6,17 +7,18 @@ import {createCoat, wildCoat} from './coats.js?v=02209';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
   freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02209';
 import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02209';
-import {GAMES, GAME_MODES, gameMode, gameProgress, recordGameClear, recordGameMistake, makeGame, playMove} from './games.js?v=023010';
+import {GAMES, GAME_MODES, gameMode, gameProgress, recordGameClear, recordGameMistake, makeGame, playMove, MAZE_DIRECTIONS, MAZE_STEP_MS, mazeStep, mazeNeighbor, mazeCell, mazeLabel} from './games.js?v=023012';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=023010';
+  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=023012';
 
 import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=023011';
 import {advance} from '../critters/model.js?v=023011';
 import {friendCode,addFriend,completeBrainTask,brainLevel,brainXP,LEVEL_XP,recordBrainGame} from '../critters/player.js?v=023010';
-import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=023011';
+import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=023012';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
 const notice = document.querySelector('#notice');
+const fullscreen=createFullscreenController(document);
 let state;
 let loadIssue = '';
 try {
@@ -134,7 +136,7 @@ function render() {
   document.querySelector('#wallet').textContent = state.treats + ' treats · ' + state.coins + ' coins';
   document.body.classList.toggle('reduce-motion', !state.settings.motion);
   critterUI.stop(route);
-  if(CRITTER_ROUTES.has(route)){app.innerHTML=critterUI.view(route,arg);critterUI.mount(route,arg);return;}
+  if(CRITTER_ROUTES.has(route)){app.innerHTML=critterUI.view(route,arg);fullscreen.sync();critterUI.mount(route,arg);return;}
   switch (route) {
     case 'tasks': {
       const n=state.player.completed,level=brainLevel(state.player),progress=brainXP(state.player)%LEVEL_XP;
@@ -165,7 +167,7 @@ function render() {
       break;
     }
     case 'updates':
-      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.11 · Creature Update</p><h2>Eggspress delivery</h2><p>We have installed egg-friendly heating. The eggs are demanding a five-star nursery.</p><ul><li>Buy warm wraps for 2 treats (−1 hour), sunstones for 5 coins (−3 hours), and hatching crystals for 12 coins (−6 hours).</li><li>Stockpile supplies and apply them to any incubating egg. Boosts stack; eggs become ready at zero.</li><li>The 12-hour free incubation, 12 hatchery slots and all existing saves are unchanged.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.10 · Creature Update</p><h2>On a roll</h2><p>Our brain cells have formed a conga line.</p><ul><li>Each brain game tracks its own saved win streak, shared across difficulty modes.</li><li>Three mistake-free clears unlock double keeper XP, including the third clear. One treat per clear still.</li><li>One mistake ends that game’s streak immediately, but closing the game or taking a break never does.</li><li>Existing player XP and game ratings are preserved.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.9 · Creature Update</p><h2>Brain Gains</h2><p>The Memory Tiles have been to the gym. They are now significantly more annoying.</p><ul><li>Easy, Medium and Hard modes for all six brain games.</li><li>Suggested age ranges are optional; anyone can choose any challenge.</li><li>Hard Trail Echo reverses the sequence, Pattern Patch interleaves two patterns, and Path Finder adds checkpoints.</li><li>Each mode has its own saved difficulty rating. Easy earns 1 XP, Medium 3–4 XP, Hard 5–7 XP based on mistakes; all give one treat.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.8 · Creature Update</p><h2>Growing into their paws</h2><p>The critters have decided that adulthood is not, in fact, the end of growing up.</p><ul><li>Babies become adults after 24 hours; feeding reduces that timer. Adults can breed and race right away.</li><li>Evolution I unlocks at level 50 and Evolution II at level 100, subject to your keeper level.</li><li>Shorter rear legs and a slightly lowered rump for a more natural stance.</li><li>Existing creatures keep their genes, XP, trained stats and adult performance.</li><li>One-time reset of keeper XP and brain-game difficulties together. Tasks now give 10 XP, brain games give 1 XP, and every 50 XP raises your saved keeper level. Creature and task records are kept.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.7 · Creature Update</p><h2>Training montage</h2><p>The critters requested a five-second snack break between training rounds. We negotiated.</p><ul><li>Automatic training repeats after everyone finishes, with a countdown and pause button.</li><li>Your Brain garden keeper level determines the creature level cap. Earned XP is preserved; new XP and training stop at the cap.</li><li>Creatures can still race and receive care at the cap. Existing excess XP unlocks as you grow.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
+      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.12 · Creature Update</p><h2>Arrows & amphitheaters</h2><p>The maze has discovered feet. The racing critters have requested a larger stage.</p><ul><li>Path Finder glides with directional arrows or keyboard arrow keys. Stop at walls or forks, and use the center stop button at any time.</li><li>Full-screen mode for races, training and the maze. No restarted races or lost rewards.</li><li>All game ratings, saved streaks and egg progress are preserved.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.11 · Creature Update</p><h2>Eggspress delivery</h2><p>We have installed egg-friendly heating. The eggs are demanding a five-star nursery.</p><ul><li>Buy warm wraps for 2 treats (−1 hour), sunstones for 5 coins (−3 hours), and hatching crystals for 12 coins (−6 hours).</li><li>Stockpile supplies and apply them to any incubating egg. Boosts stack; eggs become ready at zero.</li><li>The 12-hour free incubation, 12 hatchery slots and all existing saves are unchanged.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.10 · Creature Update</p><h2>On a roll</h2><p>Our brain cells have formed a conga line.</p><ul><li>Each brain game tracks its own saved win streak, shared across difficulty modes.</li><li>Three mistake-free clears unlock double keeper XP, including the third clear. One treat per clear still.</li><li>One mistake ends that game’s streak immediately, but closing the game or taking a break never does.</li><li>Existing player XP and game ratings are preserved.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.9 · Creature Update</p><h2>Brain Gains</h2><p>The Memory Tiles have been to the gym. They are now significantly more annoying.</p><ul><li>Easy, Medium and Hard modes for all six brain games.</li><li>Suggested age ranges are optional; anyone can choose any challenge.</li><li>Hard Trail Echo reverses the sequence, Pattern Patch interleaves two patterns, and Path Finder adds checkpoints.</li><li>Each mode has its own saved difficulty rating. Easy earns 1 XP, Medium 3–4 XP, Hard 5–7 XP based on mistakes; all give one treat.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.8 · Creature Update</p><h2>Growing into their paws</h2><p>The critters have decided that adulthood is not, in fact, the end of growing up.</p><ul><li>Babies become adults after 24 hours; feeding reduces that timer. Adults can breed and race right away.</li><li>Evolution I unlocks at level 50 and Evolution II at level 100, subject to your keeper level.</li><li>Shorter rear legs and a slightly lowered rump for a more natural stance.</li><li>Existing creatures keep their genes, XP, trained stats and adult performance.</li><li>One-time reset of keeper XP and brain-game difficulties together. Tasks now give 10 XP, brain games give 1 XP, and every 50 XP raises your saved keeper level. Creature and task records are kept.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.7 · Creature Update</p><h2>Training montage</h2><p>The critters requested a five-second snack break between training rounds. We negotiated.</p><ul><li>Automatic training repeats after everyone finishes, with a countdown and pause button.</li><li>Your Brain garden keeper level determines the creature level cap. Earned XP is preserved; new XP and training stop at the cap.</li><li>Creatures can still race and receive care at the cap. Existing excess XP unlocks as you grow.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
       break;
     case 'settings':
       app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +
@@ -200,6 +202,7 @@ function render() {
       break;
     default: app.innerHTML=critterUI.view('stable');critterUI.mount('stable');
   }
+  fullscreen.sync();
 }
 function syncTaskEditor() {
   const form = getEditor();
@@ -294,6 +297,46 @@ function showMemory(round) {
     render();
   }, duration);
 }
+let mazeTimer=null;
+function updateMazeBoard(round){
+ const board=document.getElementById('maze-grid');if(!board||game!==round)return;
+ board.setAttribute('aria-label',mazeLabel(round));
+ for(let i=0;i<round.grid.length;i++){
+  const cell=mazeCell(round,i),node=board.children[i];
+  if(node.className!==cell.cls)node.className=cell.cls;
+  if(node.textContent!==cell.text)node.textContent=cell.text;
+ }
+ const diamonds=document.getElementById('maze-diamonds');if(diamonds)diamonds.textContent='Diamonds '+round.collected.length+' / '+round.checkpoints.length;
+ const status=document.getElementById('maze-status');if(status)status.textContent=round.direction?'Moving '+round.direction:'Choose a direction';
+ document.querySelectorAll('[data-action="maze-direction"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.direction===round.direction)));
+}
+function stopMaze(refresh=false){
+ clearTimeout(mazeTimer);mazeTimer=null;
+ if(game?.key==='maze'){game.direction=null;if(refresh)updateMazeBoard(game);}
+}
+function steerMaze(direction){
+ const round=game;
+ if(round?.key!=='maze'||round.phase!=='play'||page()[0]!=='rewards'||document.hidden||!Object.hasOwn(MAZE_DIRECTIONS,direction))return;
+ if(round.direction===direction&&mazeTimer!==null)return;
+ stopMaze();round.direction=direction;
+ function step(){
+  mazeTimer=null;
+  if(game!==round||round.phase!=='play'||page()[0]!=='rewards'||document.hidden||round.direction!==direction){round.direction=null;return;}
+  const outcome=mazeStep(round,direction);
+  if(outcome==='win'){stopMaze();finishGame();return;}
+  if(outcome==='continue')mazeTimer=setTimeout(step,MAZE_STEP_MS);
+  else round.direction=null;
+  updateMazeBoard(round);
+ }
+ step();
+}
+document.addEventListener('keydown',event=>{
+ if(game?.key!=='maze'||game.phase!=='play'||page()[0]!=='rewards'||event.altKey||event.ctrlKey||event.metaKey)return;
+ const dir={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[event.key];
+ if(dir){event.preventDefault();if(!event.repeat)steerMaze(dir);}
+ else if(event.key===' '&&!event.target.closest?.('button')){event.preventDefault();stopMaze(true);}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMaze(true)});
 function finishGame() {
   if(!game||!recordGameClear(state,game))return;
   const leveled=recordBrainGame(state,game.earnedXP);
@@ -455,16 +498,20 @@ document.addEventListener('click', event => {
       state.tasks = state.tasks.filter(t => t.id !== id); editor = null; save(); break;
     case 'task-done': return completeTask(id,false);
     case 'task-start': return completeTask(id,true);
+    case 'fullscreen-toggle': fullscreen.toggle(button.dataset.screen);return;
+    case 'maze-direction': steerMaze(button.dataset.direction);return;
+    case 'maze-stop': stopMaze(true);return;
     case 'game-mode':
       if(!Object.hasOwn(GAME_MODES,mode))return;
+      stopMaze();
       state.settings.brainDifficulty=mode;game=null;save();break;
     case 'game': {
       if (!Object.hasOwn(GAMES,key)) return;
       const selected=gameMode(mode||state.settings.brainDifficulty);
-      game=makeGame(key,Math.max(1,gameProgress(state,key,selected).rating-(easy?50:0)),Math.random,selected);
+      stopMaze();game=makeGame(key,Math.max(1,gameProgress(state,key,selected).rating-(easy?50:0)),Math.random,selected);
       break;
     }
-    case 'games-back': game = null; break;
+    case 'games-back': stopMaze();game = null; break;
     case 'daily-quest':
       if (state.daily?.date !== dateKey() || state.daily.count < 3 || state.daily.claimed) return;
       state.daily.claimed = true; addTreats(3); break;
@@ -618,7 +665,7 @@ document.addEventListener('submit', async event => {
 window.addEventListener('hashchange', () => {
   const [route] = page();
   if (route !== 'course') course = null;
-  if (route !== 'rewards') game = null;
+  if (route !== 'rewards'){stopMaze();game = null;}
   editor = null;
   render(); window.scrollTo(0,0);
 });

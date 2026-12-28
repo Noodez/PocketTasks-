@@ -118,7 +118,7 @@ export function makeGame(key, rating, rng = Math.random, mode = 'easy') {
     round.grid = makeMaze(round.size, rng);
     round.moves = [0];
     round.checkpoints=challenging?shuffle(round.grid.flatMap((open,i)=>open&&i!==0&&i!==round.grid.length-1?[i]:[]),rng).slice(0,hard?2:1):[];
-    round.collected=[];
+    round.collected=[];round.direction=null;round.heading=null;
   }
   if (key === 'sort') {
     round.useTwoRules = rating >= 260;
@@ -174,15 +174,7 @@ export function gameView(g,state) {
   }
   if (g.key === 'pattern') view = '<p>'+(g.patternKind==='interleaved'?'Two repeating patterns alternate. Which symbol comes next?':'Which symbol comes next?')+'</p><p class="symbols pattern-sequence">' + g.sequence.join(' ') +
     ' <b>?</b></p>' + grid(4, g.options.map((symbol, i) => cell(symbol, i, {label:symbol})));
-  if (g.key === 'maze') view = '<p>Tap an adjacent tile to move'+(g.checkpoints?.length?'. Collect every diamond before reaching the sanctuary.':'. Reach the sanctuary.')+'</p>'+
-      (g.checkpoints?.length?'<p class="detail">Diamonds '+g.collected.length+' / '+g.checkpoints.length+'</p>':'')+
-    grid(g.size, g.grid.map((open, i) => {
-      const path = g.moves.includes(i);
-      const checkpoint=g.checkpoints?.includes(i),got=g.collected?.includes(i);
-      const label = i===g.moves.at(-1)?'●':i===g.grid.length-1?'⌂':checkpoint?(got?'✓':'◆'):path?'•':'';
-      return cell(label, i, {disabled:!open, className:!open?'wall':checkpoint&&!got?'checkpoint':path?'lit':'',
-        label:i===g.grid.length-1?'Sanctuary':checkpoint?(got?'Collected diamond':'Diamond'):'Trail tile '+(i+1)});
-    }));
+  if (g.key === 'maze') view = mazeView(g);
   if (g.key === 'sort') {
     const card = g.cards[g.correct];
     const instructions=mode==='hard'?['Gold stars','Other stars','Other gold cards','Everything else']:mode==='medium'?['All gold cards','Non-gold stars','Everything else']:g.useTwoRules?['Stars or gold cards','Everything else']:['Stars','Everything else'];
@@ -200,6 +192,47 @@ export function gameView(g,state) {
 
 export function adjacent(a, b, size) {
   return Math.abs(Math.floor(a/size) - Math.floor(b/size)) + Math.abs(a%size - b%size) === 1;
+}
+export const MAZE_DIRECTIONS=Object.freeze({
+  up:{dr:-1,dc:0,symbol:'↑',label:'Up'},left:{dr:0,dc:-1,symbol:'←',label:'Left'},
+  down:{dr:1,dc:0,symbol:'↓',label:'Down'},right:{dr:0,dc:1,symbol:'→',label:'Right'}
+});
+export const MAZE_STEP_MS=150;
+export function mazeNeighbor(g,direction){
+  const d=Object.hasOwn(MAZE_DIRECTIONS,direction)?MAZE_DIRECTIONS[direction]:null;
+  if(!d||g?.key!=='maze'||g.phase!=='play')return -1;
+  const pos=g.moves.at(-1),r=Math.floor(pos/g.size)+d.dr,c=pos%g.size+d.dc;
+  if(r<0||c<0||r>=g.size||c>=g.size)return -1;
+  const next=r*g.size+c;return g.grid[next]?next:-1;
+}
+export function mazeStep(g,direction){
+  const next=mazeNeighbor(g,direction);
+  if(next<0)return 'blocked';
+  g.heading=direction;
+  const result=playMove(g,next);
+  if(result==='win')return 'win';
+  // At a fork, stop so a turn isn't a reaction-time test.
+  return mazeNeighbor(g,direction)<0||Object.keys(MAZE_DIRECTIONS).filter(dir=>mazeNeighbor(g,dir)>=0).length>2?'stop':'continue';
+}
+export function mazeCell(g,i){
+  const open=g.grid[i],path=g.moves.includes(i),head=i===g.moves.at(-1);
+  const checkpoint=g.checkpoints?.includes(i),got=g.collected?.includes(i);
+  const cls=!open?'wall':head?'maze-head':checkpoint&&!got?'checkpoint':path?'lit':'';
+  const text=head?(MAZE_DIRECTIONS[g.heading]?.symbol||'●'):i===g.grid.length-1?'⌂':checkpoint?(got?'✓':'◆'):path?'•':'';
+  return {cls:'game-cell maze-cell '+cls,text};
+}
+export function mazeLabel(g){
+  const pos=g.moves.at(-1);
+  return 'Maze, row '+(Math.floor(pos/g.size)+1)+', column '+(pos%g.size+1)+
+    (g.checkpoints?.length?', '+g.collected.length+' of '+g.checkpoints.length+' diamonds':'');
+}
+export function mazeView(g){
+  const controls=Object.entries(MAZE_DIRECTIONS).map(([dir,d])=>'<button type="button" class="secondary maze-arrow maze-'+dir+'" data-action="maze-direction" data-direction="'+dir+'" aria-label="Move '+d.label.toLowerCase()+'" aria-pressed="'+(g.direction===dir)+'">'+d.symbol+'</button>').join('');
+  return '<p class="maze-instructions">Use the arrows to glide through the maze. Stop at walls and forks.'+
+    (g.checkpoints?.length?' Collect every diamond.':'')+'</p>'+
+    (g.checkpoints?.length?'<p class="detail maze-diamonds" id="maze-diamonds">Diamonds '+g.collected.length+' / '+g.checkpoints.length+'</p>':'')+
+    '<div class="maze-playfield"><div class="game-grid maze-grid" id="maze-grid" style="--cols:'+g.size+'" role="img" aria-label="'+esc(mazeLabel(g))+'">'+g.grid.map((_,i)=>{const cell=mazeCell(g,i);return '<div aria-hidden="true" class="'+cell.cls+'">'+cell.text+'</div>'}).join('')+'</div>'+
+    '<div class="maze-commands"><div class="maze-pad" role="group" aria-label="Maze movement">'+controls+'<button type="button" class="secondary maze-stop" data-action="maze-stop" aria-label="Stop moving">■</button></div><p class="detail maze-status" id="maze-status">'+(g.direction?'Moving '+g.direction:'Choose a direction')+'</p></div></div>';
 }
 export function playMove(g, index) {
   if (g.phase !== 'play' || !Number.isInteger(index) || index < 0) return;
@@ -221,9 +254,9 @@ export function playMove(g, index) {
     case 'maze':
       if (!g.grid[index] || !adjacent(g.moves.at(-1), index, g.size)) return;
       if(g.checkpoints?.includes(index)&&!g.collected.includes(index))g.collected.push(index);
-      if (index === g.grid.length - 1&&(!g.checkpoints?.length||g.collected.length===g.checkpoints.length)) return 'win';
       if (g.moves.includes(index)) g.moves = g.moves.slice(0, g.moves.indexOf(index) + 1);
       else g.moves.push(index);
+      if(index===g.grid.length-1&&(!g.checkpoints?.length||g.collected.length===g.checkpoints.length))return 'win';
       break;
     case 'sort': {
       const card = g.cards[g.correct];

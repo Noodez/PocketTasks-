@@ -130,3 +130,35 @@ for(const key of Object.keys(GAMES)){
  assert(recordGameClear(streakSave,retry));assert.equal(retry.earnedXP,7);assert.equal(gameStreak(streakSave,key),1);
 }
 console.log('PASS all six game streaks: third perfect clear doubles payouts; mode switches, persistence, immediate single-mistake reset, independent streaks, normal XP after mistake, no repeated rewards.');
+
+// Directional movement must always use adjacent open tiles and preserve goals.
+const {MAZE_DIRECTIONS,mazeNeighbor,mazeStep,mazeCell}=await import('./games.js');
+const directionBetween=(a,b,size)=>b===a-size?'up':b===a+size?'down':b===a-1?'left':'right';
+const corridor={key:'maze',phase:'play',size:5,grid:Array(25).fill(false),moves:[0],checkpoints:[2,8],collected:[]};
+for(const x of [0,1,2,3,4,8,13,18,19,24])corridor.grid[x]=true;
+assert.equal(mazeNeighbor(corridor,'left'),-1);assert.equal(mazeStep(corridor,'up'),'blocked');assert.deepEqual(corridor.moves,[0]);
+assert.equal(mazeStep(corridor,'right'),'continue');assert.equal(corridor.moves.at(-1),1);
+assert.equal(mazeStep(corridor,'right'),'continue');assert.deepEqual(corridor.collected,[2]);
+assert.equal(mazeStep(corridor,'right'),'stop');assert.equal(corridor.moves.at(-1),3); // fork at tile 3
+assert(mazeCell(corridor,3).cls.includes('maze-head'));
+assert.equal(mazeStep(corridor,'right'),'stop');assert.equal(mazeStep(corridor,'right'),'blocked'); // no row wrap
+assert.equal(mazeStep(corridor,'left'),'stop');assert.equal(corridor.moves.at(-1),3); // reverse to fork
+assert(mazeStep(corridor,'down')!=='blocked');assert.deepEqual(corridor.collected,[2,8]);
+let directionalRounds=0;
+for(const mode of Object.keys(GAME_MODES))for(const rating of [1,1000])for(let j=0;j<40;j++){
+ const g=makeGame('maze',rating,Math.random,mode);
+ assert(gameView(g).includes('Maze movement'));assert(!gameView(g).includes('data-move='));
+ let result;
+ for(const goal of [...g.checkpoints,g.grid.length-1]){
+  for(const next of shortestPath(g,g.moves.at(-1),goal)){
+   const prev=g.moves.at(-1),dir=directionBetween(prev,next,g.size);
+   assert(Object.hasOwn(MAZE_DIRECTIONS,dir));assert.equal(mazeNeighbor(g,dir),next);
+   result=mazeStep(g,dir);assert.notEqual(result,'blocked');assert.equal(g.moves.at(-1),next);
+   if(result==='win')break;
+  }
+  if(result==='win')break;
+ }
+ assert.equal(result,'win');assert.equal(g.collected.length,g.checkpoints.length);
+ assert.equal(g.misses,0);directionalRounds++;
+}
+console.log('PASS '+directionalRounds+' directional mazes, corridor auto-glide, wall/boundary stops, fork stops, reversals and diamond collection.');

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {createFullscreenController,fullscreenButton} from './fullscreen.js';
+function mock(native){
+ const listeners={},classes=new Set(),attrs={},button={dataset:{screen:'race'},textContent:'',setAttribute:(k,v)=>attrs[k]=v};
+ let visible=true,natives=0,exits=0;
+ const doc={body:{classList:{toggle:(k,b)=>b?classes.add(k):classes.delete(k)}},documentElement:{},fullscreenElement:null,
+ querySelectorAll:()=>visible?[button]:[],querySelector:()=>visible?button:null,addEventListener:(k,v)=>{listeners[k]=v}};
+ if(native){doc.documentElement.requestFullscreen=async()=>{natives++;doc.fullscreenElement=doc.documentElement;listeners.fullscreenchange()};
+ doc.exitFullscreen=async()=>{exits++;doc.fullscreenElement=null;listeners.fullscreenchange()};}
+ return {doc,classes,button,attrs,listeners,hide:()=>visible=false,natives:()=>natives,exits:()=>exits};
+}
+assert(fullscreenButton('maze').includes('data-screen="maze"'));
+for(const native of [true,false]){
+ const m=mock(native),screen=createFullscreenController(m.doc);
+ screen.toggle('race');await Promise.resolve();
+ assert.equal(screen.mode,'race');assert(m.classes.has('immersive-race'));assert.equal(m.attrs['aria-pressed'],'true');
+ if(native){assert.equal(m.natives(),1);assert.equal(m.doc.fullscreenElement,m.doc.documentElement)}
+ // Re-render and route-stable results preserve fullscreen mode.
+ screen.sync();assert.equal(screen.mode,'race');assert.equal(m.natives(),native?1:0);
+ screen.toggle('race');assert.equal(screen.mode,'');assert(!m.classes.has('game-immersive'));assert.equal(m.attrs['aria-pressed'],'false');
+ assert.equal(m.exits(),native?1:0);
+ screen.toggle('race');await Promise.resolve();m.hide();screen.sync();assert.equal(screen.mode,'');
+}
+const m=mock(true),screen=createFullscreenController(m.doc);screen.toggle('race');await Promise.resolve();
+m.doc.fullscreenElement=null;m.listeners.fullscreenchange();assert.equal(screen.mode,'');assert(!m.classes.has('game-immersive'));
+console.log('PASS native and CSS-only fullscreen toggles, rerender persistence, exit and navigation cleanup.');

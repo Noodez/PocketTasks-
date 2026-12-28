@@ -1,3 +1,4 @@
+import {fullscreenButton} from '../horse/fullscreen.js?v=023012';
 import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=023011';
 import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02308';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -171,7 +172,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  const resultTitle=training?'Training complete!':session.outcome==='win'?'You won!':session.outcome==='draw'?'A tie!':'Race complete';
  const earned=session.entries.filter(e=>e.team==='you').reduce((a,e)=>({xp:a.xp+(e.earned?.xp||0),stat:a.stat+(e.earned?.stat||0)}),{xp:0,stat:0});
  const fullReward=training&&session.entries.every(e=>e.earned?.xp===10&&e.earned?.stat===1);
- return back('training','Training & races')+'<h1>'+title+'</h1>'+
+ return '<div class="game-toolbar race-toolbar">'+back('training','Training & races')+fullscreenButton('race')+'</div><h1 class="race-title">'+title+'</h1>'+
  '<section class="panel race-card"><div class="race-hud"><div><small>'+HABITATS[session.habitat].domain+' · '+HABITATS[session.habitat].label+'</small><strong id="race-status" role="status">'+(results?'Finished':'Get ready…')+'</strong></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:0)+'</strong></div></div>'+
  '<div class="race-legend"><span><i class="race-dot you"></i> '+(training?'Your trainees':'Your team')+'</span>'+(training?'':'<span><i class="race-dot rival"></i> Rivals</span>')+'</div>'+
  (training&&!results?autoControls(session):'')+canvas('race','critter-race',720,raceCanvasHeight(session.entries.length))+
