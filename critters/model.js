@@ -7,6 +7,8 @@ export const TYPES={
  flier:{label:'Flier',hue:282,color:'#a48bcf',part:'Feathered wings',benefit:'Air travel',drawback:'Wing drag & energy use'},
  swimmer:{label:'Swimmer',hue:214,color:'#6c9ece',part:'Webbed paws & paddle tail',benefit:'Swimming speed',drawback:'Less dry-land grip'}
 };
+export const MARKINGS=['plain','blaze','socks','freckles','piebald','blanket','dapple','sable','countershaded','mask','saddle','roan','brindle','spotted','points','collar','marbled','tipped','tobiano','overo','mealy','dorsal','mottled','ringtail','eartips','two-tone'];
+export const MARKING_LABELS={plain:'Solid',blaze:'Face blaze',socks:'Socks',freckles:'Freckles',piebald:'Piebald',blanket:'Spotted blanket',dapple:'Dapple',sable:'Sable',countershaded:'Pale belly',mask:'Face mask',saddle:'Saddle',roan:'Roan',brindle:'Brindle',spotted:'Spotted',points:'Dark points',collar:'White collar',marbled:'Marbled',tipped:'Pale tips',tobiano:'Tobiano',overo:'Overo',mealy:'Mealy muzzle',dorsal:'Dorsal stripe',mottled:'Mottled',ringtail:'Ringed tail',eartips:'Dark ear tips','two-tone':'Two-tone'};
 export const STATS=['speed','acceleration','jump','climb','fly','swim','endurance'];
 export const STAT_LABELS={speed:'Speed',acceleration:'Acceleration',jump:'Jump power',climb:'Grip',fly:'Flight',swim:'Swim speed',endurance:'Endurance'};
 export const STAGES=['baby','juvenile','adolescent','adult'],DURATIONS={baby:24*HOUR,juvenile:24*HOUR,adolescent:48*HOUR,adult:0},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
@@ -21,10 +23,14 @@ const names=['Pip','Moss','Pebble','Fern','Clover','Poppy','Lark','Juniper','Bra
 export const specialtyKey=t=>sorted(t).join('+');
 export function mixedHue(a,b,t=.5){return ((a+(((b-a+540)%360)-180)*t)%360+360)%360}
 export function traitHue(t){return t.map(x=>TYPES[x].hue).reduce((a,b,i)=>i?mixedHue(a,b,1/(i+1)):b,0)}
+export function randomCoat(traits,rng=Math.random){
+ const base=traitHue(traits),range=traits.length===1?22:28;
+ return {hue:(base+random(-range,range,rng)+360)%360,saturation:random(.36,.78,rng),shade:random(-.18,.18,rng),marking:rng()<.20?'plain':choice(MARKINGS.slice(1),rng)};
+}
 export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[]}}
 function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
- return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:num(p.xp,0,0,1e9),parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:['plain','freckles','socks','blaze'].includes(p.marking)?p.marking:'plain',potential:Object.fromEntries(STATS.map(k=>[k,num(p.potential?.[k],50,20,120)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,30)])),mutationRates:Object.fromEntries(['specialties','hue','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
+ return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:num(p.xp,0,0,1e9),parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',potential:Object.fromEntries(STATS.map(k=>[k,num(p.potential?.[k],50,20,120)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,30)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
 }
 export function normalizeData(raw,now=Date.now()){
  const d=defaultCritterData();if(!raw)return d;
@@ -40,7 +46,7 @@ export function normalizeData(raw,now=Date.now()){
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
  advance(d,now);return d;
 }
-export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],hue:(TYPES[type].hue+random(-9,9,rng)+360)%360,marking:choice(['plain','freckles','socks','blaze'],rng),stage:'adult',stageEnd:0,lastFed:0,xp:0,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
+export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],...randomCoat([type],rng),stage:'adult',stageEnd:0,lastFed:0,xp:0,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
 export function inheritTraits(a,b,rng=Math.random){
  const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]),max=Math.max(aa.length,bb.length);
  let n=rng()<.5?aa.length:bb.length;
@@ -53,12 +59,16 @@ export function inheritTraits(a,b,rng=Math.random){
 }
 export function childOf(a,b,rng=Math.random,{mutate=true}={}){
  const traits=inheritTraits(a.traits,b.traits,rng),p=founder(traits[0],rng);p.traits=traits;p.parents=[a.id,b.id];p.stage='baby';p.stageEnd=0;p.hue=(mixedHue(a.hue,b.hue,random(.05,.95,rng))+360)%360;p.marking=rng()<.5?a.marking:b.marking;
+ const inherited=(key,fallback,min,max,variation)=>clamp(random(Math.min(a[key]??fallback,b[key]??fallback)-variation,Math.max(a[key]??fallback,b[key]??fallback)+variation,rng),min,max);
+ p.saturation=inherited('saturation',.52,.30,.83,.035);p.shade=inherited('shade',0,-.20,.22,.025);
  for(const k of STATS)p.potential[k]=Math.round(clamp(random(Math.min(a.potential[k],b.potential[k])-2,Math.max(a.potential[k],b.potential[k])+2,rng),20,120));
  for(const k in p.mutationRates)p.mutationRates[k]=clamp(random(Math.min(a.mutationRates?.[k]??.001,b.mutationRates?.[k]??.001),Math.max(a.mutationRates?.[k]??.001,b.mutationRates?.[k]??.001),rng),.0001,.05);
  if(mutate)for(const [k,rate] of Object.entries(p.mutationRates)){if(rng()>=rate/100)continue;let before,after;
  if(k==='specialties'){before=[...p.traits];const available=TRAITS.filter(t=>!p.traits.includes(t));if(!available.length)continue;p.traits=sorted([...p.traits,choice(available,rng)]);after=p.traits}
  else if(k==='hue'){before=p.hue;after=p.hue=(p.hue+random(-70,70,rng)+360)%360}
- else if(k==='marking'){before=p.marking;after=p.marking=choice(['plain','freckles','socks','blaze'].filter(x=>x!==before),rng)}
+ else if(k==='marking'){before=p.marking;after=p.marking=choice(MARKINGS.filter(x=>x!==before),rng)}
+ else if(k==='saturation'){before=p.saturation;after=p.saturation=clamp(before+random(-.18,.18,rng),.30,.83)}
+ else if(k==='shade'){before=p.shade;after=p.shade=clamp(before+random(-.12,.12,rng),-.20,.22)}
  else{before=p.potential[k];after=p.potential[k]=clamp(before+(rng()<.5?-3:3),20,120);if(before===after)continue;}
  p.mutations.push({gene:k,before,after,rate});
  }

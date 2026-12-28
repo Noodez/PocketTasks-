@@ -28,25 +28,25 @@
       paw:climb&&swim?'paw-mixed':climb?'paw-feline':swim?'paw-paddle':run?'paw-runner':'paw-canine',
       tail:climb&&swim?'tail-mixed':climb?'tail-climber':swim?'tail-swimmer':'tail-standard',
       wing:fly?'wing':null,
-      frontLength:run?122:climb?77:swim?66:91,
-      rearLength:run?(jump?125:119):jump?105:climb?84:swim?70:93,
-      frontWidth:climb?1.12:run?.90:swim?1.06:1,
-      rearWidth:jump?1.12:run?.88:climb?1.12:swim?1.09:1,
+      frontLength:run?113:climb?79:swim?63:89,
+      rearLength:run?(jump?116:111):jump?100:climb?80:swim?67:88,
+      frontWidth:climb?1.02:run?.88:swim?1.06:.91,
+      rearWidth:jump?1.08:run?.84:climb?1.03:swim?1.03:.92,
       tailY:run&&!climb&&!swim?.72:1,
       pawSize:swim?45:climb?40:run?32:34
     };
   }
   function createRig(images,meta,canvasFactory) {
-    const cache=new Map();let activeMarking="plain";
+    const cache=new Map();let activeMarking="plain",activeShade=0,activeSat=.52;
     const tinted=(name,hue,neutral,far=false,fadeRoot=false)=>{
-      const key=[name,Math.round(hue),neutral,far,fadeRoot,activeMarking].join(':');if(cache.has(key))return cache.get(key);
+      const key=[name,Math.round(hue),neutral,far,fadeRoot,activeMarking,Math.round(activeShade*100),Math.round(activeSat*100)].join(':');if(cache.has(key))return cache.get(key);
       const im=images[name],{w,h}=meta[name],c=canvasFactory(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
       ctx.drawImage(im,0,0,w,h);const px=ctx.getImageData(0,0,w,h),d=px.data;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         let i=(y*w+x)*4,a=d[i+3];if(!a)continue;
         const l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;
         if(!neutral){
-          const v=hsl(hue,.52,clamp(.08+l*.77,.09,.91));
+          const v=hsl(hue,activeSat*.92,clamp(.07+l*.77+activeShade*smooth(.18,.53,l),.055,.94));
           let mask=.9*smooth(.19,.54,l);
           // Pale underfur and cheek/face remain recognizable at every coat hue.
           if(name.startsWith('body')){
@@ -57,14 +57,55 @@
             if(eye&&l<.5)mask*=.2;
           }
           if(name==='wing')mask*=.83;if(name==='paw-runner'&&y/h>.72)mask*=.5;
-          let white=0;
+          // Masks use local sprite coordinates, so markings follow the painted skin.
+          let white=0,dark=0;
+          const xx=x/w,yy=y/h;
+          const patch=(cx,cy,rx,ry,edge=.65)=>1-smooth(edge,1.15,((xx-cx)/rx)**2+((yy-cy)/ry)**2+.08*Math.sin(xx*53+yy*34)+.055*Math.sin(yy*71-xx*27));
+          const patches=arr=>Math.max(0,...arr.map(e=>patch(...e)));
           if(name.startsWith('body')){
-            const xx=x/w,yy=y/h;
-            if(activeMarking==='blaze')white=.72*Math.exp(-((xx-.91)**2/.008+(yy-.45)**2/.013));
-            if(activeMarking==='freckles')for(const [cx,cy,rx,ry] of [[.22,.62,.022,.029],[.31,.69,.017,.022],[.36,.58,.015,.021],[.42,.66,.021,.024],[.29,.79,.012,.018]])white=Math.max(white,.85*Math.exp(-3*((xx-cx)**2/rx**2+(yy-cy)**2/ry**2)));
+            if(activeMarking==='blaze')white=.9*patch(.94,.43,.075,.13);
+            if(activeMarking==='freckles')white=.83*patches([[.22,.62,.022,.029],[.31,.69,.017,.022],[.36,.58,.015,.021],[.42,.66,.021,.024],[.29,.79,.012,.018]]);
+            if(activeMarking==='piebald')white=.95*patches([[.16,.80,.16,.22],[.45,.76,.15,.14],[.75,.60,.095,.18]]);
+            if(activeMarking==='blanket')white=.9*patch(.19,.72,.27,.23)*(1-.85*patches([[.13,.69,.026,.038],[.24,.62,.022,.027],[.30,.78,.025,.038],[.09,.82,.025,.024],[.34,.69,.021,.028]]));
+            if(activeMarking==='dapple')white=.32*patches([[.19,.66,.07,.07],[.32,.67,.06,.066],[.43,.71,.07,.08],[.23,.81,.055,.055],[.52,.83,.065,.065],[.39,.88,.05,.045],[.57,.62,.045,.05]]);
+            if(activeMarking==='sable')dark=.45*(1-smooth(.62,.88,yy))*smooth(.04,.18,xx)*(1-smooth(.61,.83,xx));
+            if(activeMarking==='countershaded')white=.69*smooth(.77,.98,yy);
+            if(activeMarking==='mask')dark=.54*patch(.85,.40,.17,.19);
+            if(activeMarking==='saddle')dark=.58*patch(.38,.66,.25,.18);
+            if(activeMarking==='roan')white=.37*(.55+.45*Math.sin(xx*118+yy*84)*Math.sin(yy*155-xx*33))*smooth(.47,.65,yy)*(1-smooth(.82,1,xx));
+            if(activeMarking==='brindle')dark=.4*Math.pow(.5+.5*Math.sin(xx*43+yy*9+1.3*Math.sin(yy*19)),6)*smooth(.49,.62,yy)*(1-smooth(.63,.75,xx));
+            if(activeMarking==='spotted')dark=.61*patches([[.15,.65,.041,.061],[.28,.60,.035,.043],[.40,.69,.046,.062],[.18,.81,.035,.04],[.34,.83,.038,.045],[.48,.83,.032,.046],[.55,.66,.027,.036]]);
+            if(activeMarking==='points')dark=.46*patch(.94,.44,.13,.12);
+            if(activeMarking==='collar')white=.88*patch(.69,.66,.095,.29);
+            if(activeMarking==='tobiano')white=.94*patches([[.17,.79,.15,.30],[.45,.73,.10,.26],[.77,.71,.075,.17]]);
+            if(activeMarking==='overo')white=.9*patches([[.32,.86,.22,.13],[.63,.84,.11,.13],[.91,.42,.12,.11]]);
+            if(activeMarking==='mealy')white=.91*patches([[.95,.46,.12,.14],[.55,.91,.35,.12]]);
+            if(activeMarking==='dorsal')dark=.53*patch(.30,.60,.34,.055);
+            if(activeMarking==='mottled')dark=.28*patches([[.14,.68,.065,.081],[.31,.71,.09,.05],[.46,.80,.08,.08],[.59,.68,.06,.06],[.78,.51,.05,.08]])*(.66+.34*Math.sin(xx*66)*Math.sin(yy*53));
+            if(activeMarking==='eartips')dark=.66*(1-smooth(.02,.24,yy))*smooth(.36,.51,xx);
+            if(activeMarking==='two-tone')white=.79*smooth(.59,.77,xx)*smooth(.40,.60,yy);
+            if(activeMarking==='marbled')white=.57*patches([[.16,.72,.16,.08],[.39,.84,.19,.095],[.58,.65,.09,.10]])*(.78+.22*Math.sin(xx*42+yy*11));
           }
-          if(activeMarking==='socks'&&(name.startsWith('paw')||name.startsWith('front')||name.startsWith('rear')))white=name.startsWith('paw')?.9:smooth(.62,.83,y/h)*.8;
+          if(name.startsWith('paw')||name.startsWith('front')||name.startsWith('rear')){
+            if(activeMarking==='socks')white=name.startsWith('paw')?.89:smooth(.59,.83,yy)*.81;
+            if(activeMarking==='points')dark=name.startsWith('paw')?.55:smooth(.65,.92,yy)*.52;
+          }
+          if(name.startsWith('tail')||name.startsWith('wing')){
+            if(activeMarking==='points')dark=.38*(1-smooth(.12,.53,xx));
+            if(activeMarking==='tipped')white=.87*(1-smooth(.11,.40,xx));
+            if(activeMarking==='two-tone')dark=.35*(1-smooth(.38,.77,xx));
+            if(name.startsWith('tail')&&activeMarking==='ringtail')dark=.51*Math.pow(.5+.5*Math.cos(xx*24),2);
+            if(name.startsWith('wing')){
+              if(activeMarking==='spotted'||activeMarking==='freckles'){
+                const spot=patches([[.14,.15,.036,.047],[.22,.33,.035,.056],[.30,.51,.039,.045],[.41,.69,.035,.04],[.48,.79,.034,.046]]);
+                if(activeMarking==='freckles')white=.8*spot;else dark=.62*spot;
+              }
+              if(activeMarking==='brindle'||activeMarking==='mottled')dark=.28*Math.pow(.5+.5*Math.sin(xx*27+yy*12),4)*(1-smooth(.60,.9,xx));
+              if(activeMarking==='sable')dark=.28*(1-smooth(.10,.50,yy));
+            }
+          }
           mask*=1-white;
+          for(let k=0;k<3;k++)v[k]*=1-dark*smooth(.16,.42,l);
           for(let k=0;k<3;k++)d[i+k]=lerp(d[i+k],v[k],mask);
         }
         if(far){for(let k=0;k<3;k++)d[i+k]*=.76;}
@@ -80,18 +121,21 @@
       const im=tinted(name,hue,neutral,far,fade);ctx.save();ctx.translate(root[0],root[1]);ctx.rotate(angle);ctx.scale(sx,sy);ctx.drawImage(im,-pivot[0],-pivot[1]);ctx.restore();
     }
     function render(ctx,traits,opts={}){
-      traits=[...new Set(traits.filter(x=>TRAITS.includes(x)))];activeMarking=opts.marking||"plain";
+      traits=[...new Set(traits.filter(x=>TRAITS.includes(x)))];activeMarking=opts.marking||"plain";activeShade=Number.isFinite(opts.shade)?clamp(opts.shade,-.20,.22):0;activeSat=Number.isFinite(opts.saturation)?clamp(opts.saturation,.30,.83):.52;
       let a=anatomy(traits),hue=Number.isFinite(opts.hue)?opts.hue:inheritedHue(traits),neutral=!!opts.neutral;
       const stage=opts.stage||'adult',age={baby:[.49,.52,.30],juvenile:[.70,.77,.55],adolescent:[.87,.91,.80],adult:[1,1,1]}[stage]||[1,1,1];
       const bodyName=meta['body-'+stage]?'body-'+stage:'body',B=meta[bodyName],bs=252/B.w;
-      const bodyWidth=1+(traits.includes('swimmer')?.12:0)+(traits.includes('climber')?.045:0)-(traits.includes('runner')?.045:0);
-      const bodyHeight=1-(traits.includes('swimmer')?.08:0)+(traits.includes('runner')?.045:0)-(traits.includes('climber')?.035:0);
-      const bw=B.w*bs*bodyWidth,bh=B.h*bs*bodyHeight;
+      const bodyWidth=clamp(1+(traits.includes('swimmer')?.09:0)+(traits.includes('climber')?.055:0)-(traits.includes('runner')?.02:0),.98,1.12);
+      const bodyHeight=clamp(1-(traits.includes('swimmer')?.06:0)+(traits.includes('runner')?.045:0)-(traits.includes('climber')?.035:0),.94,1.045);
       const phase=opts.phase||0,mode=opts.mode||(opts.walk?'walk':'idle'),t=phase,ground=FLOOR;
       const moving=mode!=='idle',running=mode==='run',swimming=mode==='swim',flying=mode==='fly';
+      const idlePhase=((t/(2*Math.PI))%1+1)%1,relax=!moving,breath=relax?Math.sin(t*2)*.009:0;
+      const liftPulse=relax&&idlePhase>.73&&idlePhase<.92?Math.sin(Math.PI*(idlePhase-.73)/.19)**2:0;
+      const idleShift=liftPulse*1.8;
+      const bw=B.w*bs*bodyWidth,bh=B.h*bs*bodyHeight*(1+breath);
       ctx.save();ctx.translate(WIDTH/2,FLOOR);ctx.scale(age[0],age[0]);ctx.translate(-WIDTH/2,-FLOOR);
       const step=(offset,front)=>{const q=((t/(2*Math.PI)+offset)%1+1)%1;
-        if(!moving){const q2=((t/(2*Math.PI))%1+1)%1;return [front&&offset===.25&&q2>.79?4*Math.sin((q2-.79)/.21*Math.PI):0,front&&offset===.25&&q2>.79?7*Math.sin((q2-.79)/.21*Math.PI):0];}
+        if(!moving)return front&&offset===.25?[-3*liftPulse,10*liftPulse]:[0,0];
         if(swimming){
           // Backward power stroke, forward recovery close to body.
           const f=q<.58 ? 1-2*q/.58 : -1+2*((q-.58)/.42);
@@ -115,11 +159,12 @@
       const footH=(pawMetrics(true).footH+pawMetrics(false).footH)/2;
       // One silhouette. Both gait and proportion variants reference these fixed coordinates.
       const anchors=(stage==='baby'?{hip:[.23,.80],shoulder:[.69,.83],tail:[.08,.79],wing:[.56,.70]}:stage==='juvenile'?{hip:[.23,.78],shoulder:[.70,.80],tail:[.075,.77],wing:[.55,.70]}:stage==='adolescent'?{hip:[.23,.78],shoulder:[.70,.76],tail:[.075,.755],wing:[.55,.665]}:{hip:[.23,.77],shoulder:[.70,.73],tail:[.075,.755],wing:[.55,.665]});
+      anchors.hip[0]-=.025;anchors.shoulder[0]+=.025;
       const ax=anchors.hip[0]*bw,fx=anchors.shoulder[0]*bw,hy=anchors.hip[1]*bh,fy=anchors.shoulder[1]*bh;
-      const ankleY=ground-footH,frontLen=a.frontLength*age[1]*(swimming?.58:1),rearLen=a.rearLength*age[1]*(swimming?.59:1);
+      const ankleY=ground-footH,frontLen=a.frontLength*age[1]*(swimming?.53:1),rearLen=a.rearLength*age[1]*(swimming?.54:1);
       const ang=clamp((rearLen-frontLen-(fy-hy))/Math.max(1,fx-ax),-.11,.11)+(running?.047*Math.sin(t):swimming?-.05+.02*Math.sin(t):moving?.012*Math.sin(t):0),cos=Math.cos(ang),sin=Math.sin(ang);
       const bob=running?Math.sin(t*2)*4+5:swimming?Math.sin(t)*2-14:flying?Math.sin(t)*4+22:moving?Math.cos(t*2)*1.4:Math.sin(phase)*.45;
-      const x0=(WIDTH-bw)/2+23, y0=ankleY-(frontLen+rearLen)/2-(hy+fy)/2-bob;
+      const x0=(WIDTH-bw)/2+23+idleShift, y0=ankleY-(frontLen+rearLen)/2-(hy+fy)/2-bob;
       const center=[x0+bw/2,y0+bh/2];
       const T=(x,y)=>{const xx=x-bw/2,yy=y-bh/2;return [center[0]+xx*cos-yy*sin,center[1]+xx*sin+yy*cos]};
       const at=n=>T(anchors[n][0]*bw,anchors[n][1]*bh);
@@ -128,12 +173,12 @@
       // A single tail root, including the combined climber-swimmer shape.
       const tm=meta[a.tail],tailScale=(a.tail==='tail-mixed'?145:a.tail==='tail-climber'?135:a.tail==='tail-swimmer'?138:122)/tm.w*(.68+.32*age[2]);
       const tailPivot=tm.p94x;
-      drawPart(ctx,a.tail,tailRoot,tailPivot,tailScale,tailScale*a.tailY,swimming?.17*Math.sin(t-.9):moving?.065*Math.sin(t-.9):.035*Math.sin(phase),hue,neutral);
+      drawPart(ctx,a.tail,tailRoot,tailPivot,tailScale,tailScale*a.tailY,swimming?.17*Math.sin(t-.9):moving?.065*Math.sin(t-.9):-.11+.033*Math.sin(phase),hue,neutral);
       function wing(far){
         if(!a.wing)return;
-        const wm=meta.wing,root=[wingRoot[0]+(far?-1:3),wingRoot[1]-(far?7:0)],sc=(far?.51:.57)*age[2];
-        const angle=(far?.22:-.08)+(flying?.32*Math.sin(t):moving?.045*Math.sin(t):.018*Math.sin(phase));
-        drawPart(ctx,'wing',root,[wm.p94x[0]-6,wm.p94x[1]+9],sc,sc,angle,hue,neutral,far);
+        const wm=meta.wing,root=[wingRoot[0]+(far?-1:3),wingRoot[1]-(far?7:0)],sc=(far?.50:.55)*age[2]*(relax?.90:1);
+        const angle=(far?.22:-.08)+(flying?.32*Math.sin(t):moving?.045*Math.sin(t):-.37+.022*Math.sin(phase));
+        drawPart(ctx,'wing',root,[wm.p94x[0]-6,wm.p94x[1]+9],sc,sc*(relax?.88:1),angle,hue,neutral,far);
         diagnostic.push({n:far?'far wing':'near wing',p:root});
       }
       // Each full leg is skinned across two connected bones. Continuous horizontal
@@ -142,7 +187,7 @@
       function leg(front,far){
         const name=front?a.front:a.rear,m=meta[name],src=tinted(name,hue,neutral,far,!far);
         const {paw,pm,ps,pivot,footH}=pawMetrics(front),localAnkleY=ground-footH;
-        const base=front?rootFront:rootRear,root=[base[0]+(far?(front?6:-5):0),base[1]+(far?-3:0)];
+        const base=front?rootFront:rootRear,root=[base[0]+(far?(front?7:-8):0),base[1]+(far?-4:0)];
         const widthScale=.55*(236/m.h)*(front?a.frontWidth:a.rearWidth)*(far?.94:1);
         const p0=m.p18,p1=m.p64,p2=m.p86,cut=Math.min(m.h,Math.round(p2[1]+m.h*.035));
         const off=running?(front?(far?.65:.53):(far?.12:0)):(front?(far?.75:.25):(far?.50:0)),cycle=t+off*2*Math.PI;
@@ -150,17 +195,20 @@
         // Support the torso on the paw pads, not on the tips of the toes.
         // Stagger opposite-side feet in opposite directions for a four-point stance.
         const padOffset=(pm.w*.54-pivot[0])*ps;
-        const rest=front?-padOffset-2:-padOffset-(swimming?5:23);
-        const spread=far?(front?12:-9):(front?-3:3);
-        const footX=root[0]+rest+spread+swing-(swimming?(front?10:27):0);
-        const footY=swimming?Math.max(root[1]+15,root[1]+(front?43:35)*age[1]-lift*.55-(far?3:0)):localAnkleY-(far?5:0)-lift-(flying?14:0);
-        const elbow=front?(traits.includes('climber')?-13:traits.includes('runner')?-4:-8):0;
+        const runner=traits.includes('runner'),jumper=traits.includes('jumper'),climber=traits.includes('climber'),swimmer=traits.includes('swimmer');
+        // Hind paws remain behind the hips; feet never converge beneath the belly.
+        const rearSet=runner?11:jumper?14:climber?10:swimmer?9:11;
+        const rest=front?-padOffset-1:-padOffset-(swimming?6:rearSet);
+        const spread=far?(front?16:-12):(front?-6:1);
+        const footX=root[0]+rest+spread+swing-(swimming?(front?14:19):0)-idleShift;
+        const footY=swimming?Math.max(root[1]+15,root[1]+(front?43:35)*age[1]-lift*.55-(far?3:0)):localAnkleY-(far?4:0)-lift-(flying?14:0);
+        const elbow=front?(relax?(runner?-2:climber?-8:-5):(climber?-13:runner?-4:-8)):0;
         const knee=[root[0]+elbow+swing*.54-lift*.39,lerp(root[1],footY,swimming?.48:.57)];
         const ankle=[footX,footY];
         // Three distinct hind bones: thigh moves forward, hock turns back,
         // metatarsus returns toward the ground. Root/foot remain attached.
-        const stifle=front?null:[root[0]+(traits.includes('jumper')?18:traits.includes('runner')?4:12)+swing*.30+lift*.15,lerp(root[1],footY,swimming?.30:.35)];
-        const hock=front?knee:[root[0]-(traits.includes('jumper')?37:traits.includes('runner')?27:31)+swing*.68-lift*.22,lerp(root[1],footY,swimming?.66:.70)];
+        const stifle=front?null:[root[0]+(jumper?12:runner?5:climber?8:swimmer?5:7)+swing*.33+lift*.15,lerp(root[1],footY,swimming?.30:.36)];
+        const hock=front?knee:[footX-(jumper?11:runner?4:climber?8:swimmer?4:7)+lift*.09,lerp(root[1],footY,swimming?.64:.73)];
         const points=front?[p0,p1,p2]:[p0,m.p44,p1,p2],targets=front?[root,knee,ankle]:[root,stifle,hock,ankle];
         function map(y){
           let j=0;while(j<points.length-2&&y>points[j+1][1])j++;const p=points[j],q=points[j+1],u=(y-p[1])/Math.max(1,q[1]-p[1]);

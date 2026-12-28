@@ -1,23 +1,23 @@
-import './rig.js?v=02302';
+import './rig.js?v=02303';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
 export function ready(){
  if(!loading)loading=(async()=>{
- const meta=await fetch(new URL('./parts-meta.json?v=02302',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
- const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02302',import.meta.url);await im.decode();return [name,im]})));
+ const meta=await fetch(new URL('./parts-meta.json?v=02303',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
+ const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02303',import.meta.url);await im.decode();return [name,im]})));
  rig=R.createRig(images,meta,factory);return rig;
  })();
  return loading;
 }
-const fps=14,cycles={idle:4500,walk:840,run:570,swim:1100,fly:800};
+const fps=14,cycles={idle:7600,walk:840,run:570,swim:1100,fly:800};
 export function renderFrame(p,mode='idle',phase=0,debug=false,high=false){
- const count=mode==='idle'?24:mode==='walk'?14:mode==='run'?12:14;
+ const count=mode==='idle'?38:mode==='walk'?14:mode==='run'?12:14;
  const i=((Math.floor(phase*count)%count)+count)%count;
- const key=[p.traits.join('+'),Math.round(p.hue),p.stage,p.marking,mode,i,debug,high].join('|');
+ const key=[p.traits.join('+'),Math.round(p.hue),Math.round((p.shade??0)*100),Math.round((p.saturation??.52)*100),p.stage,p.marking,mode,i,debug,high].join('|');
  if(frames.has(key))return frames.get(key);
  const density=high?1:.5,c=factory(R.WIDTH*density,R.HEIGHT*density),ctx=c.getContext('2d');ctx.scale(density,density);
- rig.render(ctx,p.traits,{stage:p.stage,hue:p.hue,marking:p.marking,mode,phase:i/count*2*Math.PI,debug});
+ rig.render(ctx,p.traits,{stage:p.stage,hue:p.hue,shade:p.shade,saturation:p.saturation,marking:p.marking,mode,phase:i/count*2*Math.PI,debug});
  if(frames.size>=230)frames.delete(frames.keys().next().value);frames.set(key,c);return c;
 }
 const palettes={
@@ -44,8 +44,8 @@ function drawSprite(ctx,p,x,y,scale,dir,mode,phase,debug=false){
  if(mode!=='fly'&&mode!=='swim')ellipse(ctx,x,y+1,scale*114,scale*11,'#38513b24');
  ctx.save();ctx.translate(x,y);ctx.scale(scale*dir,scale);ctx.drawImage(renderFrame(p,mode,phase,debug,scale>.65),-R.WIDTH/2,-R.FLOOR,R.WIDTH,R.HEIGHT);ctx.restore();
  if(mode==='swim'){
- const line=y-scale*68,rx=scale*177;
- ctx.save();ctx.beginPath();ctx.ellipse(x,line+scale*30,rx,scale*42,0,0,Math.PI*2);ctx.clip();
+ const line=y-scale*79,rx=scale*200;
+ ctx.save();ctx.beginPath();ctx.ellipse(x,line+scale*30,rx,scale*49,0,0,Math.PI*2);ctx.clip();
  const wave=ctx.createLinearGradient(0,line,0,y);wave.addColorStop(0,'#b3e2e48c');wave.addColorStop(1,'#88bccaad');ctx.fillStyle=wave;ctx.fillRect(x-rx,line,rx*2,y-line+4);ctx.restore();
  ctx.strokeStyle='#edfcf6b8';ctx.lineWidth=scale*2.2;ctx.beginPath();ctx.moveTo(x-rx,line+Math.sin(phase*Math.PI*2)*2);ctx.quadraticCurveTo(x-rx/2,line-4,x-rx/3,line);ctx.moveTo(x+rx*.5,line);ctx.quadraticCurveTo(x+rx*.8,line-3,x+rx,line+2);ctx.stroke();
  }

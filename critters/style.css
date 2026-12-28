@@ -52,3 +52,27 @@
 .parent-traits .test-traits{display:grid;grid-template-columns:1fr;gap:.2rem}
 .parent-traits .test-traits label{padding:.2rem .35rem}
 .critter-race{border-radius:.65rem}
+.hybrid-parents{gap:.65rem;align-items:start}
+.hybrid-parent-heading{display:flex;align-items:center;justify-content:space-between;gap:.3rem;flex-wrap:wrap}
+.hybrid-parent-heading strong{font-size:.82rem}
+.hybrid-parent-heading button{font-size:.72rem;padding:.32rem .42rem;margin:0}
+.trait-picker{display:flex;flex-wrap:wrap;gap:.32rem;margin:.35rem 0}
+.trait-picker .trait-toggle{padding:.38rem .48rem;min-height:2rem;font-size:.75rem;border-radius:.58rem;border:1px solid var(--line);background:#fafbf5;color:var(--muted);flex:1 1 42%;white-space:nowrap;text-align:center;margin:0}
+.trait-picker .trait-toggle[aria-pressed=true]{background:color-mix(in srgb,var(--trait) 26%,#fffdf8);border:1.5px solid var(--trait);color:#25382e;font-weight:700}
+.trait-picker .trait-toggle[aria-pressed=true]:disabled{opacity:1;cursor:default}
+.hybrid-tools{display:grid;grid-template-columns:1fr;gap:.1rem;margin-top:.5rem}
+.hybrid-tools label{margin:0;font-size:.76rem}
+.hybrid-tools select{font-size:.85rem;padding:.4rem .55rem}
+.hybrid-tools .critter-modes{margin:.5rem 0}
+.hybrid-tools .critter-modes button{min-height:2.5rem}
+.coat-details,.hybrid-inspector{border:1px solid var(--line);border-radius:.6rem;padding:.48rem .55rem;font-size:.76rem;color:var(--muted);background:#f7f9f2}
+.coat-details summary,.hybrid-inspector summary{cursor:pointer;font-weight:600}
+.coat-details label{font-size:.72rem;margin:.35rem 0}
+.coat-details select{width:100%;font-size:.75rem;padding:.4rem .25rem}
+.coat-details input[type=range]{width:100%;accent-color:#42745c;padding:0}
+.hybrid-inspector{padding:.7rem;margin:.65rem 0}
+.hybrid-inspector .trait-toggle{flex:1 1 25%}
+.hybrid-inspector button{margin-top:.45rem}
+.hybrid-debug{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.65rem 0}
+.hybrid-debug button{font-size:.77rem;padding:.55rem .3rem}
+@media(max-width:360px){.hybrid-parent-heading{display:grid}.trait-picker .trait-toggle{padding:.35rem .25rem;font-size:.69rem}}
