@@ -132,3 +132,74 @@ assert.equal(brainXP(migratedSave.player),50);assert.equal(M.keeperCap(migratedS
 const reopened=loadCreatureSave(JSON.parse(JSON.stringify(migratedSave)));
 assert.equal(M.keeperCap(reopened),2);assert.equal(brainXP(reopened.player),50);assert.equal(reopened.games.memory.rating,11);assert.equal(reopened.player.completed,4);
 console.log('PASS evolution gates 50 and 100, time-based baby only, cap-aware saved XP, race & breeding eligibility, thresholds from rewards, no stat nerfs, one-time coupled player/game reset and persistent 10:1 XP progression.');
+
+// Hatchery supplies: old saves have zero stock, not changed egg timers.
+const nursery=freshCreatureSave(),begin=Date.now();
+nursery.treats=24;nursery.coins=17;
+const oldEgg=M.breedEgg(nursery.critters,M.founder('runner'),M.founder('swimmer'),begin);
+const secondEgg=M.breedEgg(nursery.critters,M.founder('climber'),M.founder('flier'),begin);
+const legacyNursery=structuredClone(nursery);delete legacyNursery.critters.hatchSupplies;
+const migratedNursery=loadCreatureSave(legacyNursery);
+assert.deepEqual(migratedNursery.critters.hatchSupplies,{wrap:0,sunstone:0,crystal:0});
+assert.equal(migratedNursery.critters.eggs[0].readyAt,oldEgg.readyAt);
+assert.equal(migratedNursery.treats,24);assert.equal(migratedNursery.coins,17);
+assert.throws(()=>M.useHatchSupply(nursery.critters,oldEgg.id,'wrap',begin));
+assert.equal(M.buyHatchSupply(nursery,'wrap'),1);
+assert.equal(M.buyHatchSupply(nursery,'wrap'),2);
+assert.equal(M.buyHatchSupply(nursery,'sunstone'),1);
+assert.equal(M.buyHatchSupply(nursery,'crystal'),1);
+assert.equal(nursery.coins,0);assert.equal(nursery.treats,20);
+assert.throws(()=>M.buyHatchSupply(nursery,'sunstone'));
+assert.throws(()=>M.buyHatchSupply(nursery,'not-an-item'));
+assert.throws(()=>M.useHatchSupply(nursery.critters,'not-an-egg','wrap',begin));
+assert.equal(M.supplyCount(nursery.critters,'wrap'),2);
+assert.equal(M.useHatchSupply(nursery.critters,oldEgg.id,'wrap',begin).saved,M.HOUR);
+assert.equal(oldEgg.readyAt,begin+11*M.HOUR);
+assert.equal(M.useHatchSupply(nursery.critters,oldEgg.id,'sunstone',begin).saved,3*M.HOUR);
+assert.equal(oldEgg.readyAt,begin+8*M.HOUR);
+assert.equal(M.useHatchSupply(nursery.critters,oldEgg.id,'crystal',begin).saved,6*M.HOUR);
+assert.equal(oldEgg.readyAt,begin+2*M.HOUR);
+assert.equal(secondEgg.readyAt,begin+12*M.HOUR);
+const afterBoost=loadCreatureSave(JSON.parse(JSON.stringify(nursery)));
+assert.equal(afterBoost.critters.eggs[0].readyAt,begin+2*M.HOUR);
+assert.equal(M.supplyCount(afterBoost.critters,'wrap'),1);
+const finalBoost=M.useHatchSupply(afterBoost.critters,oldEgg.id,'wrap',begin+90*60000);
+assert.equal(finalBoost.saved,30*60000);assert(finalBoost.ready);
+assert.equal(finalBoost.egg.readyAt,begin+90*60000);
+M.buyHatchSupply(afterBoost,'wrap');
+assert.throws(()=>M.useHatchSupply(afterBoost.critters,oldEgg.id,'wrap',begin+90*60000));
+assert.equal(M.supplyCount(afterBoost.critters,'wrap'),1);
+const hatched=M.hatch(afterBoost.critters,oldEgg.id,begin+90*60000);
+assert.equal(hatched.stage,'baby');assert.equal(hatched.stageEnd,begin+90*60000+24*M.HOUR);
+assert.equal(afterBoost.critters.eggs.length,1);assert.equal(afterBoost.critters.eggs[0].readyAt,secondEgg.readyAt);
+const malformedNursery=M.normalizeData({hatchSupplies:{wrap:-10,sunstone:2.8,crystal:1000000,unknown:5}});
+assert.deepEqual(malformedNursery.hatchSupplies,{wrap:0,sunstone:2,crystal:M.SUPPLY_LIMIT});
+afterBoost.critters.hatchSupplies.wrap=M.SUPPLY_LIMIT;
+const walletBefore=afterBoost.treats;
+assert.throws(()=>M.buyHatchSupply(afterBoost,'wrap'));assert.equal(afterBoost.treats,walletBefore);
+console.log('PASS hatchery shop: legacy default stock, price validation, independent eggs, stacking, clamped timers, inventory persistence, ready-egg protection and normal baby growth.');
+
+// Exercise the actual UI's click/change handlers without altering a real player's save.
+const listeners={};globalThis.window=globalThis;globalThis.document={addEventListener:(type,fn)=>{listeners[type]=fn}};
+const {createCritterUI,ROUTES}=await import('./ui.js');
+const uiState=freshCreatureSave();uiState.treats=24;uiState.coins=5;
+const eggA=M.breedEgg(uiState.critters,M.founder('runner'),M.founder('swimmer'));
+const eggB=M.breedEgg(uiState.critters,M.founder('climber'),M.founder('flier'));
+let route='',saves=0,html='';
+const ui=createCritterUI({app:{},getState:()=>uiState,save:()=>saves++,render:()=>html=ui.view('hatchery-shop'),open:r=>route=r,tell:()=>{}});
+assert(ROUTES.has('hatchery-shop'));assert(ui.view('hatchery').includes('Hatchery shop'));
+assert(ui.view('hatchery').includes('Speed up'));assert(ui.view('hatchery-shop').includes('Warm wrap'));
+function click(a,data={}){
+ listeners.click({target:{closest:()=>({disabled:false,dataset:{critterAction:a,...data}})}});
+}
+click('egg-boost',{id:eggB.id});assert.equal(route,'hatchery-shop');
+html=ui.view(route);assert(html.includes(eggB.id+'" selected'));
+const eggTime=eggB.readyAt,eggATime=eggA.readyAt;
+click('buy-boost',{item:'wrap'});
+assert.equal(uiState.treats,22);assert(html.includes('1 owned'));
+click('use-boost',{item:'wrap'});
+assert.equal(eggB.readyAt,eggTime-M.HOUR);assert.equal(eggA.readyAt,eggATime);assert(M.supplyCount(uiState.critters,'wrap')===0);
+listeners.change({target:{dataset:{critterField:'boost-egg'},value:eggA.id}});
+assert(html.includes(eggA.id+'" selected'));
+assert(saves>=3);
+console.log('PASS hatchery shop UI: navigation, egg selection, buy/use actions, re-render and saves.');

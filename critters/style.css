@@ -151,3 +151,18 @@
 .auto-train strong,.auto-train small{display:block}.auto-train small{color:var(--muted);font-size:.77rem;margin-top:.2rem}
 .auto-train button{flex-shrink:0;white-space:normal;max-width:48%;font-size:.75rem;padding:.45rem .55rem}
 .race-entry .earned-xp{flex:0 0 100%;text-align:right;font-size:.72rem;color:var(--muted)}
+
+/* Hatchery shop: keep the existing egg grid compact on mobile. */
+.hatch-shop-link{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;background:#e7efe0;border:1px solid var(--line);border-radius:.75rem;color:var(--accent);text-decoration:none;margin:.65rem 0 .85rem}
+.hatch-shop-link strong,.hatch-shop-link small{display:block}.hatch-shop-link small{margin-top:.15rem;color:var(--muted)}
+.hatch-shop-arrow{font-size:1.6rem;font-weight:700}
+.egg-slot button[data-critter-action=egg-boost]{background:#e7efe0;color:var(--accent);border:1px solid var(--line)}
+.boost-target{display:flex;gap:.75rem;align-items:center;padding:.75rem;background:#eaf1e5;border-radius:.7rem;margin:.55rem 0}
+.boost-target>div:nth-child(2){flex:1;min-width:0}.boost-target p{font-size:.85rem;margin:.15rem 0 0}.boost-target .egg-art{flex-shrink:0}
+.boost-wallet{margin:.55rem 0 0;font-weight:600}
+.hatch-supply-list{display:grid;gap:.65rem}.hatch-supply-list>.panel{margin:0}
+.hatch-supply-heading{display:flex;align-items:center;gap:.65rem}.hatch-supply-heading>div{flex:1;min-width:0}.hatch-supply-heading h2{font-size:1.1rem;margin:0}.hatch-supply-heading p{font-size:.81rem;margin:.2rem 0 0;color:var(--muted)}
+.hatch-supply-icon{display:grid;place-items:center;width:2.6rem;height:2.6rem;flex-shrink:0;font-size:1.5rem;border:1px solid #d8ccac;border-radius:.7rem;background:#f6e8c1;color:#986b28}
+.hatch-supply-icon.sunstone{background:#ffe3b4;color:#a3692f}.hatch-supply-icon.crystal{background:#e8e0f5;color:#7755a6;border-color:#cec0e3}
+.supply-count{white-space:nowrap;font-size:.75rem;color:var(--muted)}
+.hatch-supply-actions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.hatch-supply-actions button{padding:.55rem .3rem;min-width:0;font-size:.85rem}

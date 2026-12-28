@@ -14,6 +14,13 @@ export const MARKING_LABELS={plain:'Solid',blaze:'Face blaze',socks:'Socks',frec
 export const STATS=['speed','acceleration','jump','climb','fly','swim','endurance','focus'];
 export const STAT_LABELS={speed:'Speed',acceleration:'Acceleration',jump:'Jump power',climb:'Grip',fly:'Flight',swim:'Swim speed',endurance:'Endurance',focus:'Focus'};
 export const STAGES=['baby','adult','evolved','ascended'],DURATIONS={baby:24*HOUR},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
+export const HATCH_SUPPLIES=Object.freeze({
+  wrap:{label:'Warm wrap',symbol:'☀',currency:'treats',price:2,hours:1,description:'A little extra warmth.'},
+  sunstone:{label:'Sunstone',symbol:'✦',currency:'coins',price:5,hours:3,description:'Stores a few hours of sunshine.'},
+  crystal:{label:'Hatching crystal',symbol:'◆',currency:'coins',price:12,hours:6,description:'A powerful burst of incubation warmth.'}
+});
+export const SUPPLY_LIMIT=999;
+export const supplyCount=(d,key)=>Object.hasOwn(HATCH_SUPPLIES,key)?Math.floor(num(d?.hatchSupplies?.[key],0,0,SUPPLY_LIMIT)):0;
 export const STAGE_LABELS={baby:'Baby',adult:'Adult',evolved:'Evolution I',ascended:'Evolution II'};
 export const EVOLUTION_LEVELS={evolved:50,ascended:100};
 export const isMature=p=>!!p&&STAGES.includes(p.stage)&&p.stage!=='baby';
@@ -32,7 +39,7 @@ export function randomCoat(traits,rng=Math.random){
  const base=traitHue(traits),range=traits.length===1?22:28;
  return {hue:(base+random(-range,range,rng)+360)%360,saturation:random(.36,.78,rng),shade:random(-.18,.18,rng),marking:rng()<.20?'plain':choice(MARKINGS.slice(1),rng)};
 }
-export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[]}}
+export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[]}}
 function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
  return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:num(p.xp,0,0,1e9),parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',potential:Object.fromEntries(STATS.map(k=>[k,num(p.potential?.[k],50,20,120)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,30)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
@@ -42,6 +49,7 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  d.pets=(Array.isArray(raw.pets)?raw.pets:[]).map(p=>normalizePet(p,now)).filter(Boolean);
  d.pets=d.pets.filter((p,i,a)=>a.findIndex(q=>q.id===p.id)===i);
  d.eggs=(Array.isArray(raw.eggs)?raw.eggs:[]).filter(e=>e&&typeof e.id==='string'&&Number.isFinite(e.readyAt)&&e.child).map(e=>({...e,child:normalizePet(e.child,now)})).filter(e=>e.child).slice(0,SLOTS);
+ d.hatchSupplies=Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,supplyCount(raw,k)]));
  d.discovered=[...new Set([...(Array.isArray(raw.discovered)?raw.discovered:[]).filter(x=>typeof x==='string'),...d.pets.map(p=>specialtyKey(p.traits))])];
  d.party=[...new Set((Array.isArray(raw.party)?raw.party:[]).filter(x=>d.pets.some(p=>p.id===x)))].slice(0,PARTY);
  if(!Array.isArray(raw.party)&&d.pets.length)d.party=d.pets.slice(0,PARTY).map(p=>p.id);
@@ -118,6 +126,27 @@ export function breedEgg(d,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity)
  if(a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(x=>b.parents.includes(x)))throw Error('Choose unrelated creatures.');
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
  const egg={id:id(),readyAt:now+EGG_TIME,child:childOf(a,b,rng)};d.eggs.push(egg);return egg;
+}
+// Shop supplies use only earned in-game currency. Purchases and boosts are separate.
+export function buyHatchSupply(state,key){
+ const item=Object.hasOwn(HATCH_SUPPLIES,key)?HATCH_SUPPLIES[key]:null,d=state?.critters;
+ if(!item||!d)throw Error('Choose a hatchery supply.');
+ const owned=supplyCount(d,key),balance=state[item.currency];
+ if(owned>=SUPPLY_LIMIT)throw Error('Your supply bag is full for this item.');
+ if(!Number.isFinite(balance)||balance<item.price)throw Error('You need '+item.price+' '+item.currency+'.');
+ d.hatchSupplies??={};d.hatchSupplies[key]=owned+1;state[item.currency]=balance-item.price;
+ return d.hatchSupplies[key];
+}
+export function useHatchSupply(d,eggId,key,now=Date.now()){
+ const item=Object.hasOwn(HATCH_SUPPLIES,key)?HATCH_SUPPLIES[key]:null;
+ if(!item)throw Error('Choose a hatchery supply.');
+ const e=d?.eggs?.find(x=>x.id===eggId);
+ if(!e)throw Error('Choose an egg to boost.');
+ if(!Number.isFinite(now)||!Number.isFinite(e.readyAt)||e.readyAt<=now)throw Error('This egg is already ready to hatch.');
+ const owned=supplyCount(d,key);if(owned<1)throw Error('Buy a '+item.label.toLowerCase()+' first.');
+ const saved=Math.min(e.readyAt-now,item.hours*HOUR);
+ e.readyAt-=saved;d.hatchSupplies[key]=owned-1;
+ return {saved,ready:e.readyAt<=now,egg:e};
 }
 export function hatch(d,eggId,now=Date.now()){
  const e=d.eggs.find(x=>x.id===eggId);if(!e||e.readyAt>now)throw Error('This egg is still incubating.');

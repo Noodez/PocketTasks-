@@ -1,4 +1,4 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=02308';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration} from './model.js?v=023011';
 import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=02308';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
@@ -20,10 +20,10 @@ const thumb=p=>'<canvas class="critter-thumb" width="320" height="220" data-thum
 const rarityBadge=p=>p.coatRarity&&p.coatRarity!=='natural'?'<span class="coat-rarity '+esc(p.coatRarity)+'">✧ '+esc(COAT_RARITIES[p.coatRarity])+'</span>':'';
 
 const panel=(s)=>'<section class="panel">'+s+'</section>';
-export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','course','results','hybrids','collection','breed-guide','critter','hatchery','wild','training','race']);
+export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','course','results','hybrids','collection','breed-guide','critter','hatchery','hatchery-shop','wild','training','race']);
 export function createCritterUI({app,getState,save,render,open,tell}){
  const randomTestParent=()=>{const p=founder();let n=Math.random()<.65?1:1+Math.floor(Math.random()*5);const pool=[...TRAITS];p.traits=[];while(p.traits.length<n)p.traits.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);p.traits=TRAITS.filter(t=>p.traits.includes(t));Object.assign(p,randomCoat(p.traits));return p};
- let manualTest=false,expandedCoat='',wildLand=null,autoTraining=true;
+ let manualTest=false,expandedCoat='',wildLand=null,autoTraining=true,boostEgg='';
  const repeatDelay=5000,raceRoutes=new Set(['race','course','results']);
  let stop=[],thumbs=new Map(),motion='idle',parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow',raceSize=1,raceRoster=[],trainId='';
  const demo=TRAITS.map((t,i)=>({...founder(t,()=>.5),id:'demo-'+t,name:['Pip','Clover','Moss','Wren','River'][i],marking:'plain'}));
@@ -47,7 +47,29 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+chips(p)+'<p class="detail">'+STAGE_LABELS[p.stage]+' · Level '+level(p)+' · '+Math.min(p.xp,xpCeiling(capLevel()))+' XP</p>'+ (xpRoom(p,capLevel())===0?'<p class="cap-note">Keeper level '+capLevel()+' cap reached. '+(p.xp>xpCeiling(capLevel())?'Previously earned XP is reserved until your keeper level rises. ':'')+'Earn keeper XP in your Brain garden to unlock higher levels.</p>':'')+(p.stage==='baby'?'<p>Becomes adult in '+timer(p.stageEnd)+'</p>':p.stage==='ascended'?'<p class="detail">Final evolution unlocked at level '+EVOLUTION_LEVELS.ascended+'</p>':'<p class="detail">Next evolution · Level '+(p.stage==='adult'?EVOLUTION_LEVELS.evolved:EVOLUTION_LEVELS.ascended)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+((p.stage==='baby'?'Reduces baby timer by one hour · ':'')+'+'+Math.min(5,xpRoom(p,capLevel()))+' XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+'<details><summary>Genes & family</summary><pre>'+esc(JSON.stringify({traits:p.traits,hue:p.hue,saturation:p.saturation,shade:p.shade,marking:p.marking,potential:p.potential,parents:p.parents,mutationRates:p.mutationRates,mutations:p.mutations},null,2))+'</pre></details>');
  }
  function hatchery(d){
- const now=Date.now();return back()+'<h1>Hatchery</h1><p class="detail">'+d.eggs.length+' of 12 slots · Eggs incubate for 12 real-life hours.</p><div class="egg-grid">'+Array.from({length:SLOTS},(_,i)=>{const e=d.eggs[i],ready=e&&e.readyAt<=now;return '<div class="egg-slot'+(e?' occupied':'')+(e&&!ready?' incubating':'')+'">'+(e?eggArt(e.child.hue)+'<strong>Egg '+(i+1)+'</strong><small>'+timer(e.readyAt,'Ready to hatch')+'</small>'+button('hatch','Hatch',attr('id',e.id)+' data-hatch-at="'+e.readyAt+'"','secondary small',!ready):'<div class="egg-empty">+</div><span class="detail">Empty slot</span>')+'</div>'}).join('')+'</div><a class="button" href="#breed">Breed creatures</a>';
+ const now=Date.now(),stock=Object.keys(HATCH_SUPPLIES).reduce((n,k)=>n+supplyCount(d,k),0);
+ return back()+'<h1>Hatchery</h1><p class="detail">'+d.eggs.length+' of 12 slots · Eggs incubate for 12 real-life hours.</p>'+
+ '<a class="hatch-shop-link" href="#hatchery-shop"><span><strong>Hatchery shop</strong><small>'+stock+' boosts in your bag</small></span><span class="hatch-shop-arrow" aria-hidden="true">›</span></a>'+
+ '<div class="egg-grid">'+Array.from({length:SLOTS},(_,i)=>{const e=d.eggs[i],ready=e&&e.readyAt<=now;
+ return '<div class="egg-slot'+(e?' occupied':'')+(e&&!ready?' incubating':'')+'">'+(e?eggArt(e.child.hue)+'<strong>Egg '+(i+1)+'</strong><small>'+timer(e.readyAt,'Ready to hatch')+'</small>'+
+ button('hatch','Hatch',attr('id',e.id)+' data-hatch-at="'+e.readyAt+'"','secondary small',!ready)+
+ (!ready?button('egg-boost','Speed up',attr('id',e.id)+' data-boost-until="'+e.readyAt+'"','small'): ''):
+ '<div class="egg-empty">+</div><span class="detail">Empty slot</span>')+'</div>'}).join('')+'</div><a class="button" href="#breed">Breed creatures</a>';
+ }
+ function hatcheryShop(d){
+ const now=Date.now(),s=getState();
+ if(!d.eggs.some(e=>e.id===boostEgg))boostEgg=d.eggs.find(e=>e.readyAt>now)?.id||d.eggs[0]?.id||'';
+ const selected=d.eggs.find(e=>e.id===boostEgg),ready=selected&&selected.readyAt<=now;
+ return back('hatchery','Hatchery')+'<h1>Hatchery shop</h1><p class="detail">Buy single-use boosts with your treats or race coins. Save them for any egg; normal incubation still works for free.</p>'+
+ panel((d.eggs.length?select('boost-egg','Choose an egg',d.eggs.map((e,i)=>[e.id,'Egg '+(i+1)+(e.readyAt<=now?' · Ready':'')]),boostEgg):'<p class="detail">No eggs yet. You can still stock up.</p>')+
+ (selected?'<div class="boost-target'+(!ready?' incubating':'')+'">'+eggArt(selected.child.hue)+'<div><strong>Egg '+(d.eggs.indexOf(selected)+1)+'</strong><p>'+timer(selected.readyAt,'Ready to hatch')+'</p></div>'+button('hatch','Hatch',attr('id',selected.id)+' data-hatch-at="'+selected.readyAt+'"','secondary small',!ready)+'</div>':'')+
+ '<p class="detail boost-wallet">'+s.treats+' treats · '+s.coins+' coins</p>')+
+ '<div class="hatch-supply-list">'+Object.entries(HATCH_SUPPLIES).map(([key,item])=>{
+ const owned=supplyCount(d,key),canUse=selected&&!ready&&owned>0,dataset=attr('item',key);
+ return panel('<div class="hatch-supply-heading"><span aria-hidden="true" class="hatch-supply-icon '+key+'">'+item.symbol+'</span><div><h2>'+item.label+'</h2><p>−'+item.hours+' '+(item.hours===1?'hour':'hours')+' incubation</p></div><small class="supply-count">'+owned+' owned</small></div>'+
+ '<p class="detail">'+item.description+'</p><div class="hatch-supply-actions">'+button('buy-boost','Buy · '+item.price+' '+item.currency,dataset,'secondary',s[item.currency]<item.price||owned>=SUPPLY_LIMIT)+
+ button('use-boost','Use boost',dataset+' data-boost-until="'+(selected?.readyAt||0)+'"','primary',!canUse)+'</div>');
+ }).join('')+'</div><p class="detail">Boosts stack and never reduce time below zero. If less time remains than the boost provides, the egg becomes ready immediately.</p>';
  }
  function breeding(d){
  const adults=d.pets.filter(isMature);for(let i=0;i<2;i++)if(!adults.some(p=>p.id===parents[i]))parents[i]=adults[i]?.id||'';
@@ -188,6 +210,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'critter':case 'horse':return detail(pet(arg),d);
  case 'breed':return breeding(d);
  case 'hatchery':return hatchery(d);
+ case 'hatchery-shop':return hatcheryShop(d);
  case 'wild':case 'catch':return explore(d);
  case 'hybrids':return test();
  case 'collection':case 'breed-guide':return collection(d);
@@ -205,6 +228,9 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'active':d.active=p.id;break;
  case 'release':if(!p||!confirm('Set '+p.name+' free?'))return;d.pets=d.pets.filter(x=>x!==p);d.party=d.party.filter(id=>id!==p.id);if(d.active===p.id)d.active=d.party[0]||null;save();return open('herd');
  case 'breed':breedEgg(d,pet(parents[0]),pet(parents[1]),Date.now(),Math.random,capLevel());save();tell('Egg placed in the hatchery.');return open('hatchery');
+ case 'egg-boost':boostEgg=b.dataset.id;return open('hatchery-shop');
+ case 'buy-boost':{const k=b.dataset.item;buyHatchSupply(s,k);tell(HATCH_SUPPLIES[k].label+' added to your bag.');break}
+ case 'use-boost':{const r=useHatchSupply(d,boostEgg,b.dataset.item);tell(r.ready?'Your egg is ready to hatch!':'Incubation shortened by '+formatTime(r.saved)+'.');break}
  case 'hatch':{const h=hatch(d,b.dataset.id);save();tell(h.name+' hatched!');return open('critter/'+h.id)}
  case 'wild-reroll':wildLand=null;wild=[];break;
  case 'wild-prev':case 'wild-next':{const lands=Object.keys(HABITATS),i=lands.indexOf(d.habitat),step=a==='wild-prev'?-1:1;d.habitat=lands[(i+step+lands.length)%lands.length];wildLand=null;wild=[];break}
@@ -230,6 +256,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function eventChange(e){
  const el=e.target,k=el.dataset.critterField;if(!k)return;const d=model(),v=el.value;
  if(k==='habitat'||k==='wild-habitat'){d.habitat=v;wildLand=null;wild=[]}
+ else if(k==='boost-egg')boostEgg=v;
  else if(k.startsWith('parent'))parents[+k.slice(-1)]=v;
  else if(k.startsWith('test-parent-trait')){const i=+k.slice(-1),q=testParents[i],t=TRAITS.filter(x=>x===v?el.checked:q.traits.includes(x));if(t.length){q.traits=t;q.hue=traitHue(t);testChild=childOf(...testParents);flag=false;manualTest=false}}
  else if(k.startsWith('test-parent')){if(v==='mixed')return;testParents[+k.slice(-1)]=founder(v);testChild=childOf(...testParents);flag=false;manualTest=false}
@@ -246,5 +273,5 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  }
  document.addEventListener('click',eventClick);document.addEventListener('change',eventChange);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&race?.training){race.autoRepeat=false;race.nextAt=0;}else refreshAuto();});
- return {view,mount,stop:stopForRoute,tick(){if(document.hidden)return;tickAuto();const d=model();if(advance(d,Date.now(),capLevel())){save();if(['stable','herd','critter','horse','breed','training','fun'].includes(location.hash.slice(1).split('/')[0]))render()}document.querySelectorAll('[data-critter-until]').forEach(node=>{let until=+node.dataset.critterUntil;node.textContent=until<=Date.now()?node.dataset.readyLabel:formatTime(until-Date.now())});document.querySelectorAll('[data-feed-at]').forEach(node=>{node.disabled=+node.dataset.feedAt>Date.now()||getState().treats<1});document.querySelectorAll('[data-hatch-at]').forEach(node=>{if(+node.dataset.hatchAt<=Date.now()){node.disabled=false;node.closest('.egg-slot')?.classList.remove('incubating')}})}};
+ return {view,mount,stop:stopForRoute,tick(){if(document.hidden)return;tickAuto();const d=model();if(advance(d,Date.now(),capLevel())){save();if(['stable','herd','critter','horse','breed','training','fun'].includes(location.hash.slice(1).split('/')[0]))render()}document.querySelectorAll('[data-critter-until]').forEach(node=>{let until=+node.dataset.critterUntil;node.textContent=until<=Date.now()?node.dataset.readyLabel:formatTime(until-Date.now())});document.querySelectorAll('[data-feed-at]').forEach(node=>{node.disabled=+node.dataset.feedAt>Date.now()||getState().treats<1});document.querySelectorAll('[data-boost-until]').forEach(node=>{if(+node.dataset.boostUntil<=Date.now())node.disabled=true});document.querySelectorAll('[data-hatch-at]').forEach(node=>{if(+node.dataset.hatchAt<=Date.now()){node.disabled=false;node.closest('.egg-slot,.boost-target')?.classList.remove('incubating')}})}};
 }
