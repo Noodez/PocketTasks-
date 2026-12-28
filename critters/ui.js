@@ -1,5 +1,5 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS} from './model.js?v=02303';
-import {mountScene,drawThumbnail} from './scene.js?v=02303';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS} from './model.js?v=02304';
+import {mountScene,drawThumbnail} from './scene.js?v=02304';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -23,7 +23,7 @@ export const ROUTES=new Set(['stable','herd','horse','breed','catch','fun','cour
 export function createCritterUI({app,getState,save,render,open,tell}){
  const randomTestParent=()=>{const p=founder();let n=Math.random()<.65?1:1+Math.floor(Math.random()*5);const pool=[...TRAITS];p.traits=[];while(p.traits.length<n)p.traits.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);p.traits=TRAITS.filter(t=>p.traits.includes(t));Object.assign(p,randomCoat(p.traits));return p};
  let manualTest=false,expandedCoat='';
- let stop=[],thumbs=new Map(),motion='idle',starter=['runner','swimmer'],parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow';
+ let stop=[],thumbs=new Map(),motion='idle',parents=['',''],testParents=[founder('runner'),founder('flier')],testChild=null,flag=false,debug=false,testStage='adult',wild=[],race=null,raceFocus='speed',raceHabitat='meadow';
  const demo=TRAITS.map((t,i)=>({...founder(t,()=>.5),id:'demo-'+t,name:['Pip','Clover','Moss','Wren','River'][i],marking:'plain'}));
  const model=()=>getState().critters;
  const pet=id=>model().pets.find(p=>p.id===id);
@@ -32,11 +32,12 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function renderHome(d){
  const pets=d.party.map(pet).filter(Boolean),hab=HABITATS[d.habitat];
  return '<div class="critter-heading"><div><h1>Creature sanctuary</h1><p class="detail">Creature Update</p></div><a href="#herd" class="button secondary small">'+d.pets.length+' creatures</a></div>'+
- '<section class="sanctuary"><div class="scene-head"><div><strong>'+hab.label+'</strong><small>'+hab.domain+(pets.length?' · '+pets.length+' in your party':' · Preview the five founders')+'</small></div>'+select('habitat','Habitat',Object.entries(HABITATS).map(([k,v])=>[k,v.label]),d.habitat)+'</div>'+canvas('habitat','critter-habitat',800,360)+'<p class="scene-foot">'+(pets.length?'Your creatures explore on their own.':'Adopt two founders to begin your own collection.')+'</p></section>'+
- (!d.adopted?panel('<h2>Choose your first two creatures</h2><div class="founder-grid">'+starter.map((t,i)=>'<div>'+select('starter'+i,'Founder '+(i+1),traitsOptions,t)+track(demo.find(p=>p.traits[0]===t))+'<small>'+TYPES[t].part+'</small></div>').join('')+'</div>'+button('adopt','Adopt starter pair','','primary')):'')+
- '<div class="app-grid critter-apps">'+card('herd','My creatures','Party & storage','✦')+card('hatchery','Hatchery',d.eggs.length+' / 12 slots','◉')+card('breed','Breeding','Combine specialties','♡')+card('wild','Explore','Meet new founders','⌖')+card('training','Training & races','Land, sky and sea','↗')+card('hybrids','Hybrids','Test all combinations','✧')+'</div>';
+ '<a href="#wild" class="button primary explore-first">Explore & catch creatures</a>'+
+ '<section class="sanctuary"><div class="scene-head"><div><strong>'+hab.label+'</strong><small>'+hab.domain+(pets.length?' · '+pets.length+' in your party':' · Wild creature preview')+'</small></div>'+select('habitat','Habitat',Object.entries(HABITATS).map(([k,v])=>[k,v.label]),d.habitat)+'</div>'+canvas('habitat','critter-habitat',800,360)+'<p class="scene-foot">'+(pets.length?'Your creatures explore on their own.':'Explore a habitat and offer treats to catch your first creatures.')+'</p></section>'+
+ (pets.length?'<div class="party-heading"><h2>My party</h2><span class="detail">'+pets.length+' / '+PARTY+'</span></div><div class="creature-grid home-party">'+pets.map(p=>'<a class="creature-card" href="#critter/'+esc(p.id)+'">'+track(p)+brief(p)+(d.active===p.id?'<small>Active racer</small>':'')+'</a>').join('')+'</div>':'')+
+ '<div class="app-grid critter-apps">'+card('herd','My creatures','Party & storage','✦')+card('hatchery','Hatchery',d.eggs.length+' / 12 slots','◉')+card('breed','Breeding','Combine specialties','♡')+card('training','Training & races','Land, sky and sea','↗')+card('hybrids','Hybrids','Test all combinations','✧')+'</div>';
  }
- function herd(d){return back()+'<h1>My creatures</h1><p class="detail">Party '+d.party.length+' / '+PARTY+' · '+d.pets.length+' total</p>'+['Party','Storage'].map((label,i)=>'<h2>'+label+'</h2><div class="creature-grid">'+(d.pets.filter(p=>i?!d.party.includes(p.id):d.party.includes(p.id)).map(p=>'<a class="creature-card" href="#critter/'+esc(p.id)+'">'+track(p)+brief(p)+(d.active===p.id?'<small>Active racer</small>':'')+'</a>').join('')||'<p class="detail">No creatures here yet.</p>')+'</div>').join('')+(!d.pets.length?'<a class="button" href="#stable">Choose founders</a>':'')}
+ function herd(d){return back()+'<h1>My creatures</h1><p class="detail">Party '+d.party.length+' / '+PARTY+' · '+d.pets.length+' total</p>'+['Party','Storage'].map((label,i)=>'<h2>'+label+'</h2><div class="creature-grid">'+(d.pets.filter(p=>i?!d.party.includes(p.id):d.party.includes(p.id)).map(p=>'<a class="creature-card" href="#critter/'+esc(p.id)+'">'+track(p)+brief(p)+(d.active===p.id?'<small>Active racer</small>':'')+'</a>').join('')||'<p class="detail">No creatures here yet.</p>')+'</div>').join('')+(!d.pets.length?'<a class="button" href="#wild">Explore & catch creatures</a>':'')}
  function detail(p,d){
  if(!p)return herd(d);
  const full=p.lastFed&&Date.now()-p.lastFed<2*HOUR;
@@ -71,7 +72,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  }
  function collection(d){return back('utilities','Utilities')+'<h1>Collection</h1><p class="detail">'+d.discovered.length+' / 31 specialty combinations discovered</p><div class="creature-grid">'+Array.from({length:31},(_,n)=>{const ts=TRAITS.filter((_,i)=>(n+1)&(1<<i)),found=d.discovered.includes(specialtyKey(ts)),p={...demo[0],id:'collection-'+(n+1),traits:ts,hue:traitHue(ts)};return '<div class="creature-card '+(found?'':'undiscovered')+'">'+(found?track(p):'<div class="unknown-creature">?</div>')+chips(p)+'<small>'+(found?'Discovered':'Not discovered')+'</small></div>'}).join('')+'</div>'+panel('<h2>Founder specialties</h2>'+TRAITS.map(t=>'<p><strong>'+TYPES[t].label+'</strong> · '+TYPES[t].part+'<br>'+TYPES[t].benefit+' / '+TYPES[t].drawback+'</p>').join(''))}
  function training(d){
- const p=active();return back()+'<h1>Training & races</h1>'+(!p?panel('Adopt creatures first.<br><a href="#stable">Choose founders</a>'):panel('<h2>'+esc(p.name)+'</h2>'+track(p)+chips(p)+levelStats(p)+select('race-focus','Training focus',STATS.filter(t=>t!=='fly'||p.traits.includes('flier')).map(t=>[t,STAT_LABELS[t]]),raceFocus)+button('train','Practice · +1 '+STAT_LABELS[raceFocus])+'<h2>Race terrain</h2>'+select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+button('race-start','Start race','','primary',p.stage!=='adult'||(HABITATS[raceHabitat].domain==='Sky'&&!p.traits.includes('flier')))+'<small class="detail">Adults race. Wings are required for sky courses. Race stats use each terrain’s specialty, speed and endurance.</small>'));
+ const p=active();return back()+'<h1>Training & races</h1>'+(!p?panel('Catch creatures first.<br><a href="#wild">Explore habitats</a>'):panel('<h2>'+esc(p.name)+'</h2>'+track(p)+chips(p)+levelStats(p)+select('race-focus','Training focus',STATS.filter(t=>t!=='fly'||p.traits.includes('flier')).map(t=>[t,STAT_LABELS[t]]),raceFocus)+button('train','Practice · +1 '+STAT_LABELS[raceFocus])+'<h2>Race terrain</h2>'+select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+button('race-start','Start race','','primary',p.stage!=='adult'||(HABITATS[raceHabitat].domain==='Sky'&&!p.traits.includes('flier')))+'<small class="detail">Adults race. Wings are required for sky courses. Race stats use each terrain’s specialty, speed and endurance.</small>'));
  }
  function raceView(){if(!race)return training(model());return back('training','Training & races')+'<h1>'+HABITATS[race.habitat].label+' race</h1>'+panel(canvas('race','critter-race',800,320)+'<div class="row spread"><strong>'+esc(race.p.name)+' (you)</strong><strong>'+esc(race.opponent.name)+'</strong></div>'+(race.finished?'<h2>'+ (race.win?'You won!':'Race complete')+'</h2><p>+'+(race.win?30:15)+' XP · +'+(race.win?8:3)+' coins</p><a href="#training" class="button">Train again</a>':'<p class="detail">Race in progress…</p>'))}
  function stopAll(){for(const fn of stop)fn();stop=[]}
@@ -109,7 +110,6 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function eventClick(e){const b=e.target.closest('[data-critter-action]');if(!b||b.disabled)return;const a=b.dataset.critterAction,d=model(),p=pet(b.dataset.id),s=getState();
  try{
  switch(a){
- case 'adopt':if(!d.adopted){starter.forEach(t=>addPet(d,founder(t)));d.adopted=true;tell('Your starter pair has arrived!')}break;
  case 'motion':motion=b.dataset.mode;break;
  case 'feed':if(!p||s.treats<1)throw Error('You need a treat.');feed(d,p);s.treats--;tell('Fed '+p.name);break;
  case 'party':if(!p)return;if(d.party.includes(p.id)){d.party=d.party.filter(id=>id!==p.id);if(d.active===p.id)d.active=d.party[0]||null}else{if(d.party.length>=PARTY)throw Error('Your party is full.');d.party.push(p.id);d.active??=p.id}break;
@@ -118,7 +118,7 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  case 'breed':breedEgg(d,pet(parents[0]),pet(parents[1]));save();tell('Egg placed in the hatchery.');return open('hatchery');
  case 'hatch':{const h=hatch(d,b.dataset.id);save();tell(h.name+' hatched!');return open('critter/'+h.id)}
  case 'wild-reroll':wild=[];break;
- case 'catch':{const f=wild.find(x=>x.id===b.dataset.id);if(!f||s.treats<1)throw Error('You need a treat.');s.treats--;addPet(d,f);wild=wild.filter(x=>x!==f);tell(f.name+' joined your collection.');break}
+ case 'catch':{const f=wild.find(x=>x.id===b.dataset.id);if(!f||s.treats<1)throw Error('You need a treat.');s.treats--;addPet(d,f);d.adopted=true;wild=wild.filter(x=>x!==f);tell(f.name+' joined your collection.');break}
  case 'test-parent-toggle':{const i=+b.dataset.index,t=b.dataset.trait,q=testParents[i],ts=TRAITS.filter(x=>x===t?!q.traits.includes(x):q.traits.includes(x));if(ts.length){q.traits=ts;Object.assign(q,randomCoat(ts));testChild=childOf(...testParents);flag=false;manualTest=false}break}
  case 'test-offspring-toggle':{const t=b.dataset.trait,ts=TRAITS.filter(x=>x===t?!testChild.traits.includes(x):testChild.traits.includes(x));if(ts.length){testChild={...testChild,traits:ts};flag=false;manualTest=true}break}
  case 'test-random-coat':Object.assign(testChild,randomCoat(testChild.traits));flag=false;manualTest=true;break;
@@ -137,7 +137,6 @@ export function createCritterUI({app,getState,save,render,open,tell}){
  function eventChange(e){
  const el=e.target,k=el.dataset.critterField;if(!k)return;const d=model(),v=el.value;
  if(k==='habitat'||k==='wild-habitat'){d.habitat=v;wild=[]}
- else if(k.startsWith('starter'))starter[+k.slice(-1)]=v;
  else if(k.startsWith('parent'))parents[+k.slice(-1)]=v;
  else if(k.startsWith('test-parent-trait')){const i=+k.slice(-1),q=testParents[i],t=TRAITS.filter(x=>x===v?el.checked:q.traits.includes(x));if(t.length){q.traits=t;q.hue=traitHue(t);testChild=childOf(...testParents);flag=false;manualTest=false}}
  else if(k.startsWith('test-parent')){if(v==='mixed')return;testParents[+k.slice(-1)]=founder(v);testChild=childOf(...testParents);flag=false;manualTest=false}

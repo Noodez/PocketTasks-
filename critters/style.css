@@ -76,3 +76,8 @@
 .hybrid-debug{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.65rem 0}
 .hybrid-debug button{font-size:.77rem;padding:.55rem .3rem}
 @media(max-width:360px){.hybrid-parent-heading{display:grid}.trait-picker .trait-toggle{padding:.35rem .25rem;font-size:.69rem}}
+.explore-first{display:flex;width:100%;justify-content:center;margin:.65rem 0 1rem;padding:.85rem;font-weight:700}
+.party-heading{display:flex;justify-content:space-between;align-items:baseline;margin:.9rem 0 .35rem}
+.party-heading h2{margin:0}
+.home-party .critter-thumb{background:#edf3e8}
+.home-party .creature-card{min-width:0}

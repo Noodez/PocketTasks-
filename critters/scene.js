@@ -1,11 +1,11 @@
-import './rig.js?v=02303';
+import './rig.js?v=02304';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
 export function ready(){
  if(!loading)loading=(async()=>{
- const meta=await fetch(new URL('./parts-meta.json?v=02303',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
- const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02303',import.meta.url);await im.decode();return [name,im]})));
+ const meta=await fetch(new URL('./parts-meta.json?v=02304',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
+ const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02304',import.meta.url);await im.decode();return [name,im]})));
  rig=R.createRig(images,meta,factory);return rig;
  })();
  return loading;

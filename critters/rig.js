@@ -37,9 +37,9 @@
     };
   }
   function createRig(images,meta,canvasFactory) {
-    const cache=new Map();let activeMarking="plain",activeShade=0,activeSat=.52;
+    const cache=new Map();let activeMarking="plain",activeShade=0,activeSat=.52,activeRump="standard";
     const tinted=(name,hue,neutral,far=false,fadeRoot=false)=>{
-      const key=[name,Math.round(hue),neutral,far,fadeRoot,activeMarking,Math.round(activeShade*100),Math.round(activeSat*100)].join(':');if(cache.has(key))return cache.get(key);
+      const key=[name,Math.round(hue),neutral,far,fadeRoot,activeMarking,Math.round(activeShade*100),Math.round(activeSat*100),name.startsWith('body')?activeRump:''].join(':');if(cache.has(key))return cache.get(key);
       const im=images[name],{w,h}=meta[name],c=canvasFactory(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
       ctx.drawImage(im,0,0,w,h);const px=ctx.getImageData(0,0,w,h),d=px.data;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -108,9 +108,18 @@
           for(let k=0;k<3;k++)v[k]*=1-dark*smooth(.16,.42,l);
           for(let k=0;k<3;k++)d[i+k]=lerp(d[i+k],v[k],mask);
         }
+        if(name.startsWith('body')){
+          const xx=x/w,yy=y/h;
+          // The neutral torso already contains a rounded lower haunch. Its
+          // underside is occluded by the selected upper thigh in the assembled rig.
+          // Retain the back and tail attachment but don't draw a second rump.
+          const edge=(activeRump==='rear-runner'?.76:.805)+.88*Math.max(0,xx-.04);
+          const mask=1-(1-smooth(.16,.29,xx))*smooth(edge-.014,edge+.017,yy);
+          d[i+3]*=mask;
+        }
         if(far){for(let k=0;k<3;k++)d[i+k]*=.76;}
         if(fadeRoot){
-          const fade=name.startsWith('paw')?smooth(-.02,.28,y/h):smooth(.05,.37,y/h);
+          const fade=name.startsWith('paw')?smooth(-.02,.28,y/h):name.startsWith('rear')?smooth(.07,.47,y/h):smooth(.05,.37,y/h);
           d[i+3]=a*fade;
         }
       }
@@ -123,6 +132,7 @@
     function render(ctx,traits,opts={}){
       traits=[...new Set(traits.filter(x=>TRAITS.includes(x)))];activeMarking=opts.marking||"plain";activeShade=Number.isFinite(opts.shade)?clamp(opts.shade,-.20,.22):0;activeSat=Number.isFinite(opts.saturation)?clamp(opts.saturation,.30,.83):.52;
       let a=anatomy(traits),hue=Number.isFinite(opts.hue)?opts.hue:inheritedHue(traits),neutral=!!opts.neutral;
+      activeRump=a.rear;
       const stage=opts.stage||'adult',age={baby:[.49,.52,.30],juvenile:[.70,.77,.55],adolescent:[.87,.91,.80],adult:[1,1,1]}[stage]||[1,1,1];
       const bodyName=meta['body-'+stage]?'body-'+stage:'body',B=meta[bodyName],bs=252/B.w;
       const bodyWidth=clamp(1+(traits.includes('swimmer')?.09:0)+(traits.includes('climber')?.055:0)-(traits.includes('runner')?.02:0),.98,1.12);
@@ -159,7 +169,8 @@
       const footH=(pawMetrics(true).footH+pawMetrics(false).footH)/2;
       // One silhouette. Both gait and proportion variants reference these fixed coordinates.
       const anchors=(stage==='baby'?{hip:[.23,.80],shoulder:[.69,.83],tail:[.08,.79],wing:[.56,.70]}:stage==='juvenile'?{hip:[.23,.78],shoulder:[.70,.80],tail:[.075,.77],wing:[.55,.70]}:stage==='adolescent'?{hip:[.23,.78],shoulder:[.70,.76],tail:[.075,.755],wing:[.55,.665]}:{hip:[.23,.77],shoulder:[.70,.73],tail:[.075,.755],wing:[.55,.665]});
-      anchors.hip[0]-=.025;anchors.shoulder[0]+=.025;
+      // The femur originates at the center of the existing rump, not in front of it.
+      anchors.hip[0]-=.075;anchors.hip[1]-=.012;anchors.shoulder[0]+=.025;
       const ax=anchors.hip[0]*bw,fx=anchors.shoulder[0]*bw,hy=anchors.hip[1]*bh,fy=anchors.shoulder[1]*bh;
       const ankleY=ground-footH,frontLen=a.frontLength*age[1]*(swimming?.53:1),rearLen=a.rearLength*age[1]*(swimming?.54:1);
       const ang=clamp((rearLen-frontLen-(fy-hy))/Math.max(1,fx-ax),-.11,.11)+(running?.047*Math.sin(t):swimming?-.05+.02*Math.sin(t):moving?.012*Math.sin(t):0),cos=Math.cos(ang),sin=Math.sin(ang);
@@ -213,12 +224,13 @@
         function map(y){
           let j=0;while(j<points.length-2&&y>points[j+1][1])j++;const p=points[j],q=points[j+1],u=(y-p[1])/Math.max(1,q[1]-p[1]);
           const X=lerp(p[0],q[0],u),ty=lerp(targets[j][1],targets[j+1][1],u),tx=lerp(targets[j][0],targets[j+1][0],u);
-          return [tx-X*widthScale,ty];
+          const ws=widthScale*(!front&&!far?1+.33*(1-smooth(.31,.59,y/m.h)):1);
+          return [tx-X*ws,ty,ws];
         }
         // Pixel-sized strips make one continuous deforming skin.
-        for(let y=0;y<cut;y++){
+        for(let y=far&&!front?Math.round(m.h*.30):0;y<cut;y++){
           const q=map(y),r=map(y+1),dh=r[1]-q[1];if(dh<=0)continue;
-          ctx.drawImage(src,0,y,m.w,1,q[0],q[1],m.w*widthScale,dh+.55);
+          ctx.drawImage(src,0,y,m.w,1,q[0],q[1],m.w*q[2],dh+.55);
         }
         // Paw cuff overlaps the ankle. Claw + webbing is a single blended anatomy.
         drawPart(ctx,paw,ankle,pivot,ps*(far?.94:1),ps,swimming?-.32*Math.sin(cycle):moving?-.09*Math.sin(cycle):0,hue,neutral,far,true);
