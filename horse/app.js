@@ -6,13 +6,13 @@ import {createCoat, wildCoat} from './coats.js?v=02209';
 import {BREEDS, TYPES, LOCATIONS, STAT_NAMES, STATS, activeHorse, addHorse, breed, breedName, clamp, dateKey, esc, newHorse, randomHorseName, typeName,
   freshState, loadState, space, statCap, taskBudget, shiftHours, taskDue, taskPeriod, taskProgress, uid, visitLocation} from './model.js?v=02209';
 import {courseResult, makeCourse, racePose, tickCourse} from './course.js?v=02209';
-import {GAMES, makeGame, playMove} from './games.js?v=02209';
+import {GAMES, GAME_MODES, gameMode, gameProgress, recordGameClear, makeGame, playMove} from './games.js?v=02309';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
-  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02209';
+  poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02309';
 
-import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02308';
+import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02309';
 import {advance} from '../critters/model.js?v=02308';
-import {friendCode,addFriend,completeBrainTask,brainLevel,brainXP,LEVEL_XP,recordBrainGame} from '../critters/player.js?v=02308';
+import {friendCode,addFriend,completeBrainTask,brainLevel,brainXP,LEVEL_XP,recordBrainGame} from '../critters/player.js?v=02309';
 import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02308';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
@@ -138,7 +138,7 @@ function render() {
   switch (route) {
     case 'tasks': {
       const n=state.player.completed,level=brainLevel(state.player),progress=brainXP(state.player)%LEVEL_XP;
-      app.innerHTML=tasksHome(state)+'<section class="panel brain-card"><div class="brain-heading"><span class="brain-bloom" aria-hidden="true">✿</span><div><h2>Brain garden · Lv '+level+'</h2><small>'+n+' tasks completed · '+brainXP(state.player)+' total XP</small></div></div><div class="brain-progress" role="progressbar" aria-label="Next brain garden level" aria-valuemin="0" aria-valuemax="50" aria-valuenow="'+progress+'"><i style="width:'+(progress/LEVEL_XP*100)+'%"></i></div><p class="detail">'+progress+' / 50 XP toward your next level · Tasks +10 XP, brain games +1 XP. Progress never expires.</p></section>';
+      app.innerHTML=tasksHome(state)+'<section class="panel brain-card"><div class="brain-heading"><span class="brain-bloom" aria-hidden="true">✿</span><div><h2>Brain garden · Lv '+level+'</h2><small>'+n+' tasks completed · '+brainXP(state.player)+' total XP</small></div></div><div class="brain-progress" role="progressbar" aria-label="Next brain garden level" aria-valuemin="0" aria-valuemax="50" aria-valuenow="'+progress+'"><i style="width:'+(progress/LEVEL_XP*100)+'%"></i></div><p class="detail">'+progress+' / 50 XP toward your next level · Tasks +10 XP, brain games +1–7 XP. Progress never expires.</p></section>';
       break;
     }
     case 'work': case 'personal':
@@ -165,7 +165,7 @@ function render() {
       break;
     }
     case 'updates':
-      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.8 · Creature Update</p><h2>Growing into their paws</h2><p>The critters have decided that adulthood is not, in fact, the end of growing up.</p><ul><li>Babies become adults after 24 hours; feeding reduces that timer. Adults can breed and race right away.</li><li>Evolution I unlocks at level 50 and Evolution II at level 100, subject to your keeper level.</li><li>Shorter rear legs and a slightly lowered rump for a more natural stance.</li><li>Existing creatures keep their genes, XP, trained stats and adult performance.</li><li>One-time reset of keeper XP and brain-game difficulties together. Tasks now give 10 XP, brain games give 1 XP, and every 50 XP raises your saved keeper level. Creature and task records are kept.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.7 · Creature Update</p><h2>Training montage</h2><p>The critters requested a five-second snack break between training rounds. We negotiated.</p><ul><li>Automatic training repeats after everyone finishes, with a countdown and pause button.</li><li>Your Brain garden keeper level determines the creature level cap. Earned XP is preserved; new XP and training stop at the cap.</li><li>Creatures can still race and receive care at the cap. Existing excess XP unlocks as you grow.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
+      app.innerHTML=back('settings','Settings')+'<h1>Patch notes</h1><section class="panel patch-card"><p class="patch-version">Alpha 02.30.9 · Creature Update</p><h2>Brain Gains</h2><p>The Memory Tiles have been to the gym. They are now significantly more annoying.</p><ul><li>Easy, Medium and Hard modes for all six brain games.</li><li>Suggested age ranges are optional; anyone can choose any challenge.</li><li>Hard Trail Echo reverses the sequence, Pattern Patch interleaves two patterns, and Path Finder adds checkpoints.</li><li>Each mode has its own saved difficulty rating. Easy earns 1 XP, Medium 3–4 XP, Hard 5–7 XP based on mistakes; all give one treat.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.8 · Creature Update</p><h2>Growing into their paws</h2><p>The critters have decided that adulthood is not, in fact, the end of growing up.</p><ul><li>Babies become adults after 24 hours; feeding reduces that timer. Adults can breed and race right away.</li><li>Evolution I unlocks at level 50 and Evolution II at level 100, subject to your keeper level.</li><li>Shorter rear legs and a slightly lowered rump for a more natural stance.</li><li>Existing creatures keep their genes, XP, trained stats and adult performance.</li><li>One-time reset of keeper XP and brain-game difficulties together. Tasks now give 10 XP, brain games give 1 XP, and every 50 XP raises your saved keeper level. Creature and task records are kept.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.7 · Creature Update</p><h2>Training montage</h2><p>The critters requested a five-second snack break between training rounds. We negotiated.</p><ul><li>Automatic training repeats after everyone finishes, with a countdown and pause button.</li><li>Your Brain garden keeper level determines the creature level cap. Earned XP is preserved; new XP and training stop at the cap.</li><li>Creatures can still race and receive care at the cap. Existing excess XP unlocks as you grow.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.6 · Creature Update</p><h2>Fixing Creatures — Racing Update</h2><p>Our critters have unionized. Apparently they require breaks, fair races, and the occasional personal space.</p><ul><li>Solo, duo and trio races. Nobody has to race twelve strangers in a trench coat.</li><li>Train alone or with your whole party. The speedy ones now wait for their friends.</li><li>Focus is a real skill. Too much company? Walking break!</li><li>Newly dressed-up land, sky and sea courses.</li><li>Wild encounters now contain one or two critters. We have successfully reduced the mob.</li><li>Rare coats have arrived, including Opaline, Midnight, Wild spectrum and Sunburst.</li><li>Player profiles and local friend cards! The social butterfly is still in its cocoon.</li><li>Every five completed tasks grows your Brain garden and earns a bonus treat. No guilt trips.</li></ul></section><section class="panel patch-card"><p class="patch-version">Alpha 02.30.5</p><h2>Creature Update</h2><p>Horses retired to an extremely comfortable imaginary pasture. Five original creature specialties, inherited coats, eggs, hatchery, growth stages and a six-creature roaming party took their place.</p></section><section class="panel patch-card"><p class="patch-version">Earlier development</p><h2>Paper Doll & Wild Bloodlines</h2><p>We tried a lot of limbs, antlers, wings and suspiciously misplaced butts. Lessons learned. Creatures, onward!</p></section>';
       break;
     case 'settings':
       app.innerHTML = back('utilities','Utilities') + '<h1>Settings</h1><form id="settings-form" class="panel">' +
@@ -287,7 +287,7 @@ function showMemory(round) {
     }, i * round.flashMs));
   }
   render();
-  const duration = round.key === 'trail' ? round.sequence.length * round.flashMs : round.flashMs * 3.2;
+  const duration=round.showMs??(round.key==='trail'?round.sequence.length*round.flashMs:round.flashMs*3.2);
   setTimeout(() => {
     if (game !== round) return;
     round.phase = 'play';
@@ -295,18 +295,11 @@ function showMemory(round) {
   }, duration);
 }
 function finishGame() {
-  if (!game || game.phase !== 'play') return;
-  const progress = state.games[game.key] ??= {rating:1, clears:0};
-  progress.clears++;
-  if (game.rating === progress.rating) {
-    const gain = progress.clears % 4 === 0 && !game.misses ? 4 : 1;
-    progress.rating = clamp(progress.rating + gain,1,1000);
-  }
-  game.phase = 'done';
-  const leveled=recordBrainGame(state);
+  if(!game||!recordGameClear(state,game))return;
+  const leveled=recordBrainGame(state,game.earnedXP);
   if(leveled)advance(state.critters,Date.now(),brainLevel(state.player));
   addTreats(1);
-  tell((leveled?'Keeper level '+brainLevel(state.player)+'! · ':'')+'+1 keeper XP · +1 treat');
+  tell((leveled?'Keeper level '+brainLevel(state.player)+'! · ':'')+'+'+game.earnedXP+' keeper XP · +1 treat');
   render();
 }
 function gameAction(index) {
@@ -448,7 +441,7 @@ document.addEventListener('click', event => {
   if (tile) return gameAction(+tile.dataset.move);
   const button = event.target.closest('[data-action]');
   if (!button || button.disabled) return;
-  const {action,id,key,rank,speed,easy} = button.dataset;
+  const {action,id,key,rank,speed,easy,mode} = button.dataset;
   const [route,arg] = page();
   switch (action) {
     case 'task-edit':
@@ -462,9 +455,15 @@ document.addEventListener('click', event => {
       state.tasks = state.tasks.filter(t => t.id !== id); editor = null; save(); break;
     case 'task-done': return completeTask(id,false);
     case 'task-start': return completeTask(id,true);
-    case 'game':
+    case 'game-mode':
+      if(!Object.hasOwn(GAME_MODES,mode))return;
+      state.settings.brainDifficulty=mode;game=null;save();break;
+    case 'game': {
       if (!Object.hasOwn(GAMES,key)) return;
-      game = makeGame(key, Math.max(1,(state.games[key]?.rating || 1) - (easy ? 50 : 0))); break;
+      const selected=gameMode(mode||state.settings.brainDifficulty);
+      game=makeGame(key,Math.max(1,gameProgress(state,key,selected).rating-(easy?50:0)),Math.random,selected);
+      break;
+    }
     case 'games-back': game = null; break;
     case 'daily-quest':
       if (state.daily?.date !== dateKey() || state.daily.count < 3 || state.daily.claimed) return;
@@ -603,7 +602,7 @@ document.addEventListener('submit', async event => {
       }
       case 'friend-form': {const f=addFriend(state.player,fd.get('code'));tell(f.name+' added to your friend book.');break;}
       case 'settings-form':
-        state.settings = {name:fd.get('name').trim(), motion:fd.has('motion'), reminders:fd.has('reminders')};
+        state.settings = {...state.settings,name:fd.get('name').trim(), motion:fd.has('motion'), reminders:fd.has('reminders')};
         break;
       case 'import-form': {
         const imported = loadCreatureSave(JSON.parse(await fd.get('file').text()));

@@ -4,6 +4,33 @@ export const GAMES = {
   memory: 'Memory Tiles', trail: 'Trail Echo', pattern: 'Pattern Patch',
   maze: 'Path Finder', sort: 'Stable Sort', match: 'Tack Match',
 };
+export const GAME_MODES={
+  easy:{label:'Easy',ages:'Under 13',description:'1 XP'},
+  medium:{label:'Medium',ages:'13–20',description:'3–4 XP'},
+  hard:{label:'Hard',ages:'21+',description:'5–7 XP'}
+};
+export const gameMode=value=>Object.hasOwn(GAME_MODES,value)?value:'easy';
+const ratingOf=v=>clamp(Math.floor(Number(v)||1),1,1000);
+const clearsOf=v=>Math.max(0,Math.floor(Number(v)||0));
+// Easy keeps the original record. New modes have their own independent ratings.
+export function gameProgress(state,key,mode='easy'){
+  const m=gameMode(mode),base=Object.hasOwn(GAMES,key)?state.games?.[key]:null,
+    entry=m==='easy'?base:base?.modes?.[m];
+  return {rating:ratingOf(entry?.rating),clears:clearsOf(entry?.clears)};
+}
+export function gameClearXP(round){
+  const mode=gameMode(round.mode),misses=clearsOf(round.misses);
+  return mode==='easy'?1:mode==='medium'?(misses===0?4:3):misses===0?7:misses===1?6:5;
+}
+export function recordGameClear(state,round){
+  if(!Object.hasOwn(GAMES,round?.key)||round.phase!=='play')return false;
+  const key=round.key,mode=gameMode(round.mode),prior=gameProgress(state,key,mode);
+  const entry={rating:prior.rating,clears:prior.clears+1};
+  if(round.rating===prior.rating)entry.rating=clamp(prior.rating+(entry.clears%4===0&&!round.misses?4:1),1,1000);
+  const base=state.games[key]??={rating:1,clears:0};
+  if(mode==='easy')Object.assign(base,entry);else (base.modes??={})[mode]=entry;
+  round.earnedXP=gameClearXP(round);round.phase='done';return true;
+}
 const SYMBOLS = ['●', '△', '■', '★', '◆', '✚', '☾', '☀', '♥', '♣', '✿', '⬟'];
 export const shuffle = (items, rng = Math.random) => {
   const result = [...items];
@@ -28,40 +55,67 @@ export function makeMaze(size, rng = Math.random) {
   }
   return grid;
 }
-export function makeGame(key, rating, rng = Math.random) {
+export function makeGame(key, rating, rng = Math.random, mode = 'easy') {
+  mode=gameMode(mode);rating=ratingOf(rating);
+  const medium=mode==='medium',hard=mode==='hard',challenging=medium||hard;
   const t = clamp((rating - 1) / 999, 0, 1);
-  const round = {key, rating, phase: 'play', moves: [], matched: [], misses: 0, correct: 0};
+  const round = {key, rating, mode, phase: 'play', moves: [], matched: [], misses: 0, correct: 0};
   if (key === 'memory' || key === 'trail') {
-    round.size = 3 + Math.floor(t * 3);
+    round.size = hard?5+Math.floor(t*2):medium?4+Math.floor(t*2):3+Math.floor(t*3);
     round.sequence = shuffle(Array.from({length: round.size ** 2}, (_, i) => i), rng)
-      .slice(0, 3 + Math.round(t * 7));
+      .slice(0, (hard?8:medium?5:3) + Math.round(t * 7));
     round.phase = 'ready';
-    round.flashMs = Math.round(650 - t * 380);
+    round.flashMs = Math.round((hard?520:medium?590:650) - t * (hard?230:medium?290:380));
+    round.reverse=hard&&key==='trail';
+    round.recall=round.reverse?[...round.sequence].reverse():round.sequence;
+    round.showMs=key==='trail'?round.sequence.length*round.flashMs:Math.round(round.flashMs*(hard?3:medium?3.1:3.2));
   }
   if (key === 'pattern') {
-    const cycle = shuffle(SYMBOLS, rng).slice(0, 2 + Math.floor(t * 5));
-    const group = 1 + Math.floor(t * 3);
-    const sequence = Array.from({length: cycle.length * group * 2 + randomInt(1, cycle.length * group, rng)},
-      (_, i) => cycle[Math.floor(i / group) % cycle.length]);
-    round.answer = sequence.pop();
-    round.sequence = sequence;
-    round.options = shuffle([round.answer, ...shuffle(SYMBOLS.filter(x => x !== round.answer), rng).slice(0, 2 + Math.floor(t * 4))], rng);
+    const symbols=shuffle(SYMBOLS,rng);
+    if(hard){
+      // Two independently repeating streams interleave: A1 B1 A2 B2...
+      const a=symbols.slice(0,3+Math.floor(t*2)),b=symbols.slice(5,9+Math.floor(t*2));
+      const offset=Math.floor(rng()*4);
+      const length=2*Math.max(a.length,b.length)*2+offset;
+      round.sequence=Array.from({length:length+1},(_,i)=>i%2===0?a[Math.floor(i/2)%a.length]:b[Math.floor(i/2)%b.length]);
+      round.patternKind='interleaved';
+    }else if(medium){
+      const cycle=symbols.slice(0,3+Math.floor(t*3)).flatMap((symbol,i)=>Array((i%3)+1).fill(symbol));
+      const length=cycle.length*2+Math.floor(rng()*cycle.length);
+      round.sequence=Array.from({length:length+1},(_,i)=>cycle[i%cycle.length]);
+      round.patternKind='variable';
+    }else{
+      const cycle=symbols.slice(0,2+Math.floor(t*5)),group=1+Math.floor(t*3);
+      round.sequence=Array.from({length:cycle.length*group*2+randomInt(1,cycle.length*group,rng)},(_,i)=>cycle[Math.floor(i/group)%cycle.length]);
+      round.patternKind='basic';
+    }
+    round.answer=round.sequence.pop();
+    round.options=shuffle([round.answer,...shuffle(SYMBOLS.filter(x=>x!==round.answer),rng).slice(0,hard?7:medium?5:2+Math.floor(t*4))],rng);
   }
   if (key === 'maze') {
-    round.size = 5 + 2 * Math.floor(t * 4);
+    round.size = hard?11+2*Math.floor(t):medium?9+2*Math.floor(t):5+2*Math.floor(t*4);
     round.grid = makeMaze(round.size, rng);
     round.moves = [0];
+    round.checkpoints=challenging?shuffle(round.grid.flatMap((open,i)=>open&&i!==0&&i!==round.grid.length-1?[i]:[]),rng).slice(0,hard?2:1):[];
+    round.collected=[];
   }
   if (key === 'sort') {
     round.useTwoRules = rating >= 260;
-    round.cards = Array.from({length: 5 + Math.floor(t * 8)}, () => ({
-      shape: pick(['Star','Moon','Heart'], rng), color: pick(['Blue','Gold','Pink'], rng),
+    round.penCount=hard?4:medium?3:2;
+    round.cards=Array.from({length:(hard?15:medium?10:5)+Math.floor(t*8)},()=>({
+      shape:pick(['Star','Moon','Heart'],rng),color:pick(['Blue','Gold','Pink'],rng),
     }));
+    // Every rule has at least one real example in each more advanced round.
+    if(challenging){
+      round.cards.splice(0,hard?4:3,{shape:'Star',color:'Gold'},{shape:'Star',color:'Blue'},{shape:'Moon',color:hard?'Gold':'Blue'},...(hard?[{shape:'Heart',color:'Pink'}]:[]));
+      round.cards=shuffle(round.cards,rng);
+    }
   }
   if (key === 'match') {
-    const pairs = SYMBOLS.slice(0, 3 + Math.floor(t * 9));
+    const pool=hard?[...SYMBOLS,'☘','✦','◈','☁']:SYMBOLS;
+    const pairs = (challenging?shuffle(pool,rng):pool).slice(0,hard?10+Math.floor(t*6):medium?6+Math.floor(t*6):3+Math.floor(t*9));
     round.cards = shuffle([...pairs, ...pairs], rng);
-    round.size = pairs.length < 7 ? 4 : 6;
+    round.size = hard?6:pairs.length < 7 ? 4 : 6;
   }
   return round;
 }
@@ -71,44 +125,52 @@ const cell = (label, index, options = {}) =>
   (options.disabled ? ' disabled' : '') + '>' + label + '</button>';
 const grid = (size, cells) => '<div class="game-grid" style="--cols:' + size + '">' + cells.join('') + '</div>';
 
+export const sortPen=(g,card)=>{
+  const star=card.shape==='Star',gold=card.color==='Gold';
+  if(g.mode==='hard')return star?(gold?0:1):(gold?2:3);
+  if(g.mode==='medium')return gold?0:star?1:2;
+  return star||(g.useTwoRules&&gold)?0:1;
+};
 export function gameView(g) {
-  const title = GAMES[g.key];
-  if (g.phase === 'done') return '<h2>' + title + '</h2><p role="status">Round complete. Your ponies earned a treat.</p>' +
-    '<button data-action="game" data-key="' + g.key + '">Play again</button>';
+  const title = GAMES[g.key],mode=gameMode(g.mode),caption=GAME_MODES[mode].label+' · Rating '+g.rating+' / 1,000';
+  if (g.phase === 'done') return '<h2>' + title + '</h2><p class="detail">'+caption+'</p><p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat.</p>' +
+    '<button data-action="game" data-key="' + g.key + '" data-mode="'+mode+'">Play again</button>';
   let view = '';
   if (g.key === 'memory' || g.key === 'trail') {
     const trail = g.key === 'trail';
-    view = '<p>' + (trail ? 'Copy the glowing tiles in order.' : 'Tap all the tiles that lit up.') + '</p>';
+    view = '<p>' + (trail ? (g.reverse?'Remember the glowing tiles, then tap them in reverse order.':'Copy the glowing tiles in order.') : 'Tap all the tiles that lit up.') + '</p>';
     if (g.phase === 'ready') view += '<button data-action="game-start">Show the tiles</button>';
     else view += grid(g.size, Array.from({length:g.size ** 2}, (_, i) => {
       const lit = g.phase === 'show' && (trail ? g.lit === i : g.sequence.includes(i));
       const chosen = (trail && g.moves.at(-1) === i) || (!trail && g.moves.includes(i));
       return cell(lit || chosen ? '●' : '', i, {disabled:g.phase !== 'play', className:lit || chosen ? 'lit' : ''});
     }));
+    if (trail && g.phase==='play')view+='<p class="detail">'+g.moves.length+' / '+g.sequence.length+' tiles'+(g.reverse?' · Reverse order':'')+'</p>';
     if (!trail && g.phase === 'play') view += '<button data-action="game-check">Check tiles (' + g.moves.length + '/' + g.sequence.length + ')</button>';
   }
-  if (g.key === 'pattern') view = '<p>Which symbol comes next?</p><p class="symbols">' + g.sequence.join(' ') +
+  if (g.key === 'pattern') view = '<p>'+(g.patternKind==='interleaved'?'Two repeating patterns alternate. Which symbol comes next?':'Which symbol comes next?')+'</p><p class="symbols pattern-sequence">' + g.sequence.join(' ') +
     ' <b>?</b></p>' + grid(4, g.options.map((symbol, i) => cell(symbol, i, {label:symbol})));
-  if (g.key === 'maze') view = '<p>Follow the trail from the pony to the stable. Tap an adjacent tile to move.</p>' +
+  if (g.key === 'maze') view = '<p>Tap an adjacent tile to move'+(g.checkpoints?.length?'. Collect every diamond before reaching the sanctuary.':'. Reach the sanctuary.')+'</p>'+
+      (g.checkpoints?.length?'<p class="detail">Diamonds '+g.collected.length+' / '+g.checkpoints.length+'</p>':'')+
     grid(g.size, g.grid.map((open, i) => {
       const path = g.moves.includes(i);
-      const label = i === g.grid.length - 1 ? '⌂' : i === g.moves.at(-1) ? '♞' : path ? '•' : '';
-      return cell(label, i, {disabled:!open, className:path ? 'lit' : open ? '' : 'wall',
-        label:i === g.grid.length - 1 ? 'Stable' : 'Trail tile ' + (i + 1)});
+      const checkpoint=g.checkpoints?.includes(i),got=g.collected?.includes(i);
+      const label = i===g.moves.at(-1)?'●':i===g.grid.length-1?'⌂':checkpoint?(got?'✓':'◆'):path?'•':'';
+      return cell(label, i, {disabled:!open, className:!open?'wall':checkpoint&&!got?'checkpoint':path?'lit':'',
+        label:i===g.grid.length-1?'Sanctuary':checkpoint?(got?'Collected diamond':'Diamond'):'Trail tile '+(i+1)});
     }));
   if (g.key === 'sort') {
     const card = g.cards[g.correct];
-    view = '<p>' + (g.useTwoRules ? 'Stars and gold cards go in Pen A. All others go in Pen B.' :
-      'Stars go in Pen A. All others go in Pen B.') + '</p><p class="symbols">' + card.color + ' ' + card.shape +
-      '</p><div class="row"><button data-move="0">Pen A</button><button data-move="1">Pen B</button></div>' +
-      '<p>' + g.correct + ' / ' + g.cards.length + '</p>';
+    const instructions=mode==='hard'?['Gold stars','Other stars','Other gold cards','Everything else']:mode==='medium'?['All gold cards','Non-gold stars','Everything else']:g.useTwoRules?['Stars or gold cards','Everything else']:['Stars','Everything else'];
+    view='<div class="sort-rules">'+instructions.map((rule,i)=>'<p><strong>'+String.fromCharCode(65+i)+'</strong> · '+rule+'</p>').join('')+'</div>'+
+      '<p class="symbols sort-card">'+card.color+' '+card.shape+'</p><div class="sort-pens">'+instructions.map((_,i)=>'<button data-move="'+i+'">Pen '+String.fromCharCode(65+i)+'</button>').join('')+'</div><p>'+g.correct+' / '+g.cards.length+'</p>';
   }
   if (g.key === 'match') view = '<p>Find every matching pair.</p>' + grid(g.size, g.cards.map((symbol, i) => {
     const open = g.matched.includes(i) || g.moves.includes(i);
     return cell(open ? symbol : '•', i, {disabled:open || g.moves.length === 2, className:open ? 'lit' : '',
       label:open ? symbol : 'Hidden card ' + (i + 1)});
   }));
-  return '<h2>' + title + '</h2><p class="detail">Difficulty ' + g.rating + ' / 1,000</p>' + view;
+  return '<h2>' + title + '</h2><p class="detail">'+caption+'</p>' + view;
 }
 
 export function adjacent(a, b, size) {
@@ -123,7 +185,7 @@ export function playMove(g, index) {
       else if (g.moves.length < g.sequence.length) g.moves.push(index);
       break;
     case 'trail':
-      if (index === g.sequence[g.moves.length]) {
+      if (index === (g.recall||g.sequence)[g.moves.length]) {
         g.moves.push(index);
         if (g.moves.length === g.sequence.length) return 'win';
       } else { g.moves = []; return 'show-again'; }
@@ -133,13 +195,14 @@ export function playMove(g, index) {
       return 'wrong';
     case 'maze':
       if (!g.grid[index] || !adjacent(g.moves.at(-1), index, g.size)) return;
-      if (index === g.grid.length - 1) return 'win';
+      if(g.checkpoints?.includes(index)&&!g.collected.includes(index))g.collected.push(index);
+      if (index === g.grid.length - 1&&(!g.checkpoints?.length||g.collected.length===g.checkpoints.length)) return 'win';
       if (g.moves.includes(index)) g.moves = g.moves.slice(0, g.moves.indexOf(index) + 1);
       else g.moves.push(index);
       break;
     case 'sort': {
       const card = g.cards[g.correct];
-      const pen = (card.shape === 'Star' || (g.useTwoRules && card.color === 'Gold')) ? 0 : 1;
+      const pen=sortPen(g,card);
       if (index !== pen) return 'wrong';
       if (++g.correct === g.cards.length) return 'win';
       break;
