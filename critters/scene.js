@@ -1,11 +1,11 @@
-import './rig.js?v=02301';
+import './rig.js?v=02302';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
 export function ready(){
  if(!loading)loading=(async()=>{
- const meta=await fetch(new URL('./parts-meta.json?v=02301',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
- const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02301',import.meta.url);await im.decode();return [name,im]})));
+ const meta=await fetch(new URL('./parts-meta.json?v=02302',import.meta.url)).then(r=>{if(!r.ok)throw Error('Creature assets unavailable');return r.json()});
+ const images=Object.fromEntries(await Promise.all(Object.keys(meta).map(async name=>{const im=new Image();im.src=new URL('./parts/'+name+'.webp?v=02302',import.meta.url);await im.decode();return [name,im]})));
  rig=R.createRig(images,meta,factory);return rig;
  })();
  return loading;
@@ -54,7 +54,7 @@ export function mountScene(canvas,pets,opts={}){
  let stopped=false,handle=0;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,background=factory(w,h);backdrop(background.getContext('2d'),w,h,opts.habitat||'meadow');
  const little=opts.kind==='habitat',race=opts.kind==='race',preview=!little&&!race;
- const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:h*.86,dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:little?(pets.length>3?.35:.46):.79,pace:0,progress:0}));
+ const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:opts.mode==='swim'?h*.76:h*.85,dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:little?(pets.length>3?.35:.46):.9,pace:0,progress:0}));
  let last=0,elapsed=0,t0=0;
  const update=(dt,m)=>{
  if(!little)return;
@@ -73,7 +73,7 @@ export function mountScene(canvas,pets,opts={}){
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(motion||race)elapsed+=dt;
  ctx.clearRect(0,0,w,h);
- if(preview){const aquatic=opts.mode==='swim';ctx.fillStyle=aquatic?'#ddebeb':'#edf4e9';ctx.fillRect(0,0,w,h);if(aquatic){const g=ctx.createLinearGradient(0,h*.69,0,h);g.addColorStop(0,'#a5d9da');g.addColorStop(1,'#8ebbc9');ctx.fillStyle=g;ctx.fillRect(0,h*.69,w,h*.31);}else ellipse(ctx,w/2,h*.86+1,w*.23,10,'#c6d6c17d')}
+ if(preview){const aquatic=opts.mode==='swim';ctx.fillStyle=aquatic?'#ddebeb':'#edf4e9';ctx.fillRect(0,0,w,h);if(aquatic){const g=ctx.createLinearGradient(0,h*.62,0,h);g.addColorStop(0,'#a5d9da');g.addColorStop(1,'#8ebbc9');ctx.fillStyle=g;ctx.fillRect(0,h*.62,w,h*.38);}}
  else ctx.drawImage(background,0,0);
  if(race){
  const water=opts.raceMode==='swim',air=opts.raceMode==='fly';

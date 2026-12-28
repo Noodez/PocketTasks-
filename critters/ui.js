@@ -1,5 +1,5 @@
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue} from './model.js?v=02301';
-import {mountScene,drawThumbnail} from './scene.js?v=02301';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,HABITATS,SLOTS,PARTY,HOUR,cap,founder,childOf,addPet,breedEgg,hatch,feed,advance,stats,level,train,formatTime,specialtyKey,traitHue} from './model.js?v=02302';
+import {mountScene,drawThumbnail} from './scene.js?v=02302';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';

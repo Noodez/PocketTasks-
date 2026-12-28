@@ -143,23 +143,27 @@
         const name=front?a.front:a.rear,m=meta[name],src=tinted(name,hue,neutral,far,!far);
         const {paw,pm,ps,pivot,footH}=pawMetrics(front),localAnkleY=ground-footH;
         const base=front?rootFront:rootRear,root=[base[0]+(far?(front?6:-5):0),base[1]+(far?-3:0)];
-        const widthScale=.55*(front?a.frontWidth:a.rearWidth)*(far?.94:1);
+        const widthScale=.55*(236/m.h)*(front?a.frontWidth:a.rearWidth)*(far?.94:1);
         const p0=m.p18,p1=m.p64,p2=m.p86,cut=Math.min(m.h,Math.round(p2[1]+m.h*.035));
         const off=running?(front?(far?.65:.53):(far?.12:0)):(front?(far?.75:.25):(far?.50:0)),cycle=t+off*2*Math.PI;
         const [swing,lift]=step(off,front);
         // Support the torso on the paw pads, not on the tips of the toes.
         // Stagger opposite-side feet in opposite directions for a four-point stance.
         const padOffset=(pm.w*.54-pivot[0])*ps;
-        const rest=front?-padOffset-2:-padOffset-5;
-        const spread=far?(front?12:-11):(front?-3:4);
+        const rest=front?-padOffset-2:-padOffset-(swimming?5:23);
+        const spread=far?(front?12:-9):(front?-3:3);
         const footX=root[0]+rest+spread+swing-(swimming?(front?10:27):0);
         const footY=swimming?Math.max(root[1]+15,root[1]+(front?43:35)*age[1]-lift*.55-(far?3:0)):localAnkleY-(far?5:0)-lift-(flying?14:0);
-        const elbow=front?(traits.includes('climber')?-13:traits.includes('runner')?-4:-8):(traits.includes('jumper')?-29:traits.includes('climber')?-23:traits.includes('runner')?-13:-19);
-        const knee=[root[0]+elbow+swing*.54-(lift*(front?.39:-.28)),lerp(root[1],footY,swimming?.48:front?.57:.65)];
+        const elbow=front?(traits.includes('climber')?-13:traits.includes('runner')?-4:-8):0;
+        const knee=[root[0]+elbow+swing*.54-lift*.39,lerp(root[1],footY,swimming?.48:.57)];
         const ankle=[footX,footY];
-        const points=[p0,p1,p2],targets=[root,knee,ankle];
+        // Three distinct hind bones: thigh moves forward, hock turns back,
+        // metatarsus returns toward the ground. Root/foot remain attached.
+        const stifle=front?null:[root[0]+(traits.includes('jumper')?18:traits.includes('runner')?4:12)+swing*.30+lift*.15,lerp(root[1],footY,swimming?.30:.35)];
+        const hock=front?knee:[root[0]-(traits.includes('jumper')?37:traits.includes('runner')?27:31)+swing*.68-lift*.22,lerp(root[1],footY,swimming?.66:.70)];
+        const points=front?[p0,p1,p2]:[p0,m.p44,p1,p2],targets=front?[root,knee,ankle]:[root,stifle,hock,ankle];
         function map(y){
-          const j=y<=p1[1]?0:1,p=points[j],q=points[j+1],u=(y-p[1])/Math.max(1,q[1]-p[1]);
+          let j=0;while(j<points.length-2&&y>points[j+1][1])j++;const p=points[j],q=points[j+1],u=(y-p[1])/Math.max(1,q[1]-p[1]);
           const X=lerp(p[0],q[0],u),ty=lerp(targets[j][1],targets[j+1][1],u),tx=lerp(targets[j][0],targets[j+1][0],u);
           return [tx-X*widthScale,ty];
         }
@@ -170,7 +174,7 @@
         }
         // Paw cuff overlaps the ankle. Claw + webbing is a single blended anatomy.
         drawPart(ctx,paw,ankle,pivot,ps*(far?.94:1),ps,swimming?-.32*Math.sin(cycle):moving?-.09*Math.sin(cycle):0,hue,neutral,far,true);
-        diagnostic.push({n:(front?'front':'rear')+(far?' far':' near'),p:root,knee,ankle});
+        diagnostic.push({n:(front?'front':'rear')+(far?' far':' near'),p:root,knee:hock,stifle,ankle});
       }
       wing(true);leg(false,true);leg(true,true);
       ctx.save();ctx.translate(center[0],center[1]);ctx.rotate(ang);ctx.drawImage(tinted(bodyName,hue,neutral),-bw/2,-bh/2,bw,bh);ctx.restore();
@@ -178,7 +182,7 @@
       if(opts.debug){
         ctx.save();ctx.lineWidth=1.5;ctx.font='11px sans-serif';
         const dot=(p,label,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fill();ctx.fillText(label,p[0]+5,p[1]-5);};
-        for(const d of diagnostic){if(d.knee){ctx.strokeStyle='rgba(35,104,99,.75)';ctx.beginPath();ctx.moveTo(...d.p);ctx.lineTo(...d.knee);ctx.lineTo(...d.ankle);ctx.stroke();dot(d.knee,'', '#398c90');dot(d.ankle,'','#398c90')}dot(d.p,d.n,d.n.includes('wing')?'#9b59b6':'#1a8675')}
+        for(const d of diagnostic){if(d.knee){ctx.strokeStyle='rgba(35,104,99,.75)';ctx.beginPath();ctx.moveTo(...d.p);if(d.stifle)ctx.lineTo(...d.stifle);ctx.lineTo(...d.knee);ctx.lineTo(...d.ankle);ctx.stroke();dot(d.knee,'', '#398c90');dot(d.ankle,'','#398c90')}dot(d.p,d.n,d.n.includes('wing')?'#9b59b6':'#1a8675')}
         dot(tailRoot,'tail','#e07930');ctx.restore();
       }
       ctx.restore();return {parts:{...a,frontPaw:pawKind(true),rearPaw:pawKind(false)},joints:{hip:rootRear,shoulder:rootFront,tail:tailRoot,wing:wingRoot,limbs:diagnostic},hue,traitCount:traits.length};

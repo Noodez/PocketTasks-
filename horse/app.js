@@ -10,8 +10,8 @@ import {GAMES, makeGame, playMove} from './games.js?v=02209';
 import {back, choice, breedingView, catchView, courseView, funView, herdView, horseView, resultView, rewardsView,
   poseCells, sprite, breedChoices, breedGuideView, stableHome, taskEditor, taskList, tasksHome, trackLength, trackPosition, utilitiesHome} from './views.js?v=02209';
 
-import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02301';
-import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02301';
+import {STORE, freshCreatureSave, loadCreatureSave} from '../critters/save.js?v=02302';
+import {createCritterUI, ROUTES as CRITTER_ROUTES} from '../critters/ui.js?v=02302';
 const app = document.querySelector('#app');
 const dock = document.querySelector('#dock');
 const notice = document.querySelector('#notice');
