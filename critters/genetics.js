@@ -1,0 +1,90 @@
+// Racing 2.0: functional anatomy is separate from inheritable specialties.
+export const SPECIALTIES=['runner','jumper','climber','flier','swimmer'];
+export const GENE_CAP=120, PREVIOUS_GENE_CAP=120, HOME_MUTATION=.00001;
+export const HOME_FAMILIES={
+ runner:['meadow','dunes','tundra'],climber:['woodland','crags','mountains'],jumper:['highlands','ravine','logwood'],swimmer:['lake','reef','river'],flier:['sky','updraft','cloudland']
+};
+export const HOME_IDS=Object.values(HOME_FAMILIES).flat();
+export const ANATOMY_CATALOG={
+ arms:{standard:'Standard forelegs',runner:'Running forelegs',climber:'Climbing forelegs',swimmer:'Swimming forelegs'},
+ legs:{standard:'Standard hindlegs',runner:'Running hocks',jumper:'Spring hindlegs',springhoof:'Spring hooves',climber:'Climbing hindlegs',swimmer:'Paddle hindlegs'},
+ paws:{standard:'Standard paws',claws:'Clawed paws',webbed:'Webbed paws',mixed:'Webbed claws',hooves:'Hooves'},
+ tail:{standard:'Standard tail',horsehair:'Horsehair tail',balance:'Balance tail',paddle:'Paddle tail',mixed:'Balance paddle tail'},
+ back:{none:'No back feature',wing:'Flight wings',downforce:'Downforce wings',fins:'Streamlined fins',greatwing:'Great hybrid wings'},
+ details:{mane:'Mane',armfins:'Forearm fins',tuft:'Chest tuft',eartips:'Ear tufts'}
+};
+export const BREED_ONLY=new Set(['legs:springhoof','paws:mixed','tail:mixed','back:greatwing']);
+const pick=(xs,rng)=>xs[Math.min(xs.length-1,Math.floor(rng()*xs.length))];
+const unique=(a)=>[...new Set(a)];
+export function defaultAnatomy(traits=[]){
+ const t=new Set(traits),r=t.has('runner'),j=t.has('jumper'),c=t.has('climber'),s=t.has('swimmer'),f=t.has('flier');
+ return {arms:c?'climber':r?'runner':s?'swimmer':'standard',
+ legs:r&&j?'springhoof':j?'jumper':r?'runner':s?'swimmer':c?'climber':'standard',
+ paws:c&&s?'mixed':c?'claws':s?'webbed':r?'hooves':'standard',
+ tail:c&&s?'mixed':c?'balance':s?'paddle':r?'horsehair':'standard',
+ back:f?'wing':'none',details:[...(r?['mane']:[]),...(s?['armfins']:[])]};
+}
+export function normalizeAnatomy(p){
+ const defaults=defaultAnatomy(p?.traits),a=p?.anatomy||{};
+ return Object.fromEntries(Object.entries(ANATOMY_CATALOG).map(([k,v])=>[k,k==='details'?(Array.isArray(a[k])?unique(a[k].filter(x=>Object.hasOwn(v,x))):defaults[k]):Object.hasOwn(v,a[k])?a[k]:defaults[k]]));
+}
+export function activeTraits(p){
+ const a=normalizeAnatomy(p),has=new Set(p.traits||[]);
+ const eligible={runner:['runner','springhoof'].includes(a.legs),jumper:['jumper','springhoof'].includes(a.legs),climber:['claws','mixed'].includes(a.paws),swimmer:['webbed','mixed'].includes(a.paws)||['paddle','mixed'].includes(a.tail),flier:['wing','greatwing'].includes(a.back)};
+ return SPECIALTIES.filter(t=>has.has(t)&&eligible[t]);
+}
+export function founderAnatomy(t,rng=Math.random){
+ const a=defaultAnatomy([t]);
+ if(t==='runner'&&rng()<.12)a.back='downforce';
+ if(t==='swimmer'&&rng()<.12)a.back='fins';
+ if(rng()<.18)a.details.push('tuft');
+ if(rng()<.12)a.details.push('eartips');
+ return a;
+}
+export function childAnatomy(a,b,traits,rng=Math.random){
+ const aa=normalizeAnatomy(a),bb=normalizeAnatomy(b),x=defaultAnatomy(traits),t=new Set(traits);
+ // Preserve compatible details, and let occasional blended features emerge.
+ x.details=unique([...aa.details,...bb.details]).filter(k=>rng()<(aa.details.includes(k)&&bb.details.includes(k)?.90:.52));
+ if(t.has('runner')&&rng()<.55&&!x.details.includes('mane'))x.details.push('mane');
+ if(t.has('swimmer')&&rng()<.5&&!x.details.includes('armfins'))x.details.push('armfins');
+ if(t.has('runner')&&t.has('jumper')){
+   if(![aa.legs,bb.legs].includes('springhoof')&&rng()>=.08)x.legs=rng()<.5?'runner':'jumper';
+ }
+ if(t.has('climber')&&t.has('swimmer')){
+   if(![aa.paws,bb.paws].includes('mixed')&&rng()>=.12)x.paws=rng()<.5?'claws':'webbed';
+   if(![aa.tail,bb.tail].includes('mixed')&&rng()>=.12)x.tail=rng()<.5?'paddle':'balance';
+ }
+ if(t.has('flier')){
+   if([aa.back,bb.back].includes('greatwing')&&rng()<.55)x.back='greatwing';
+   else if([aa.back,bb.back].some(k=>['downforce','fins'].includes(k))&&rng()<.015)x.back='greatwing';
+ } else {const inherit=[aa.back,bb.back].filter(k=>['downforce','fins'].includes(k));if(inherit.length&&rng()<.50)x.back=pick(inherit,rng);}
+ return x;
+}
+export function homesFor(p){
+ const valid=unique((Array.isArray(p?.homelands)?p.homelands:[]).filter(x=>HOME_IDS.includes(x)));
+ return valid.length?valid:[HOME_FAMILIES[p?.traits?.[0]]?.[0]||'meadow'];
+}
+export function childHomes(a,b,rng=Math.random){
+ const aa=homesFor(a),bb=homesFor(b),n=Math.min(HOME_IDS.length,Math.min(aa.length,bb.length)+(rng()<HOME_MUTATION?1:0));
+ const pool=unique([...aa,...bb]),result=[];
+ while(result.length<n){const source=pool.length?pool:HOME_IDS.filter(h=>!result.includes(h));const h=pick(source,rng);result.push(h);const i=pool.indexOf(h);if(i>=0)pool.splice(i,1);}
+ return result;
+}
+export const nativeFamilies=p=>activeTraits(p);
+export function homelandEffect(p,terrain,family){
+ const home=homesFor(p).includes(terrain),native=nativeFamilies(p).includes(family);
+ return {home,native,glow:home?1.25:native?1:0,pace:home?1.045:native?1.02:1};
+}
+export function normalizeGene(value,storedCap=PREVIOUS_GENE_CAP,cap=GENE_CAP,priorCap=PREVIOUS_GENE_CAP){
+ if(!Number.isFinite(value))return 50;
+ if(value>=cap||(storedCap===priorCap&&value===priorCap))return cap;
+ return Math.max(20,Math.min(cap,value));
+}
+export const perfectGene=(p,k)=>Number.isFinite(p?.potential?.[k])&&p.potential[k]>=GENE_CAP;
+export const perfectUltimate=(p,stats)=>activeTraits(p).length===5&&stats.every(k=>perfectGene(p,k));
+export function inheritedGene(a,b,k,rng=Math.random){
+ const av=normalizeGene(a.potential?.[k],a.geneCap),bv=normalizeGene(b.potential?.[k],b.geneCap),mixed=(a.traits||[]).join('+')!==(b.traits||[]).join('+');
+ const value=Math.max(20,Math.min(GENE_CAP,Math.round(Math.min(av,bv)-2+(Math.abs(av-bv)+4)*rng())));
+ if(value===GENE_CAP&&mixed&&rng()>(av===GENE_CAP&&bv===GENE_CAP?.60:.02))return GENE_CAP-1;
+ return value;
+}

@@ -179,3 +179,38 @@
 .race-hud>div:first-child{min-width:0;min-height:2.75rem;flex:1}
 .race-hud #race-status,.race-hud>div:first-child>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .race-card{overflow-anchor:none}
+
+/* Racing 2.0: compact course, legible global map and expandable results. */
+.compact-race{padding:.45rem;margin:0 auto .5rem}
+.race-minimap{padding:.2rem .45rem .6rem;margin:0 .3rem}
+.minimap-label{display:flex;justify-content:space-between;color:var(--muted);font-size:.7rem}
+.minimap-track{position:relative;display:flex;gap:1px;height:11px;border-radius:10px;margin:8px 8px 5px;background:#dbe6d8}
+.minimap-track span{flex:1;border-radius:2px;opacity:.44}
+.minimap-track i{position:absolute;top:calc(5px + var(--offset));width:11px;height:11px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--marker);border:1.5px solid #fffaf0;box-shadow:0 0 0 1px #36534755;z-index:1}
+.minimap-track i.rival-marker{border-color:#754d38}
+.race-controls{display:flex;gap:.4rem;justify-content:flex-end;margin:.3rem 0 .5rem;flex-wrap:wrap}
+.compact-race .race-hud{margin:0 .1rem .25rem;gap:.6rem}
+.compact-race .race-hud small{white-space:normal;line-height:1.25}
+.lineup-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.lineup-heading h3{margin:0}
+.trainee-stats{width:100%;flex-basis:100%}
+.trainee-stats .critter-stats{margin:.25rem 0;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem}
+.trainee-stats .critter-stats>div{padding:.36rem .26rem;min-width:0}
+.trainee-stats .critter-stats strong{font-size:.8rem}
+.trainee-stats .critter-stats span{font-size:.65rem;line-height:1.2}
+.perfect-star,.ultimate-badge{color:#ad831e}
+.ultimate-badge{font-weight:700;display:inline-block;border:1px solid #e2cc8f;background:#fff8df;border-radius:.6rem;padding:.15rem .45rem;font-size:.76rem}
+.preview-toggle{display:flex;align-items:center;gap:.5rem;padding:.7rem;background:#eaf1e7;border-radius:.65rem}
+.preview-toggle input,.buyback-choice input{width:auto;min-width:16px}
+.breed-mode{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.breed-mode h2{margin:0}
+.nursery-canvas{margin:.6rem 0}
+.nursery-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.nursery-grid .creature-card{min-width:0}
+.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.catalog-grid>div{min-width:0;padding:.5rem;border:1px solid var(--line);border-radius:.55rem;background:#f0f5ec}
+.catalog-grid strong,.catalog-grid small{display:block;font-size:.75rem}
+.catalog-grid small{color:var(--muted)}
+.catalog-grid .missing-trait{background:#f3f1ed;opacity:.68}
+.trait-catalog h3{margin:.9rem 0 .4rem}
+@media(max-width:390px){.trainee-stats .critter-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}

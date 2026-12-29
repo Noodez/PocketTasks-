@@ -285,3 +285,24 @@ body.immersive-maze .maze-grid.game-grid{width:min(100%,43dvh,27rem)}
  /* Short landscape screens can scroll rather than cropping rules or buttons. */
  body.immersive-game .game-meta{position:sticky;top:3rem;min-width:0}
 }
+
+/* Racing 2.0 — persistent phone navigation (including focused play). */
+#dock{display:flex!important;justify-content:center;align-items:center;gap:.65rem;padding:.25rem max(.6rem,env(safe-area-inset-right)) max(.35rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left));z-index:12}
+#dock .phone-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:30%;max-width:9rem;min-height:51px;margin:0;padding:.18rem .4rem;border:0;border-radius:.8rem;background:transparent;color:var(--accent);text-decoration:none;font-weight:650;line-height:1.1;cursor:pointer}
+#dock .phone-button span{font-size:1.45rem;line-height:1.25}
+#dock .phone-button small{font-size:.72rem}
+#dock .phone-button:hover,#dock .phone-button:focus-visible,#dock .phone-button[aria-expanded=true]{background:#e1ebde}
+#app-drawer{width:min(94%,31rem);max-height:min(80dvh,39rem);border:1px solid var(--line);border-radius:1.25rem;padding:1rem;background:var(--paper);color:var(--ink);box-shadow:0 20px 70px #213b3644}
+#app-drawer::backdrop{background:#243c3960;backdrop-filter:blur(3px)}
+.drawer-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+.drawer-heading h2{margin:0}
+.quick-launch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem}
+.quick-launch a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:72px;gap:.2rem;background:#eaf0e4;border:1px solid #d7e2d2;border-radius:.8rem;text-decoration:none;color:var(--accent);font-size:1.3rem}
+.quick-launch a strong{font-size:.66rem;line-height:1.15;overflow-wrap:anywhere}
+body.race-view>header{display:none}
+body.race-view>#app{padding-top:max(.4rem,env(safe-area-inset-top));padding-left:.5rem;padding-right:.5rem}
+body.game-immersive>#app,body.immersive-race>#app{padding-bottom:calc(7rem + env(safe-area-inset-bottom))}
+body.game-immersive .fullscreen-exit{bottom:calc(4.1rem + env(safe-area-inset-bottom))}
+body.game-immersive .race-controls{display:flex}
+body.immersive-race .race-stage{width:min(100%,max(1px,calc((100dvh - 12rem) * var(--track-ratio))))}
+@media(max-width:350px){.quick-launch{grid-template-columns:repeat(3,minmax(0,1fr))}}

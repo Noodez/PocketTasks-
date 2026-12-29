@@ -1,4 +1,6 @@
-import './rig.js?v=02308';
+import './rig.js?v=023015';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023015';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023015';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -10,14 +12,14 @@ export function ready(){
  })();
  return loading;
 }
-const fps=14,cycles={idle:7600,walk:840,run:570,swim:1100,fly:800};
+const fps=14,cycles={idle:7600,walk:840,run:570,swim:1100,fly:1380};
 export function renderFrame(p,mode='idle',phase=0,debug=false,high=false){
  const count=mode==='idle'?38:mode==='walk'?14:mode==='run'?12:14;
  const i=((Math.floor(phase*count)%count)+count)%count;
- const key=[p.traits.join('+'),Math.round(p.hue),Math.round((p.shade??0)*100),Math.round((p.saturation??.52)*100),p.stage,p.marking,mode,i,debug,high].join('|');
+ const key=[activeTraits(p).join('+'),JSON.stringify(normalizeAnatomy(p)),Math.round(p.hue),Math.round((p.shade??0)*100),Math.round((p.saturation??.52)*100),p.stage,p.marking,mode,i,debug,high].join('|');
  if(frames.has(key))return frames.get(key);
  const density=high?1:.5,c=factory(R.WIDTH*density,R.HEIGHT*density),ctx=c.getContext('2d');ctx.scale(density,density);
- rig.render(ctx,p.traits,{stage:p.stage,hue:p.hue,shade:p.shade,saturation:p.saturation,marking:p.marking,mode,phase:i/count*2*Math.PI,debug});
+ rig.render(ctx,activeTraits(p),{anatomy:normalizeAnatomy(p),stage:p.stage,hue:p.hue,shade:p.shade,saturation:p.saturation,marking:p.marking,mode,phase:i/count*2*Math.PI,debug});
  if(frames.size>=230)frames.delete(frames.keys().next().value);frames.set(key,c);return c;
 }
 const palettes={
@@ -30,7 +32,7 @@ const palettes={
 };
 const ellipse=(ctx,x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()};
 function backdrop(ctx,w,h,habitat){
- const p=palettes[habitat]||palettes.meadow,gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,p.sky);gradient.addColorStop(1,p.sky2);ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+ const p=palettes[habitat]||palettes[TERRAINS[habitat]?.style||habitat]||palettes.meadow,gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,p.sky);gradient.addColorStop(1,p.sky2);ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
  ellipse(ctx,w*.80,48,27,27,'#fff5dbaa');
  if(habitat==='sky'){for(let i=0;i<9;i++){let x=(i*117+40)%w,y=25+(i%3)*30;ellipse(ctx,x,y,54,13,'#fff9efb8');ellipse(ctx,x+25,y-8,32,16,'#fff9efb8')}}
  ctx.fillStyle=p.hills;ctx.beginPath();ctx.moveTo(0,h*.46);ctx.bezierCurveTo(w*.15,h*.25,w*.22,h*.36,w*.38,h*.40);ctx.bezierCurveTo(w*.57,h*.17,w*.70,h*.48,w,h*.30);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
@@ -50,7 +52,7 @@ function drawSprite(ctx,p,x,y,scale,dir,mode,phase,debug=false){
  ctx.strokeStyle='#edfcf6b8';ctx.lineWidth=scale*2.2;ctx.beginPath();ctx.moveTo(x-rx,line+Math.sin(phase*Math.PI*2)*2);ctx.quadraticCurveTo(x-rx/2,line-4,x-rx/3,line);ctx.moveTo(x+rx*.5,line);ctx.quadraticCurveTo(x+rx*.8,line-3,x+rx,line+2);ctx.stroke();
  }
 }
-const raceTop=116,raceLane=146,raceBottom=18;
+const raceTop=38,raceLane=142,raceBottom=10;
 export const raceCanvasHeight=count=>raceTop+raceLane*Math.max(1,count)+raceBottom;
 const coursePalette={
  meadow:['#e2ebc2','#c8db9d','#a1bd83','#f7ebc9','#c4ac79'],
@@ -58,39 +60,68 @@ const coursePalette={
  highlands:['#d9ded0','#bdcbbb','#8ca89e','#e1d7c0','#aaac9a'],
  sky:['#e0f0f5','#bbd9e6','#9dc7dc','#f8fbf9','#b7cddb'],
  lake:['#b0dedd','#91cdd0','#65abb7','#dff7ed','#70b7c0'],
- reef:['#a9e0dd','#80ccd0','#63b4bd','#e3f8ee','#61b6bb']
+ reef:['#a9e0dd','#80ccd0','#63b4bd','#e3f8ee','#61b6bb'],
+ dunes:['#f5ecce','#e8ca94','#c4a66a','#f1dcb0','#b58b58'],
+ tundra:['#e7f0ee','#c9dce0','#a1bac0','#f5f7f4','#9daeb7'],
+ crags:['#dfdcd2','#b7bbb4','#92948a','#d8c8af','#827e73'],
+ mountains:['#d9e6eb','#b9c9d1','#829cae','#e8ddd0','#8e9ca0'],
+ ravine:['#e9d4be','#d0ad95','#a98271','#edd3bb','#936c60'],
+ logwood:['#c6d9b8','#a5bd98','#789578','#d9c1a2','#8f7759'],
+ river:['#c2e2ce','#91c8c2','#5d9da2','#d2eee4','#4f9697'],
+ updraft:['#f2edda','#cbdfe5','#9dbbcb','#faf9eb','#aac5ce'],
+ cloudland:['#e9e3f1','#d3d9eb','#afb9d1','#fbf8ff','#a2b2d0']
 };
 function courseBackdrop(ctx,w,h,opts,entries){
- const loc=opts.habitat||'meadow',water=opts.raceMode==='swim',air=opts.raceMode==='fly',c=coursePalette[loc]||coursePalette.meadow;
- const startX=125,finishX=w-125,top=raceTop,lane=raceLane;
- backdrop(ctx,w,top+35,loc);
- // An illustrated horizon and pennant poles frame the course.
- ctx.strokeStyle='#64796d';ctx.lineWidth=2;
- for(const x of [startX,finishX]){
-   ctx.beginPath();ctx.moveTo(x,top-12);ctx.lineTo(x,18);ctx.stroke();
-   ctx.fillStyle=x===startX?'#44765d':'#ba8d4c';
-   ctx.beginPath();ctx.moveTo(x,18);ctx.lineTo(x+47,28);ctx.lineTo(x,40);ctx.closePath();ctx.fill();
- }
- ctx.strokeStyle='#8b9f8c';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(startX,41);ctx.quadraticCurveTo(w/2,66,finishX,41);ctx.stroke();
- for(let i=1;i<10;i++){const x=startX+(finishX-startX)*i/10,y=41+12*4*i/10*(1-i/10);ctx.fillStyle=['#d2996b','#729b82','#f1d296'][i%3];ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.lineTo(x,y+14);ctx.fill()}
- ctx.font='bold 19px system-ui';ctx.fillStyle='#365347';ctx.textAlign='center';ctx.fillText('START',startX,top-15);ctx.fillText('FINISH',finishX,top-15);ctx.textAlign='left';
- for(let i=0;i<entries.length;i++){
-   const y=top+i*lane,rival=entries[i].team==='rival';
-   const grad=ctx.createLinearGradient(0,y,0,y+lane);grad.addColorStop(0,c[0]);grad.addColorStop(.70,c[1]);grad.addColorStop(1,c[2]);ctx.fillStyle=grad;ctx.fillRect(0,y,w,lane);
-   if(!air&&!water){ctx.fillStyle=c[3];ctx.beginPath();ctx.moveTo(0,y+lane-35);ctx.quadraticCurveTo(w*.36,y+lane-41,w*.68,y+lane-37);ctx.lineTo(w,y+lane-40);ctx.lineTo(w,y+lane-6);ctx.lineTo(0,y+lane-6);ctx.fill();}
-   for(let j=0;j<23;j++){
-     const x=(29+j*83+i*37)%w,yy=y+42+(j*19+i*13)%86;
-     if(water){ctx.strokeStyle='#f4fff8a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,yy);ctx.quadraticCurveTo(x+10,yy-3,x+22,yy);ctx.stroke();if(j%7===0)ellipse(ctx,x+14,yy-12,2.8,2.8,'#eafbf5b0')}
-     else if(air){if(j%4===0){ellipse(ctx,x,yy,20,5,'#ffffff66');ellipse(ctx,x+10,yy-4,12,7,'#ffffff77')}}
-     else if(j%4===0){ctx.strokeStyle=c[2];ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x-3,yy-6);ctx.moveTo(x,yy);ctx.lineTo(x+4,yy-8);ctx.stroke();if(j%8===0)ellipse(ctx,x+5,yy-8,2.5,2.5,'#fff4c7')}
-     else ellipse(ctx,x,yy,2.6,1,c[4]+'66');
+ const c=coursePalette[opts.habitat]||coursePalette[TERRAINS[opts.habitat]?.style]||coursePalette.meadow;
+ ctx.fillStyle=c[1];ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='#305b47';ctx.font='bold 17px system-ui';ctx.fillText('Shared course',12,25);
+}
+function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed){
+ const lane=raceLane,y=raceTop+i*lane,baseline=y+lane-9,span=SECTION, margin=70, width=w-2*margin;
+ const distance=sample.distance,cam=Math.max(0,Math.min(Math.max(0,plan.distance-span),distance-span*.63));
+ const wx=d=>margin+(d-cam)/span*width;
+ ctx.save();ctx.beginPath();ctx.rect(0,y,w,lane);ctx.clip();
+ const first=Math.max(0,Math.floor((cam-span*.15)/SECTION)),last=Math.min(plan.sections-1,Math.floor((cam+span*1.15)/SECTION));
+ for(let j=first;j<=last;j++){
+   const id=terrainAt(plan,j),h=TERRAINS[id],c=coursePalette[id]||coursePalette[h.style]||coursePalette.meadow,x1=wx(j*SECTION),x2=wx(Math.min(plan.distance,(j+1)*SECTION)),a=j===0?0:x1,b=j===plan.sections-1?w:x2,water=h.domain==='Sea';
+   const gradient=ctx.createLinearGradient(0,y,0,y+lane);gradient.addColorStop(0,c[0]);gradient.addColorStop(1,c[1]);ctx.fillStyle=gradient;ctx.fillRect(a,y,b-a+1,lane);
+   ctx.fillStyle=water?c[2]:c[3];ctx.fillRect(a,y+lane-33,b-a+1,33);
+   ctx.fillStyle=c[2];ctx.fillRect(a,y+lane-4,b-a+1,4);
+   for(let z=0;z<12;z++){const x=x1+z*(x2-x1)/12,yy=y+lane-45-(z*13)%28;if(x<0||x>w)continue;
+     if(water){ctx.strokeStyle='#faffedaa';ctx.beginPath();ctx.moveTo(x,yy);ctx.quadraticCurveTo(x+10,yy-4,x+20,yy);ctx.stroke();}
+     else if(h.domain==='Sky'){ellipse(ctx,x,yy-11,8+(z%3)*3,4,'#ffffff83');}
+     else if(h.family==='climber'){ctx.fillStyle=c[4];ctx.beginPath();ctx.moveTo(x-8,yy+4);ctx.lineTo(x-1,yy-8-z%3*3);ctx.lineTo(x+9,yy+4);ctx.closePath();ctx.fill();}
+     else if(id==='tundra'||id==='dunes'){ellipse(ctx,x,yy,7,1.5,c[4]);}
+     else{ctx.strokeStyle=c[2];ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+3,yy-5);ctx.stroke();}
    }
-   ctx.fillStyle=rival?'#c18c59':'#4a856b';ctx.fillRect(0,y,7,lane);
-   ctx.strokeStyle='#fff8eccc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y+lane-1);ctx.lineTo(w,y+lane-1);ctx.stroke();
+   if(j>0){ctx.strokeStyle='#ffffff77';ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x1,y+lane);ctx.stroke();ctx.setLineDash([]);}
  }
- ctx.strokeStyle='#fffdf2bb';ctx.lineWidth=3;ctx.setLineDash([7,7]);ctx.beginPath();ctx.moveTo(startX,top);ctx.lineTo(startX,h-raceBottom);ctx.stroke();ctx.setLineDash([]);
- for(let y=top;y<h-raceBottom;y+=10){let k=Math.floor((y-top)/10)%2;ctx.fillStyle=k?'#fffdf2':'#5e7768';ctx.fillRect(finishX-5,y,5,Math.min(10,h-raceBottom-y));ctx.fillStyle=k?'#5e7768':'#fffdf2';ctx.fillRect(finishX,y,5,Math.min(10,h-raceBottom-y))}
- ctx.fillStyle=c[2];ctx.fillRect(0,h-raceBottom,w,raceBottom);
+ const start=wx(0),finish=wx(plan.distance);
+ if(start>=0&&start<w){ctx.strokeStyle='#fffcf7';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(start,y+24);ctx.lineTo(start,baseline);ctx.stroke();ctx.setLineDash([]);}
+ if(finish>0&&finish<w)for(let j=25;j<lane;j+=8){ctx.fillStyle=(j%16===1?'#fff':'#547364');ctx.fillRect(finish-3,y+j,6,8);}
+ for(const o of visibleObstacles(plan,cam-span*.15,cam+span*1.15,32)){
+   const x=wx(o.position);ctx.lineWidth=3;ctx.strokeStyle='#967850';ctx.fillStyle='#b78d61';
+   if(o.type==='air'){ctx.fillStyle='#91a3b0';ctx.strokeStyle='#7b929f';ctx.beginPath();ctx.moveTo(x-10,y+34);ctx.lineTo(x+15,y+34);ctx.lineTo(x+7,y+50);ctx.lineTo(x-15,y+50);ctx.closePath();ctx.fill();ctx.stroke();}
+   else if(o.type==='current'){ctx.strokeStyle='#fafff6';ctx.beginPath();ctx.moveTo(x-10,baseline-14);ctx.quadraticCurveTo(x+5,baseline-24,x+16,baseline-14);ctx.stroke();}
+   else if(o.type==='climb'){ctx.beginPath();ctx.moveTo(x-13,baseline);ctx.lineTo(x-5,baseline-27);ctx.lineTo(x+11,baseline-22);ctx.lineTo(x+15,baseline);ctx.fill();}
+   else{ctx.fillRect(x-10,baseline-22,20,6);ctx.fillRect(x-11,baseline-22,4,22);ctx.fillRect(x+7,baseline-22,4,22);}
+   if(o.cluster>1){ctx.fillStyle='#355342';ctx.font='10px system-ui';ctx.fillText('×'+o.cluster,x+4,y+64);}
+ }
+ const x=wx(distance),trait=entry.p.stage,scale=trait==='ascended'?.59:trait==='evolved'?.63:.66;
+ let mode=waiting||!started?'idle':sample.kind==='distracted'&&sample.mode==='run'?'walk':sample.mode==='climb'?'walk':sample.mode;
+ let lift=mode==='fly'?27:0;
+ if(sample.kind==='hurdle'&&mode!=='fly')lift=16*Math.sin(Math.PI*sample.phase);
+ if(sample.kind==='transition'&&mode==='fly')lift*=sample.phase;
+ if(mode==='swim')lift=-8;
+ const glow=homelandEffect(entry.p,sample.terrain,TERRAINS[sample.terrain]?.family).glow;
+ if(glow){ctx.save();ctx.shadowColor='rgba(255,245,177,'+(.35*glow)+')';ctx.shadowBlur=12*glow;ctx.fillStyle='rgba(255,244,170,'+(.08*glow)+')';ctx.beginPath();ctx.ellipse(x,baseline-42-lift,63,35,0,0,2*Math.PI);ctx.fill();ctx.restore();}
+ const phase=motion&&!waiting&&started?elapsed/(cycles[mode]||cycles.walk):0;
+ if(motion&&!waiting&&started)motionVFX(ctx,x,baseline-lift,scale,mode,phase);
+ drawSprite(ctx,entry.p,x,baseline-lift,scale,1,mode,phase);
+ ctx.fillStyle=entry.team==='rival'?'#8a6544':'#448368';ctx.fillRect(0,y,5,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
+ ctx.fillStyle='#305344';ctx.font='bold 17px system-ui';ctx.textAlign='left';ctx.fillText(entry.p.name.slice(0,23),12,y+18);
+ ctx.textAlign='right';ctx.font='13px system-ui';ctx.fillText(waiting?(entry.finishMs/1000).toFixed(1)+'s':!started?'Ready':sample.kind==='distracted'?'Distracted':sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,w-14,y+18);ctx.font='11px system-ui';ctx.fillText(TERRAINS[sample.terrain]?.label||'',w-14,y+32);ctx.textAlign='left';
+ ctx.restore();
 }
 // A creature loses concentration briefly, moving at forty percent of running
 // pace; the integrated distance still matches its modelled finish time.
@@ -115,7 +146,7 @@ export function mountScene(canvas,pets,opts={}){
  const little=opts.kind==='habitat',race=opts.kind==='race',preview=!little&&!race;
  if(race)courseBackdrop(background.getContext('2d'),w,h,opts,opts.raceEntries||[]);
  const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:opts.mode==='swim'?h*.76:h*.85,dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:little?(pets.length>3?.35:.46):.9,pace:0,progress:0}));
- let last=0,elapsed=opts.finished?opts.duration||0:0,t0=0,lastStatus=-1;
+ let last=0,elapsed=opts.finished?(opts.duration||0)+3000:(opts.session?.elapsed||0),t0=0,lastStatus=-1;
  const update=(dt,m)=>{
  if(!little)return;
  m.until-=dt;
@@ -131,48 +162,38 @@ export function mountScene(canvas,pets,opts={}){
  if(stopped)return;if(!opts.finished)handle=requestAnimationFrame(tick);if(!t0){t0=now;last=now}const dt=Math.min(now-last,100);last=now;
  if(document.hidden&&!opts.finished)return;
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!opts.finished&&(motion||race))elapsed+=dt;
+ if(!opts.finished&&(motion||race)){if(!opts.session?.paused)elapsed+=dt*(opts.session?.playback||1);if(opts.session)opts.session.elapsed=elapsed;}
  ctx.clearRect(0,0,w,h);
  if(preview){const aquatic=opts.mode==='swim';ctx.fillStyle=aquatic?'#ddebeb':'#edf4e9';ctx.fillRect(0,0,w,h);if(aquatic){const g=ctx.createLinearGradient(0,h*.62,0,h);g.addColorStop(0,'#a5d9da');g.addColorStop(1,'#8ebbc9');ctx.fillStyle=g;ctx.fillRect(0,h*.62,w,h*.38);}}
  else ctx.drawImage(background,0,0);
  if(race){
  const entries=opts.raceEntries||[],laneCount=movers.length,top=raceTop,lane=raceLane,startX=125,finishX=w-125;
  const countdown=opts.finished?0:Math.max(0,Math.ceil((3000-elapsed)/1000));
- const raceMs=opts.finished?opts.duration:Math.max(0,elapsed-3000);
- let completed=0;
+ const raceMs=opts.finished?opts.duration:Math.max(0,elapsed-3000),plan=opts.session?.plan;
+ let completed=0;const positions=[];
  for(const [i,m] of movers.entries()){
-   const e=entries[i],time=e?.finishMs||opts.duration||9000,u=Math.min(1,raceMs/time);
-   const {position,distracted}=courseProgress(u,e?.concentration??1,i);
-   const waiting=u>=1,started=countdown===0;
+   const e=entries[i],time=e?.finishMs||opts.duration||9000,waiting=raceMs>=time,started=countdown===0;
    if(waiting)completed++;
-   const land=opts.raceMode==='run';
-   const pose=land?(!started||waiting?'idle':distracted?'walk':'run'):opts.raceMode;
-   const scale=.43,y=top+(i+1)*lane-10,x=startX+(finishX-startX)*position;
-   const phase=motion&&!opts.finished?elapsed/cycles[pose]*(distracted&&!land?.4:1)+m.phase:0;
-   if(motion&&started&&!waiting)motionVFX(ctx,x,y,scale,pose,phase);
-   drawSprite(ctx,m.p,x,y,scale,1,pose,waiting?0:phase);
-   // Readable lane header above the sprite, and a compact status at right.
-   ctx.fillStyle=e.team==='rival'?'#715136':'#305b47';ctx.font='bold 20px system-ui';ctx.textAlign='left';
-   ctx.fillText(m.p.name.slice(0,24),18,top+i*lane+28);
-   ctx.font='bold 17px system-ui';ctx.textAlign='right';
-   ctx.fillText(waiting?(opts.training&&!opts.finished?'Waiting · ':'')+(time/1000).toFixed(1)+'s':started&&distracted?'Distracted':started?'Racing':'Ready',w-17,top+i*lane+28);ctx.textAlign='left';
+   const sample=sampleTimeline(e,Math.min(time,raceMs));if(waiting)sample.distance=plan.distance;
+   positions.push(sample.distance/plan.distance);
+   raceLaneView(ctx,w,plan,i,e,sample,waiting,started,motion,elapsed);
  }
- if(countdown>0||(!opts.finished&&raceMs<500)){
+ if(countdown>0||(!opts.finished&&raceMs<450&&raceMs>0)){
    const label=countdown||'GO!',cx=w/2;
-   ellipse(ctx,cx,top+laneCount*lane/2,45,45,'#335747eb');
-   ctx.fillStyle='#fffbe9';ctx.font='bold 39px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(label),cx,top+laneCount*lane/2);ctx.textAlign='left';ctx.textBaseline='alphabetic';
+   ellipse(ctx,cx,top+laneCount*lane/2,35,35,'#335747eb');ctx.fillStyle='#fffbe9';ctx.font='bold 28px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(label),cx,top+laneCount*lane/2);ctx.textAlign='left';ctx.textBaseline='alphabetic';
  }
- const status=countdown?-countdown:Math.floor(raceMs/100);
- if(status!==lastStatus||opts.finished){lastStatus=status;opts.progress?.(completed,laneCount,raceMs,countdown)}
+ const status=countdown?-countdown:Math.floor(raceMs/80);
+ if(status!==lastStatus||opts.finished){lastStatus=status;opts.progress?.(completed,laneCount,raceMs,countdown,positions)}
  if(!opts.finished&&completed===laneCount){opts.done?.();opts.done=null;}
  }else for(const m of [...movers].sort((a,b)=>a.y-b.y)){
  if(motion)update(dt,m);
  let mode=preview?opts.mode||'idle':m.mode;
  let y=m.y;
- if(little&&m.p.traits.includes('swimmer')&&(opts.habitat==='lake'||opts.habitat==='reef')&&m.x>w*.58&&mode!=='idle'){mode='swim';y+=12}
- if(little&&m.p.traits.includes('flier')&&opts.habitat==='sky'&&mode!=='idle'){mode='fly';y-=h*.22}
+ if(little&&activeTraits(m.p).includes('swimmer')&&(opts.habitat==='lake'||opts.habitat==='reef')&&m.x>w*.58&&mode!=='idle'){mode='swim';y+=12}
+ if(little&&activeTraits(m.p).includes('flier')&&opts.habitat==='sky'&&mode!=='idle'){mode='fly';y-=h*.22}
  if(!motion)mode='idle';
  const phase=motion?(elapsed/cycles[mode])+m.phase:0;
+ if(little){const id=opts.habitat||'meadow',glow=homelandEffect(m.p,id,TERRAINS[id]?.family).glow;if(glow){ctx.save();ctx.shadowColor='rgba(255,245,170,.45)';ctx.shadowBlur=12*glow;ctx.fillStyle='rgba(255,244,170,'+(.07*glow)+')';ctx.beginPath();ctx.ellipse(m.x,y-35,m.base*100,m.base*75,0,0,2*Math.PI);ctx.fill();ctx.restore()}}
  drawSprite(ctx,m.p,m.x,y,m.base,m.dir,mode,phase,opts.debug);
  }
  }

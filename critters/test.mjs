@@ -38,8 +38,8 @@ for(const count of [1,2,3]){
 }
 assert.throws(()=>M.makeRace(rc,[roster[0].id,roster[0].id],'meadow'));
 assert.throws(()=>M.makeRace(rc,roster.slice(0,4).map(p=>p.id),'meadow'));
-assert.throws(()=>M.makeRace(rc,[roster[0].id],'sky'));
-assert(M.makeRace(rc,[roster[3].id,roster[5].id],'sky').entries.every(e=>e.p.traits.includes('flier')));
+assert(M.makeRace(rc,[roster[0].id],'sky').entries.every(e=>Number.isFinite(e.finishMs)));
+assert(M.makeRace(rc,[roster[3].id,roster[5].id],'sky').entries.filter(e=>e.team==='you').every(e=>M.activeTraits(e.p).includes('flier')));
 assert(M.makeRace(rc,[roster[2].id],'lake').entries.every(e=>Number.isFinite(e.finishMs)));
 const trainee=roster[0],single=M.makeTraining(rc,[trainee.id],'speed'),team=M.makeTraining(rc,roster.map(p=>p.id),'speed');
 assert(team.entries[0].finishMs>single.entries[0].finishMs);
@@ -100,7 +100,7 @@ for(const [lv,expected] of [[1,'adult'],[49,'adult'],[50,'evolved'],[99,'evolved
  adult.xp=30*(lv-1)**2;
  ev.player.completed=(lv-1)*5;
  M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,expected);assert.equal(baby.stage,'baby');
- assert.deepEqual(M.stats(adult),baseStats); // mature creatures retain their performance
+ assert(M.stats(adult).speed>=baseStats.speed);if(lv>=50)assert(M.stats(adult).speed>baseStats.speed); // evolved functional anatomy gains power
  assert(M.raceEligible(ed,'meadow').includes(adult));assert(!M.raceEligible(ed,'meadow').includes(baby));
 }
 adult.xp=30*99**2;ev.player.completed=0;M.advance(ed,0,1);assert.equal(adult.stage,'adult');
@@ -256,8 +256,8 @@ try{
  console.log('PASS actual training UI: fixed track markup, synchronized payout once, centered intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
 }finally{Date.now=actualNow}
 for(const markup of [raceHtml,trainingHtml]){
- assert(markup.indexOf('class="race-stage"')<markup.indexOf('class="game-fullscreen-actions"'));
- assert(markup.indexOf('class="game-fullscreen-actions"')<markup.indexOf('data-placement="entry"'));
+ assert(markup.indexOf('class="race-stage"')<markup.indexOf('class="game-fullscreen-actions race-controls"'));
+ assert(markup.indexOf('class="game-fullscreen-actions race-controls"')<markup.indexOf('data-placement="entry"'));
  assert(markup.includes('data-placement="exit"'));
 }
 console.log('PASS fullscreen entry follows race/training playfield, exit remains separate.');
