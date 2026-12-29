@@ -1,4 +1,4 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023016';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023017';
 export const SECTION=320;
 const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style});
 export const TERRAINS={

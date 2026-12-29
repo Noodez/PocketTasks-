@@ -1,6 +1,6 @@
 import {brainLevel} from './player.js?v=02308';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023016';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023016';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023017';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023017';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -64,7 +64,7 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  d.raceWins=num(raw.raceWins,0,0,1e9);d.best=raw.best&&typeof raw.best==='object'?raw.best:{};
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
  d.npcPool=(Array.isArray(raw.npcPool)?raw.npcPool:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(-64);
- if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10)};
+ if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(1,Math.floor(raw.breeder.buybackPrice)):1};
  advance(d,now,maxLevel);return d;
 }
 export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
@@ -136,7 +136,24 @@ export function breedEgg(d,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity)
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
  const egg={id:id(),readyAt:now+EGG_TIME,child:childOf(a,b,rng)};d.eggs.push(egg);return egg;
 }
-export const BREEDER_FEES={1:2,5:4,10:7}, BUYBACK_PRICE=1;
+// Broad tiers conceal exact underlying parent values while rewarding genetic quality.
+export function breedingQuote(a,b,count=1){
+ if(![1,5,10].includes(count))throw Error('Choose a litter size.');
+ const mean=[a,b].flatMap(p=>STATS.map(k=>normalizeGene(p?.potential?.[k],p?.geneCap??PREVIOUS_GENE_CAP))).reduce((sum,n)=>sum+n,0)/(2*STATS.length);
+ const tier=Math.min(6,Math.max(0,Math.floor((mean-60)/10)));
+ const single=100+40*tier,buyback=Math.ceil(single*.2);
+ const commission=count===1?single-buyback:Math.ceil(count*single*(count===5?.65:.55));
+ return {single,custom:2*single,commission,buyback,total:commission+count*buyback,tier};
+}
+// Existing litters keep the buyback price agreed at commissioning.
+export const litterBuybackPrice=l=>l?.buybackPrice??1;
+export function purchaseEgg(state,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity){
+ const d=state.critters;validPair(a,b);
+ if(!d.pets.includes(a)||!d.pets.includes(b))throw Error('Choose owned parents.');
+ const price=breedingQuote(a,b).single;
+ if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
+ const egg=breedEgg(d,a,b,now,rng,maxLevel);state.coins-=price;return egg;
+}
 export function previewOffspring(a,b,count,rng=Math.random){
  if(!a||!b||a.id===b.id||![1,5,10].includes(count))throw Error('Choose two different parents and a preview size.');
  return Array.from({length:count},()=>childOf(a,b,rng));
@@ -145,21 +162,37 @@ function validPair(a,b){
  if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
  if(a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(x=>b.parents.includes(x)))throw Error('Choose unrelated creatures.');
 }
+// A custom order purchases one existing preview roll, not another roll.
+export function buyCustomPup(state,a,b,preview,now=Date.now()){
+ const d=state.critters;validPair(a,b);
+ if(!d.pets.includes(a)||!d.pets.includes(b))throw Error('Choose owned parents.');
+ if(!preview||!preview.id||preview.parents?.length!==2||!preview.parents.includes(a.id)||!preview.parents.includes(b.id))throw Error('Choose a current preview pup from these parents.');
+ if(d.pets.some(p=>p.id===preview.id)||d.eggs.some(e=>e.child.id===preview.id)||d.breeder?.children.some(p=>p.id===preview.id)||d.npcPool?.some(p=>p.id===preview.id))throw Error('This pup has already been purchased.');
+ if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
+ const price=breedingQuote(a,b).custom;
+ if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
+ // Copy rather than modifying the preview, keeping all inherited genetics and lineage.
+ const child=structuredClone(preview);delete child.previewLabel;
+ child.stage='baby';child.stageEnd=0;child.xp=0;child.lastFed=0;
+ child.training=Object.fromEntries(STATS.map(k=>[k,0]));
+ const egg={id:id(),readyAt:now+EGG_TIME,child};
+ d.eggs.push(egg);state.coins-=price;return egg;
+}
 export function commissionLitter(state,a,b,count,rng=Math.random){
  const d=state.critters;validPair(a,b);
  if(!d.pets.includes(a)||!d.pets.includes(b))throw Error('Choose owned parents.');
  if(d.breeder)throw Error('Your breeder already has a litter waiting.');
- const fee=BREEDER_FEES[count];if(!fee)throw Error('Choose a litter size.');
- if(state.coins<fee)throw Error('You need '+fee+' coins.');
- d.breeder={id:id(),parents:[a.id,b.id],children:previewOffspring(a,b,count,rng)};
- state.coins-=fee;return d.breeder;
+ const {commission,buyback}=breedingQuote(a,b,count);
+ if(!Number.isFinite(state.coins)||state.coins<commission)throw Error('You need '+commission+' coins.');
+ d.breeder={id:id(),parents:[a.id,b.id],children:previewOffspring(a,b,count,rng),buybackPrice:buyback};
+ state.coins-=commission;return d.breeder;
 }
 export function buyBack(state,ids,now=Date.now()){
  const d=state.critters,l=d.breeder;
  const selected=l?.children.filter(p=>ids.includes(p.id))||[];
  if(!selected.length||selected.length!==new Set(ids).size)throw Error('Select available offspring.');
  if(d.eggs.length+selected.length>SLOTS)throw Error('Not enough hatchery slots.');
- const price=selected.length*BUYBACK_PRICE;if(state.coins<price)throw Error('You need '+price+' coins.');
+ const price=selected.length*litterBuybackPrice(l);if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
  for(const child of selected)d.eggs.push({id:id(),readyAt:now+EGG_TIME,child});
  state.coins-=price;l.children=l.children.filter(p=>!ids.includes(p.id));
  if(!l.children.length)d.breeder=null;return selected.length;

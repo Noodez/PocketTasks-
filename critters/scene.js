@@ -1,6 +1,6 @@
-import './rig.js?v=023016';
-import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023016';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023016';
+import './rig.js?v=023017';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023017';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023017';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -145,7 +145,7 @@ export function mountScene(canvas,pets,opts={}){
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,background=factory(w,h);backdrop(background.getContext('2d'),w,h,opts.habitat||'meadow');
  const little=opts.kind==='habitat',race=opts.kind==='race',preview=!little&&!race;
  if(race)courseBackdrop(background.getContext('2d'),w,h,opts,opts.raceEntries||[]);
- const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:opts.mode==='swim'?h*.76:h*.85,dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:little?(pets.length>3?.35:.46):.9,pace:0,progress:0}));
+ const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:opts.mode==='swim'?h*.76:h*(opts.previewBaseline??.85),dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:(little?(pets.length>3?.35:.46):.9)*(opts.spriteScale??1),pace:0,progress:0}));
  let last=0,elapsed=opts.finished?(opts.duration||0)+3000:(opts.session?.elapsed||0),t0=0,lastStatus=-1;
  const update=(dt,m)=>{
  if(!little)return;
@@ -200,4 +200,18 @@ export function mountScene(canvas,pets,opts={}){
  ready().then(()=>{if(!stopped){canvas.setAttribute('data-ready','true');handle=requestAnimationFrame(tick)}}).catch(e=>{canvas.setAttribute('data-error',e.message);ctx.font='18px sans-serif';ctx.fillStyle='#52615a';ctx.fillText('Creature art could not load. Please refresh.',15,35)});
  return ()=>{stopped=true;cancelAnimationFrame(handle)};
 }
-export async function drawThumbnail(canvas,p){await ready();if(!canvas.isConnected)return;const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);const src=renderFrame(p,'idle');c.drawImage(src,0,0,w,h);canvas.dataset.ready='true'}
+export async function drawThumbnail(canvas,p){
+ await ready();if(!canvas.isConnected)return;
+ const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);
+ const zoom=Number(canvas.dataset.thumbScale)||1,src=renderFrame(p,'idle',0,false,zoom>1);
+ if(zoom===1)c.drawImage(src,0,0,w,h);
+ else{
+   // Center the visible adult sprite rather than enlarging the transparent margins.
+   const {data}=src.getContext('2d').getImageData(0,0,src.width,src.height);
+   let left=src.width,right=0,top=src.height,bottom=0;
+   for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++)if(data[(y*src.width+x)*4+3]>32){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+   const dw=w*zoom,dh=h*zoom,cx=right>left?(left+right)/2/src.width:.5,cy=bottom>top?(top+bottom)/2/src.height:.5;
+   c.drawImage(src,w/2-cx*dw,h/2-cy*dh,dw,dh);
+ }
+ canvas.dataset.ready='true';
+}

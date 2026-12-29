@@ -14,7 +14,7 @@ for(const n of [1,15,16,30,31,46,61,100]){const k=R.trainingObstacleCount(n,42),
 const p1=R.coursePlan('lake',{rng:()=>.5}),types=Array.from({length:p1.sections},(_,i)=>R.terrainAt(p1,i));
 assert.equal(new Set(types).size,types.length);
 assert.deepEqual(R.visibleObstacles(p1,0,p1.distance),R.visibleObstacles(p1,0,p1.distance));
-const state=freshCreatureSave(),d=state.critters;state.player.completed=100;state.coins=30;
+const state=freshCreatureSave(),d=state.critters;state.player.completed=100;state.coins=1000;
 const runner=M.addPet(d,M.founder('runner')),swimmer=M.addPet(d,M.founder('swimmer')),flyer=M.addPet(d,M.founder('flier'));
 const hybrid={...M.founder('flier'),traits:['flier','swimmer'],anatomy:G.defaultAnatomy(['flier','swimmer'])};
 assert.equal(R.chooseMode(runner,M.stats(runner),'sky',320).mode,'run');
@@ -50,10 +50,10 @@ assert.equal(G.childHomes({...one,homelands:G.HOME_IDS},{...two,homelands:G.HOME
 assert.equal(G.homelandEffect(one,'meadow','runner').glow,1.25);
 assert.equal(G.homelandEffect(one,'dunes','runner').glow,1);
 const start=JSON.stringify(d),previews=M.previewOffspring(runner,swimmer,10);assert.equal(previews.length,10);assert.equal(JSON.stringify(d),start);
-const litter=M.commissionLitter(state,runner,swimmer,5,()=>.4);assert.equal(litter.children.length,5);assert.equal(state.coins,26);
+const quote=M.breedingQuote(runner,swimmer,5);const litter=M.commissionLitter(state,runner,swimmer,5,()=>.4);assert.equal(litter.children.length,5);assert.equal(state.coins,1000-quote.commission);
 assert(!litter.children.some(x=>previews.some(y=>x.id===y.id)));
 assert.equal(M.buyBack(state,[litter.children[0].id,litter.children[1].id],0),2);
-assert.equal(state.coins,24);assert.equal(d.eggs.length,2);assert(d.eggs.every(e=>e.readyAt===M.EGG_TIME));
+assert.equal(state.coins,1000-quote.commission-2*quote.buyback);assert.equal(d.eggs.length,2);assert(d.eggs.every(e=>e.readyAt===M.EGG_TIME));
 assert.equal(d.breeder.children.length,3);
 const again=loadCreatureSave(JSON.parse(JSON.stringify(state)));assert.equal(again.critters.breeder.children.length,3);
 assert.equal(M.closeLitter(again.critters,()=>0),3);assert.equal(again.critters.npcPool.length,3);assert.equal(again.critters.pets.length,3);
