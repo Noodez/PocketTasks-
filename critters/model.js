@@ -1,6 +1,6 @@
-import {brainLevel} from './player.js?v=02308';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023017';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023017';
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023018';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023018';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023018';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -281,39 +281,61 @@ export function racePace(p,habitat,crowd=1){
  return Math.max(20,s[h.stat]*.62+s.speed*.15+s.endurance*.18+s.acceleration*.05)*(.4+.6*concentration(p,crowd));
 }
 export const raceMean=entries=>entries.reduce((sum,e)=>sum+e.finishMs,0)/entries.length;
-export function makeRace(d,ids,habitat,rng=Math.random){
+export const averageLevel=levels=>Math.max(1,Math.round(levels.reduce((sum,n)=>sum+n,0)/Math.max(1,levels.length)));
+// Base XP grows more slowly than the quadratic level cost. Race above your
+// level for a bounded catch-up bonus or below it for reduced experience.
+export function weightedActivityXP(base,courseLevel,creatureLevel,training=false){
+ const difficulty=Math.max(1,courseLevel),own=Math.max(1,creatureLevel);
+ const scale=1+(difficulty-1)*(training?.25:.45),relative=clamp(Math.sqrt((difficulty+4)/(own+4)),.45,1.8);
+ return Math.max(1,Math.round(base*scale*relative));
+}
+export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity){
  const h=HABITATS[habitat],count=ids.length;
  if(!h||!Object.hasOwn(RACE_FORMATS,count)||new Set(ids).size!==count)throw Error('Choose 1, 2 or 3 different racers.');
  const eligible=raceEligible(d,habitat),players=ids.map(id=>eligible.find(p=>p.id===id));
  if(players.some(p=>!p))throw Error('Select adult creatures from your party.');
  const used=new Set(players.map(p=>p.name)),pool=[...(d.npcPool||[])];
- const rivals=Array.from({length:count},(_,i)=>{const p=pool.length&&rng()<.35?{...pool.splice(Math.floor(rng()*pool.length),1)[0]}:founder(choice(h.types,rng),rng);if(used.has(p.name))p.name='Rival '+(i+1);used.add(p.name);return p});
- const plan=coursePlan(habitat,{rng});
- const entries=[...players.map(p=>({p,team:'you'})),...rivals.map(p=>({p,team:'rival'}))].map((e,i)=>{
+ const playerLevels=players.map(p=>level(p,maxLevel));
+ const rivals=Array.from({length:count},(_,i)=>{
+ const p=pool.length&&rng()<.35?{...pool.splice(Math.floor(rng()*pool.length),1)[0]}:founder(choice(h.types,rng),rng);
+ if(used.has(p.name))p.name='Rival '+(i+1);used.add(p.name);
+ // Create a race-local rival snapshot; never mutate an NPC's stored genetics or level.
+ const target=Math.max(1,playerLevels[i]+Math.round((rng()-.5)*Math.min(6,playerLevels[i]*.1)));
+ p.xp=30*(target-1)**2;p.stage='adult';p.stageEnd=0;
+ p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
+ advancePet(p,Date.now(),Infinity);return p;
+ });
+ const rivalLevels=rivals.map(p=>level(p)),raceLevel=averageLevel([...playerLevels,...rivalLevels]);
+ const plan=coursePlan(habitat,{rng,raceLevel});
+ const entries=[...players.map((p,i)=>({p,team:'you',level:playerLevels[i]})),...rivals.map((p,i)=>({p,team:'rival',level:rivalLevels[i]}))].map((e,i)=>{
    const quality=concentration(e.p,count*2),timeline=buildTimeline(e.p,stats(e.p),plan,quality,i);
    return {...e,concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
  });
  const playerMs=raceMean(entries.filter(e=>e.team==='you')),rivalMs=raceMean(entries.filter(e=>e.team==='rival'));
  const outcome=Math.abs(playerMs-rivalMs)<1?'draw':playerMs<rivalMs?'win':'loss';
- const reward={xp:outcome==='win'?30:outcome==='draw'?20:15,coins:(outcome==='win'?8:outcome==='draw'?5:3)+(count-1)*(outcome==='win'?4:2)};
- return {id:id(),size:count,habitat,plan,entries,playerMs,rivalMs,outcome,reward,finished:false,duration:Math.max(...entries.map(e=>e.finishMs)),playback:1,elapsed:0};
+ const reward={xp:outcome==='win'?30:outcome==='draw'?20:15,keeperXP:KEEPER_RACE_XP[outcome],coins:(outcome==='win'?8:outcome==='draw'?5:3)+(count-1)*(outcome==='win'?4:2)};
+ for(const e of entries)if(e.team==='you')e.xpReward=weightedActivityXP(reward.xp,raceLevel,e.level);
+ return {id:id(),size:count,habitat,plan,level:raceLevel,entries,playerMs,rivalMs,outcome,reward,finished:false,duration:Math.max(...entries.map(e=>e.finishMs)),playback:1,elapsed:0};
 }
 export function completeRace(state,race){
  if(!race||race.finished)return false;
  race.finished=true;
+ // Unlock the newly earned keeper level before paying each creature.
+ race.keeper=recordKeeperRace(state,race.outcome);
  for(const e of race.entries)if(e.team==='you'){
    const owned=state.critters.pets.find(p=>p.id===e.p.id);
-   e.earned={xp:owned?grantXP(owned,race.reward.xp,keeperCap(state)):0};
+   e.earned={xp:owned?grantXP(owned,weightedActivityXP(race.reward.xp,race.level||1,e.level||1),keeperCap(state)):0};
  }
+ if(race.keeper.leveled)advance(state.critters,Date.now(),race.keeper.level);
  state.coins+=race.reward.coins;
  if(race.outcome==='win')state.critters.raceWins++;
- const key=race.habitat+':'+race.size,old=state.critters.best[key];
+ const key=race.habitat+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
  state.critters.best[key]=Number.isFinite(old)?Math.min(old,race.playerMs):race.playerMs;
  return true;
 }
 
-// Practice is one shared session. Every participant gets one identical XP
-// reward, only after the slowest participant has finished; no solo requeue.
+// Practice is one shared session. XP is weighted by group level and awarded
+// only after the slowest participant finishes; keeper XP is one per group.
 export const TRAIN_HABITAT={speed:'meadow',acceleration:'meadow',jump:'highlands',climb:'woodland',fly:'sky',swim:'lake',endurance:'meadow',focus:'meadow'};
 export function makeTraining(d,ids,skill,maxLevel=Infinity,round=1,rng=Math.random){
  if(!STATS.includes(skill)||ids.length<1||ids.length>PARTY||new Set(ids).size!==ids.length)throw Error('Choose your training creatures and skill.');
@@ -321,19 +343,21 @@ export function makeTraining(d,ids,skill,maxLevel=Infinity,round=1,rng=Math.rand
  if(list.some(p=>!p))throw Error('Choose creatures from your party.');
  if(skill==='fly'&&list.some(p=>!activeTraits(p).includes('flier')))throw Error('Every creature training flight needs functional wings.');
  if(!list.some(p=>canTrain(p,maxLevel)))throw Error('Everyone is at your keeper level cap. Earn more keeper XP to raise it.');
- const size=ids.length,habitat=TRAIN_HABITAT[skill],plan=coursePlan(habitat,{training:true,round,rng});
+ const size=ids.length,habitat=TRAIN_HABITAT[skill],trainingLevel=averageLevel(list.map(p=>level(p,maxLevel))),plan=coursePlan(habitat,{training:true,round,raceLevel:trainingLevel,rng});
  const entries=list.map((p,i)=>{
    const quality=concentration(p,size),timeline=buildTimeline(p,stats(p),plan,quality,i,skill);
-   return {p,team:'you',concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
+   return {p,team:'you',level:level(p,maxLevel),xpReward:weightedActivityXP(trainingXP(round),trainingLevel,level(p,maxLevel),true),concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
  });
- return {id:id(),training:true,round,skill,habitat,plan,size,entries,duration:Math.max(...entries.map(e=>e.finishMs)),finished:false,reward:{xp:trainingXP(round),stat:1},playback:1,elapsed:0};
+ return {id:id(),training:true,round,skill,habitat,plan,level:trainingLevel,size,entries,duration:Math.max(...entries.map(e=>e.finishMs)),finished:false,reward:{xp:trainingXP(round),stat:1,keeperXP:KEEPER_TRAINING_XP},playback:1,elapsed:0};
 }
 export function completeTraining(state,session){
  if(!session?.training||session.finished)return false;
  session.finished=true;
+ session.keeper=recordKeeperTraining(state);
  for(const e of session.entries){
    const p=state.critters.pets.find(p=>p.id===e.p.id);
-   e.earned=p?train(p,session.skill,keeperCap(state),session.reward.xp):{xp:0,stat:0};
+   e.earned=p?train(p,session.skill,keeperCap(state),e.xpReward??session.reward.xp):{xp:0,stat:0};
  }
+ if(session.keeper.leveled)advance(state.critters,Date.now(),session.keeper.level);
  return true;
 }

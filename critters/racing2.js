@@ -1,4 +1,4 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023017';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023018';
 export const SECTION=320;
 const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style});
 export const TERRAINS={
@@ -28,9 +28,13 @@ export function trainingDistance(n){
 }
 export const trainingXP=n=>10+Math.floor((Math.max(1,n)-1)/15);
 export const trainingObstacleCount=(round,seed)=>Math.min(Number.MAX_SAFE_INTEGER,(hash(seed,0)<.5?1:2)*2**Math.floor((Math.max(1,round)-1)/15));
-export function coursePlan(habitat,{training=false,round=1,rng=Math.random}={}){
- const seed=Math.floor(rng()*2**31),distance=training?trainingDistance(round):SECTION*(3+Math.floor(rng()*3));
- return {seed,habitat,training,round,distance,sections:Math.ceil(distance/SECTION),obstacles:training?trainingObstacleCount(round,seed):2+Math.floor(rng()*4)};
+export function coursePlan(habitat,{training=false,round=1,raceLevel=1,rng=Math.random}={}){
+ const seed=Math.floor(rng()*2**31);
+ // One additional standard-width section each eight levels. Bound extremely
+ // high legacy levels to a practical course size; normal 1–100 levels scale fully.
+ const extra=Math.min(20,Math.max(0,Math.floor((raceLevel-1)/8)));
+ const distance=training?trainingDistance(round):SECTION*(3+Math.floor(rng()*3)+extra);
+ return {seed,habitat,training,round,raceLevel,distance,sections:Math.ceil(distance/SECTION),obstacles:training?trainingObstacleCount(round,seed):2+Math.floor(rng()*4)+Math.floor(extra/2)};
 }
 export function terrainAt(plan,index){
  if(index<=0)return plan.habitat;

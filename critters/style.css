@@ -235,3 +235,5 @@
 .pup-inspector .pup-funds{display:block;text-align:center;color:var(--muted);font-size:.78rem;}
 .pup-inspector .detail{margin:.45rem 0;}
 @media(max-width:360px){.pup-inspector{padding:.7rem}.pup-inspector-art{max-height:40dvh}.nursery-inspect-label{font-size:.68rem}}
+
+.keeper-race-reward{margin:.55rem 0 0;padding:.45rem .65rem;background:#e0ecdb;border-radius:.55rem;color:var(--accent);font-size:.9rem}

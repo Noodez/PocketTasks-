@@ -34,7 +34,7 @@ for(const count of [1,2,3]){
  assert.equal(race.playerMs,M.raceMean(race.entries.filter(e=>e.team==='you')));
  const before=roster.map(e=>e.xp),coins=raceState.coins;
  assert(M.completeRace(raceState,race));assert(!M.completeRace(raceState,race));assert.equal(raceState.coins,coins+race.reward.coins);
- for(let i=0;i<roster.length;i++)assert.equal(roster[i].xp,before[i]+(i<count?race.reward.xp:0));
+ for(let i=0;i<roster.length;i++)assert.equal(roster[i].xp,before[i]+(i<count?race.entries[i].xpReward:0));
 }
 assert.throws(()=>M.makeRace(rc,[roster[0].id,roster[0].id],'meadow'));
 assert.throws(()=>M.makeRace(rc,roster.slice(0,4).map(p=>p.id),'meadow'));
@@ -47,7 +47,7 @@ assert.equal(team.duration,Math.max(...team.entries.map(e=>e.finishMs)));
 const before=roster.map(p=>({xp:p.xp,stat:p.training.speed}));
 assert(roster.every((p,i)=>p.xp===before[i].xp)); // creating the session awards nothing.
 assert(M.completeTraining(raceState,team));assert(!M.completeTraining(raceState,team));
-for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+10);assert.equal(roster[i].training.speed,before[i].stat+1)}
+for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+1)}
 assert.throws(()=>M.makeTraining(rc,roster.map(p=>p.id),'fly'));
 assert.equal(M.concentration(trainee,1),1);assert(M.concentration(trainee,6)<M.concentration(trainee,2));
 const prior=trainee.potential.focus;trainee.potential.focus=120;const highFocus=M.concentration(trainee,6);trainee.potential.focus=20;assert(highFocus>M.concentration(trainee,6));trainee.potential.focus=prior;

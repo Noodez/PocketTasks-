@@ -1,6 +1,6 @@
-import './rig.js?v=023017';
-import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023017';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023017';
+import './rig.js?v=023018';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023018';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023018';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
