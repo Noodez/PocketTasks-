@@ -1,8 +1,9 @@
 import {brainLevel} from './player.js?v=02308';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023015';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023015';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023016';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023016';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
+export const bloodline=p=>perfectedLine(p,STATS);
 export const skillLevel=(p,k)=>Math.min(100,1+Math.max(0,Math.floor(p.training?.[k]||0)));
 export const UPDATE='Racing 2.0', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
@@ -102,10 +103,10 @@ export function childOf(a,b,rng=Math.random,{mutate=true}={}){
  else if(k==='marking'){before=p.marking;after=p.marking=choice(MARKINGS.filter(x=>x!==before),rng)}
  else if(k==='saturation'){before=p.saturation;after=p.saturation=clamp(before+random(-.18,.18,rng),.30,.83)}
  else if(k==='shade'){before=p.shade;after=p.shade=clamp(before+random(-.12,.12,rng),-.20,.22)}
- else{before=p.potential[k];after=p.potential[k]=clamp(before+(rng()<.5?-3:3),20,120);if(before===after)continue;}
+ else{before=p.potential[k];after=p.potential[k]=clamp(before+(rng()<.5?-3:3),20,GENE_CAP);if(before===after)continue;}
  p.mutations.push({gene:k,before,after,rate});
  }
- p.anatomy=childAnatomy(a,b,p.traits,rng);p.homelands=childHomes(a,b,rng);
+ p.anatomy=childAnatomy(a,b,p.traits,rng);p.homelands=childHomes(a,b,rng);p.perfectLine=inheritPerfectLine(p,a,b,STATS);
  return p;
 }
 export function addPet(d,p){

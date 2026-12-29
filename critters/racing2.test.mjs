@@ -32,7 +32,14 @@ assert(M.completeTraining(state,training));assert(!M.completeTraining(state,trai
 assert.equal(M.skillLevel(runner,'focus'),2);
 runner.training.focus=99;assert.equal(M.skillLevel(runner,'focus'),100);
 const all={...M.founder('runner'),traits:G.SPECIALTIES,anatomy:G.defaultAnatomy(G.SPECIALTIES),potential:Object.fromEntries(M.STATS.map(k=>[k,120]))};
-assert(M.ultimate(all));all.anatomy.back='downforce';assert(!M.ultimate(all));assert.equal(M.stats(all).fly,0);
+assert(!M.ultimate(all));all.perfectLine=[...G.SPECIALTIES];assert(M.ultimate(all));all.anatomy.back='downforce';assert(!M.ultimate(all));assert.equal(M.stats(all).fly,0);
+const perfect=t=>({...M.founder(t),potential:Object.fromEntries(M.STATS.map(k=>[k,120]))});
+const pair=(traits)=>({...perfect(traits[0]),traits,anatomy:G.defaultAnatomy(traits)});
+const a=perfect('runner'), b=perfect('jumper'), c=perfect('climber'), e=perfect('swimmer'), f=perfect('flier');
+const cross=(traits,left,right)=>{const p=pair(traits);p.perfectLine=G.inheritPerfectLine(p,left,right,M.STATS);return p;};
+const ab=cross(['runner','jumper'],a,b),abc=cross(['runner','jumper','climber'],ab,c),abce=cross(['runner','jumper','climber','swimmer'],abc,e);
+const five=cross(G.SPECIALTIES,abce,f);assert(M.ultimate(five));assert(!M.ultimate(cross(G.SPECIALTIES,pair(abce.traits),f)));
+assert(M.ultimate(M.normalizeData({pets:[five]}).pets[0]));abce.potential.focus=119;assert(!M.ultimate(cross(G.SPECIALTIES,abce,f)));
 const old=structuredClone(runner);delete old.anatomy;delete old.homelands;old.potential.focus=130;
 const migrated=M.normalizeData({pets:[old]});assert(M.perfectGene(migrated.pets[0],'focus'));assert.equal(migrated.pets[0].potential.focus,120);assert.equal(migrated.pets[0].training.focus,99);
 assert.equal(G.normalizeGene(110,110,120,110),120);assert.equal(G.normalizeGene(110,120,120,110),110);assert.equal(G.normalizeGene(109,110,120,110),109);

@@ -1,8 +1,8 @@
 import {fullscreenButton} from '../horse/fullscreen.js?v=023014';
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration,activeTraits,skillLevel,perfectGene,ultimate,GENE_CAP,ANATOMY_CATALOG,BREED_ONLY,homesFor,previewOffspring,commissionLitter,buyBack,closeLitter,BREEDER_FEES,BUYBACK_PRICE} from './model.js?v=023015';
-import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=023015';
-import {defaultAnatomy,normalizeAnatomy} from './genetics.js?v=023015';
-import {terrainAt} from './racing2.js?v=023015';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,breedEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration,activeTraits,skillLevel,perfectGene,ultimate,bloodline,GENE_CAP,ANATOMY_CATALOG,BREED_ONLY,homesFor,previewOffspring,commissionLitter,buyBack,closeLitter,BREEDER_FEES,BUYBACK_PRICE} from './model.js?v=023016';
+import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=023016';
+import {defaultAnatomy,normalizeAnatomy} from './genetics.js?v=023016';
+import {terrainAt} from './racing2.js?v=023016';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -18,7 +18,8 @@ const motionControls=(mode,p)=>'<div class="critter-modes" role="group" aria-lab
 const eggArt=h=>'<div class="egg-art" style="--egg-hue:'+Math.round(h)+'"><i></i><b></b><em></em></div>';
 const timer=(until,ready='Ready')=>'<span data-critter-until="'+until+'" data-ready-label="'+esc(ready)+'">'+(until<=Date.now()?ready:formatTime(until-Date.now()))+'</span>';
 const levelStats=p=>'<div class="critter-stats skill-levels">'+STATS.map(k=>{const lv=skillLevel(p,k);return '<div><span>'+STAT_LABELS[k]+(perfectGene(p,k)?' <b class="perfect-star" title="Perfect inherited potential">★</b>':'')+'</span><strong>Lv '+lv+'</strong><div class="stat-track"><i style="width:'+lv+'%"></i></div></div>'}).join('')+'</div>';
-const ultimateBadge=p=>ultimate(p)?'<span class="ultimate-badge">♛ Ultimate Breed</span>':'';
+const perfectSummary=p=>{const ks=STATS.filter(k=>perfectGene(p,k));return ks.length?'<small class="perfect-star" title="Perfect inherited stats">★ '+ks.map(k=>STAT_LABELS[k]).join(' · ')+'</small>':''};
+const ultimateBadge=p=>ultimate(p)?'<span class="ultimate-badge">♛ Ultimate Breed</span>':bloodline(p).length?'<span class="ultimate-badge">★ Perfect bloodline</span>':'';
 const geneReport=p=>'<div class="critter-stats">'+STATS.map(k=>'<div><span>'+STAT_LABELS[k]+(perfectGene(p,k)?' ★':'')+'</span><strong>'+p.potential[k]+' / '+GENE_CAP+'</strong><small>Skill Lv '+skillLevel(p,k)+'</small></div>').join('')+'</div>';
 const liveTraits=p=>[...activeTraits(p).map(x=>'specialty:'+x),'coat:'+p.marking,'rarity:'+(p.coatRarity||'natural'),...Object.entries(normalizeAnatomy(p)).flatMap(([k,v])=>Array.isArray(v)?v.map(x=>k+':'+x):[k+':'+v]),...homesFor(p).map(x=>'home:'+x)];
 const catalogGroups=()=>[['Specialty',TRAITS.map(t=>['specialty:'+t,TYPES[t].label])],['Coat pattern',MARKINGS.map(t=>['coat:'+t,MARKING_LABELS[t]])],['Coat rarity',Object.entries(COAT_RARITIES).map(([k,v])=>['rarity:'+k,v])],...Object.entries(ANATOMY_CATALOG).map(([k,v])=>[k[0].toUpperCase()+k.slice(1),Object.entries(v).map(([id,label])=>[k+':'+id,label])]),['Homeland',Object.entries(HABITATS).map(([k,v])=>['home:'+k,v.label])]];
@@ -36,7 +37,7 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  const demo=TRAITS.map((t,i)=>({...founder(t,()=>.5),id:'demo-'+t,name:['Pip','Clover','Moss','Wren','River'][i],marking:'plain'}));
  const model=()=>getState().critters;
  const capLevel=()=>keeperCap(getState()),level=p=>creatureLevel(p,capLevel());
- const brief=p=>'<strong>'+esc(p.name)+'</strong>'+rarityBadge(p)+ultimateBadge(p)+chips(p)+'<small>'+STAGE_LABELS[p.stage]+' · Lv '+level(p)+'</small>';
+ const brief=p=>'<strong>'+esc(p.name)+'</strong>'+rarityBadge(p)+ultimateBadge(p)+chips(p)+perfectSummary(p)+'<small>'+STAGE_LABELS[p.stage]+' · Lv '+level(p)+'</small>';
  const pet=id=>model().pets.find(p=>p.id===id);
  const active=()=>pet(model().active)||model().pets[0];
  function track(p){thumbs.set(p.id,p);return thumb(p)}
@@ -80,7 +81,7 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  }
  function genetics(d,arg){
  const p=pet(arg)||pet(genePet)||d.pets[0];if(!p)return back()+'<h1>Genetics lab</h1><p>No creatures to inspect.</p>';
- genePet=p.id;return back()+'<h1>Genetics lab</h1>'+panel(select('gene-pet','Creature',d.pets.map(x=>[x.id,x.name]),p.id)+track(p)+brief(p)+geneReport(p)+'<h3>Expressed anatomy</h3><p>'+Object.entries(normalizeAnatomy(p)).map(([k,v])=>Array.isArray(v)?v.map(x=>ANATOMY_CATALOG[k][x]).join(', '):ANATOMY_CATALOG[k][v]).filter(Boolean).map(esc).join(' · ')+'</p><p class="detail">Homelands: '+homesFor(p).map(k=>HABITATS[k].label).join(', ')+'</p><p class="detail">Inherited specialties: '+display(p.traits)+'</p><h3>Family</h3><p>'+((p.parents||[]).map(x=>esc(pet(x)?.name||'Past ancestor')).join(' + ')||'Wild founder')+'</p><p class="detail">A star marks the current genetic cap. Training levels are independent.</p>');
+ genePet=p.id;return back()+'<h1>Genetics lab</h1>'+panel(select('gene-pet','Creature',d.pets.map(x=>[x.id,x.name]),p.id)+track(p)+brief(p)+geneReport(p)+'<h3>Expressed anatomy</h3><p>'+Object.entries(normalizeAnatomy(p)).map(([k,v])=>Array.isArray(v)?v.map(x=>ANATOMY_CATALOG[k][x]).join(', '):ANATOMY_CATALOG[k][v]).filter(Boolean).map(esc).join(' · ')+'</p><p class="detail">Homelands: '+homesFor(p).map(k=>HABITATS[k].label).join(', ')+'</p><p class="detail">Inherited specialties: '+display(p.traits)+'</p><h3>Family</h3><p>'+((p.parents||[]).map(x=>esc(pet(x)?.name||'Past ancestor')).join(' + ')||'Wild founder')+'</p><p class="detail">A star marks the current genetic cap. Training levels are independent. Perfect pure breeds establish bloodlines; only perfect offspring of two proven lines can continue a combined line.</p>');
  }
  function previewRoll(a,b){previews=previewOffspring(a,b,previewCount).map((p,i)=>({...p,name:'Possible '+(i+1),stage:'adult'}));previewKey=a.id+':'+b.id+':'+previewCount;}
  function breeding(d){

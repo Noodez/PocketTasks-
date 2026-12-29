@@ -81,7 +81,25 @@ export function normalizeGene(value,storedCap=PREVIOUS_GENE_CAP,cap=GENE_CAP,pri
  return Math.max(20,Math.min(cap,value));
 }
 export const perfectGene=(p,k)=>Number.isFinite(p?.potential?.[k])&&p.potential[k]>=GENE_CAP;
-export const perfectUltimate=(p,stats)=>activeTraits(p).length===5&&stats.every(k=>perfectGene(p,k));
+// A pure perfect creature establishes its line; a hybrid must descend
+// through verified perfect crosses. Keep proof even when ancestors leave storage.
+export function perfectedLine(p,stats){
+ const active=activeTraits(p);
+ if(!active.length||active.length!==p.traits?.length||!stats.every(k=>perfectGene(p,k)))return [];
+ if(active.length===1)return active;
+ const proof=Array.isArray(p.perfectLine)?p.perfectLine:[];
+ return active.every(t=>proof.includes(t))?active:[];
+}
+export function inheritPerfectLine(child,a,b,stats){
+ const active=activeTraits(child);
+ if(!active.length||active.length!==child.traits.length||!stats.every(k=>perfectGene(child,k)))return [];
+ if(active.length===1)return active;
+ const left=perfectedLine(a,stats),right=perfectedLine(b,stats);
+ if(!left.length||!right.length)return [];
+ const union=new Set([...left,...right]);
+ return active.every(t=>union.has(t))?active:[];
+}
+export const perfectUltimate=(p,stats)=>perfectedLine(p,stats).length===5;
 export function inheritedGene(a,b,k,rng=Math.random){
  const av=normalizeGene(a.potential?.[k],a.geneCap),bv=normalizeGene(b.potential?.[k],b.geneCap),mixed=(a.traits||[]).join('+')!==(b.traits||[]).join('+');
  const value=Math.max(20,Math.min(GENE_CAP,Math.round(Math.min(av,bv)-2+(Math.abs(av-bv)+4)*rng())));
