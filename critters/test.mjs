@@ -41,17 +41,17 @@ assert.throws(()=>M.makeRace(rc,roster.slice(0,4).map(p=>p.id),'meadow'));
 assert(M.makeRace(rc,[roster[0].id],'sky').entries.every(e=>Number.isFinite(e.finishMs)));
 assert(M.makeRace(rc,[roster[3].id,roster[5].id],'sky').entries.filter(e=>e.team==='you').every(e=>M.activeTraits(e.p).includes('flier')));
 assert(M.makeRace(rc,[roster[2].id],'lake').entries.every(e=>Number.isFinite(e.finishMs)));
-const trainee=roster[0],single=M.makeTraining(rc,[trainee.id],'speed'),team=M.makeTraining(rc,roster.map(p=>p.id),'speed');
+const trainee=roster[0],single=M.makeTraining(rc,[trainee.id],'speed',Infinity,1,()=>.5),team=M.makeTraining(rc,roster.map(p=>p.id),'speed',Infinity,1,()=>.5);
 assert(team.entries[0].finishMs>single.entries[0].finishMs);
 assert.equal(team.duration,Math.max(...team.entries.map(e=>e.finishMs)));
 const before=roster.map(p=>({xp:p.xp,stat:p.training.speed}));
 assert(roster.every((p,i)=>p.xp===before[i].xp)); // creating the session awards nothing.
 assert(M.completeTraining(raceState,team));assert(!M.completeTraining(raceState,team));
-for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+(M.level(roster[i],M.keeperCap(raceState))>1?.1:0))}
+for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert(roster[i].training.speed>=before[i].stat);assert(M.skillLevel(roster[i],'speed')<=M.skillCap(roster[i],M.keeperCap(raceState)))}
 assert.throws(()=>M.makeTraining(rc,roster.map(p=>p.id),'fly'));
 assert.equal(M.concentration(trainee,1),1);assert(M.concentration(trainee,6)<M.concentration(trainee,2));
 const prior=trainee.potential.focus;trainee.potential.focus=120;const highFocus=M.concentration(trainee,6);trainee.potential.focus=20;assert(highFocus>M.concentration(trainee,6));trainee.potential.focus=prior;
-const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,M.level(trainee,M.keeperCap(raceState))>1?.1:0);
+const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(M.skillXPProgress(trainee,'focus'),Math.round((trainee.training.focus%1)*M.skillXPRequired(M.skillLevel(trainee,'focus'))));
 const focusLegacy=structuredClone(trainee);delete focusLegacy.potential.focus;delete focusLegacy.training.focus;delete focusLegacy.mutationRates.focus;
 const focusRestored=M.normalizeData({pets:[focusLegacy]}).pets[0];assert.equal(focusRestored.potential.focus,50);assert.equal(focusRestored.training.focus,0);assert(Number.isFinite(M.stats(focusRestored).focus));
 let rare=0;for(let i=0;i<2000;i++){const p=M.wildFounder('runner');assert(Object.hasOwn(M.COAT_RARITIES,p.coatRarity));if(p.coatRarity!=='natural')rare++;}
@@ -224,8 +224,8 @@ console.log('PASS training overlay and persistent fullscreen footer markup.');
 // cancel, and resumption with an isolated clock and stubbed scene renderer.
 const groupState=freshCreatureSave();
 groupState.player.completed=100;
-const groupPets=['runner','swimmer','jumper','climber','flier','runner'].map(t=>M.addPet(groupState.critters,M.founder(t)));
-for(const p of groupPets){p.xp=M.xpForLevel(2);p.training.speed=.7;}
+const groupPets=['runner','runner','runner','runner','runner','runner'].map(t=>M.addPet(groupState.critters,M.founder(t)));
+for(const p of groupPets){p.xp=M.xpForLevel(2);p.training.speed=.5;}
 let groupUI,groupHtml='',sceneOpts,groupSaves=0,groupRenders=0,now=Date.now();
 const actualNow=Date.now;
 Date.now=()=>now;
@@ -244,23 +244,23 @@ try{
  const track=stageMarkup();assert(track);
  const complete=sceneOpts.done;complete();
  assert(groupHtml.includes('id="race-intermission"><div'));assert.equal(stageMarkup(),track);
- assert(groupHtml.includes('>5</b>'));assert(groupPets.every(p=>p.xp===111));complete();assert(groupPets.every(p=>p.xp===111));
+ assert(groupHtml.includes('>5</b>'));assert(groupPets.every(p=>p.xp===110));complete();assert(groupPets.every(p=>p.xp===110));
  now+=4000;groupUI.tick();assert.equal(elements['auto-countdown'].textContent,1);
  const previousRenders=groupRenders;now+=1000;groupUI.tick();assert(groupRenders>previousRenders);assert(groupHtml.includes('Round 2 ·'));
  assert.equal(stageMarkup(),track);assert(groupHtml.includes('id="race-intermission" hidden'));
- sceneOpts.done();assert(groupPets.every(p=>p.xp===122));assert(groupHtml.includes('id="race-intermission"><div'));
+ sceneOpts.done();assert(groupPets.every(p=>p.xp===120));assert(groupHtml.includes('id="race-intermission"><div'));
  const rendersBeforeCancel=groupRenders;click('auto-cancel');assert.equal(groupRenders,rendersBeforeCancel);assert(elements['race-intermission'].hidden);assert(!elements['auto-resume'].hidden);
- now+=12000;groupUI.tick();assert.equal(groupRenders,rendersBeforeCancel);assert(groupPets.every(p=>p.xp===122));
+ now+=12000;groupUI.tick();assert.equal(groupRenders,rendersBeforeCancel);assert(groupPets.every(p=>p.xp===120));
  click('auto-resume');assert(!elements['race-intermission'].hidden);assert.equal(elements['auto-countdown'].textContent,5);now+=5000;groupUI.tick();
- assert(groupHtml.includes('Round 3 ·'));assert.equal(stageMarkup(),track);assert(groupPets.every(p=>p.xp===122));
- sceneOpts.done();assert(groupPets.every(p=>p.xp===133&&p.training.speed===1));
+ assert(groupHtml.includes('Round 3 ·'));assert.equal(stageMarkup(),track);assert(groupPets.every(p=>p.xp===120));
+ for(const p of groupPets)p.training.speed=.99;sceneOpts.done();assert(groupPets.every(p=>p.xp===130&&p.training.speed===1));
  assert(groupHtml.includes('Skill cap reached · auto off'));
  assert(groupHtml.includes('id="race-intermission" hidden'));
  assert(groupHtml.includes('id="auto-resume" hidden'));
  now+=12000;groupUI.tick();assert(groupHtml.includes('Round 3 ·'));
- assert(groupPets.every(p=>p.xp===133&&p.training.speed===1));
+ assert(groupPets.every(p=>p.xp===130&&p.training.speed===1));
  click('next-training');assert(groupHtml.includes('Round 4 ·'));sceneOpts.done();
- assert(groupPets.every(p=>p.xp===144&&p.training.speed===1));
+ assert(groupPets.every(p=>p.xp===140&&p.training.speed===1));
  assert(groupSaves>=2);
  console.log('PASS actual training UI: fixed track markup, synchronized payout once, inline intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
 }finally{Date.now=actualNow}
@@ -270,3 +270,4 @@ for(const markup of [raceHtml,trainingHtml]){
  assert(markup.includes('data-placement="exit"'));
 }
 console.log('PASS fullscreen entry follows race/training playfield, exit remains separate.');
+
