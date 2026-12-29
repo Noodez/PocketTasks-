@@ -1,6 +1,6 @@
-import './rig.js?v=023021';
-import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023021';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023021';
+import './rig.js?v=023022';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023022';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered} from './racing2.js?v=023022';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -52,7 +52,7 @@ function drawSprite(ctx,p,x,y,scale,dir,mode,phase,debug=false){
  ctx.strokeStyle='#edfcf6b8';ctx.lineWidth=scale*2.2;ctx.beginPath();ctx.moveTo(x-rx,line+Math.sin(phase*Math.PI*2)*2);ctx.quadraticCurveTo(x-rx/2,line-4,x-rx/3,line);ctx.moveTo(x+rx*.5,line);ctx.quadraticCurveTo(x+rx*.8,line-3,x+rx,line+2);ctx.stroke();
  }
 }
-const raceTop=4,raceLane=142,raceBottom=4;
+const raceTop=4,raceLane=172,raceBottom=4;
 export const raceCanvasHeight=count=>raceTop+raceLane*Math.max(1,count)+raceBottom;
 const coursePalette={
  meadow:['#e2ebc2','#c8db9d','#a1bd83','#f7ebc9','#c4ac79'],
@@ -103,24 +103,42 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed){
    if(o.type==='air'){ctx.fillStyle='#91a3b0';ctx.strokeStyle='#7b929f';ctx.beginPath();ctx.moveTo(x-10,y+34);ctx.lineTo(x+15,y+34);ctx.lineTo(x+7,y+50);ctx.lineTo(x-15,y+50);ctx.closePath();ctx.fill();ctx.stroke();}
    else if(o.type==='current'){ctx.strokeStyle='#fafff6';ctx.beginPath();ctx.moveTo(x-10,baseline-14);ctx.quadraticCurveTo(x+5,baseline-24,x+16,baseline-14);ctx.stroke();}
    else if(o.type==='climb'){ctx.beginPath();ctx.moveTo(x-13,baseline);ctx.lineTo(x-5,baseline-27);ctx.lineTo(x+11,baseline-22);ctx.lineTo(x+15,baseline);ctx.fill();}
-   else{ctx.fillRect(x-10,baseline-22,20,6);ctx.fillRect(x-11,baseline-22,4,22);ctx.fillRect(x+7,baseline-22,4,22);}
+   else if(isJump(o)){
+     const height=o.height||40,half=o.type==='combination'?18:10;
+     const hurdle=(cx,h)=>{ctx.fillStyle='#966c42';ctx.fillRect(cx-half,baseline-h,5,h);ctx.fillRect(cx+half-5,baseline-h,5,h);ctx.fillStyle='#c99c6a';ctx.fillRect(cx-half-2,baseline-h,half*2+4,7);ctx.fillStyle='#f5dbac';ctx.fillRect(cx-half-2,baseline-h,half*2+4,2);};
+     if(o.type==='covered-ditch'){
+       ctx.fillStyle='#645644';ctx.fillRect(x-23,baseline-1,46,7);ctx.fillStyle='#354f50';ctx.fillRect(x-18,baseline+1,36,5);
+       ctx.fillStyle='#bc9565';ctx.fillRect(x-25,baseline-6,5,10);ctx.fillRect(x+20,baseline-6,5,10);
+     }else if(o.type==='combination'){hurdle(x-19,height-8);hurdle(x+19,height);}
+     else hurdle(x,height);
+     if(isCovered(o)){
+       const roof=baseline-146;
+       ctx.fillStyle='#725a41';ctx.fillRect(x-32,roof,64,8);ctx.fillStyle='#997a51';ctx.fillRect(x-32,roof,64,3);
+       ctx.strokeStyle='#816948';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-30,roof+8);ctx.lineTo(x-30,baseline);ctx.moveTo(x+30,roof+8);ctx.lineTo(x+30,baseline);ctx.stroke();
+     }
+   }
    if(o.cluster>1){ctx.fillStyle='#355342';ctx.font='10px system-ui';ctx.fillText('×'+o.cluster,x+4,y+64);}
  }
- const x=wx(distance),trait=entry.p.stage,scale=trait==='ascended'?.59:trait==='evolved'?.63:.66;
+ const x=wx(distance),trait=entry.p.stage,scale=trait==='ascended'?.49:trait==='evolved'?.54:.58;
  let mode=waiting||!started?'idle':sample.kind==='distracted'&&sample.mode==='run'?'walk':sample.mode==='climb'?'walk':sample.mode;
- let lift=mode==='fly'?27:0;
- if(sample.kind==='hurdle'&&mode!=='fly')lift=16*Math.sin(Math.PI*sample.phase);
+ let lift=mode==='fly'?65:0;
+ if(isJump(sample.kind)&&mode!=='fly'){
+   const peaks=sample.kind==='combination'?2:1;
+   const arc=Math.abs(Math.sin(Math.PI*sample.phase*peaks));
+   lift=((sample.obstacle?.height||26)+10)*arc;mode='jump';
+ }
  if(sample.kind==='transition'&&mode==='fly')lift*=sample.phase;
+ if(sample.kind==='transition'&&sample.obstacle?.fromMode==='fly'&&mode!=='fly'){lift=65*(1-sample.phase);if(sample.phase<.8)mode='fly';}
  if(mode==='swim')lift=-8;
  const glow=homelandEffect(entry.p,sample.terrain,TERRAINS[sample.terrain]?.family).glow;
  if(glow){ctx.save();ctx.shadowColor='rgba(255,245,177,'+(.35*glow)+')';ctx.shadowBlur=12*glow;ctx.fillStyle='rgba(255,244,170,'+(.08*glow)+')';ctx.beginPath();ctx.ellipse(x,baseline-42-lift,63,35,0,0,2*Math.PI);ctx.fill();ctx.restore();}
- const phase=motion&&!waiting&&started?elapsed/(cycles[mode]||cycles.walk):0;
+ const phase=mode==='jump'?(sample.phase*(sample.kind==='combination'?2:1))%1:motion&&!waiting&&started?elapsed/(cycles[mode]||cycles.walk):0;
  if(motion&&!waiting&&started)motionVFX(ctx,x,baseline-lift,scale,mode,phase);
  drawSprite(ctx,entry.p,x,baseline-lift,scale,1,mode,phase);
  ctx.fillStyle=entry.team==='rival'?'#8a6544':'#448368';ctx.fillRect(0,y,5,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
  ctx.fillStyle='#305344';ctx.font='bold 17px system-ui';ctx.textAlign='left';ctx.fillText(entry.p.name.slice(0,23),12,y+18);
  const statusLeft=x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36:y+18;
- ctx.textAlign=statusLeft?'left':'right';ctx.font='13px system-ui';ctx.fillText(waiting?(entry.finishMs/1000).toFixed(1)+'s':!started?'Ready':sample.kind==='distracted'?'Distracted':sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font='11px system-ui';ctx.fillText(TERRAINS[sample.terrain]?.label||'',statusX,statusY+14);ctx.textAlign='left';
+ ctx.textAlign=statusLeft?'left':'right';ctx.font='13px system-ui';ctx.fillText(waiting?(entry.finishMs/1000).toFixed(1)+'s':!started?'Ready':sample.kind==='distracted'?'Distracted':isJump(sample.kind)?(sample.kind==='combination'?'Combo jumps':sample.kind==='covered-ditch'?'Ditch jump':sample.kind==='covered-hurdle'?'Covered jump':'Jump'):sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font='11px system-ui';ctx.fillText(TERRAINS[sample.terrain]?.label||'',statusX,statusY+14);ctx.textAlign='left';
  ctx.restore();
 }
 // A creature loses concentration briefly, moving at forty percent of running
@@ -215,3 +233,4 @@ export async function drawThumbnail(canvas,p){
  }
  canvas.dataset.ready='true';
 }
+
