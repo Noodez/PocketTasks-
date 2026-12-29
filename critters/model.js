@@ -1,15 +1,20 @@
-import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023019';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023019';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023019';
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023020';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023020';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023020';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
 export const skillLevel=(p,k)=>Math.min(100,1+Math.max(0,Math.floor(p.training?.[k]||0)));
-// Training stores fractional skill levels; existing saves require no migration.
-export const skillGainForLevel=lv=>lv>=100?0:lv>=75?.05:lv>=50?.10:lv>=25?.15:lv>=10?.20:.25;
+// One skill level costs 100 skill XP. Keep the same relative rate at each tier.
+export const SKILL_LEVEL_XP=100,SKILL_ROUND_XP=10;
+export const skillXPForLevel=lv=>SKILL_ROUND_XP*(lv>=100?0:lv>=75?.2:lv>=50?.4:lv>=25?.6:lv>=10?.8:1);
+export const skillGainForLevel=lv=>skillXPForLevel(lv)/SKILL_LEVEL_XP;
+export const skillXPProgress=(p,k)=>skillLevel(p,k)>=100?SKILL_LEVEL_XP:Math.max(0,Math.min(SKILL_LEVEL_XP,Math.round(((p.training?.[k]||0)%1)*SKILL_LEVEL_XP*10)/10));
 export const skillProgress=(p,k)=>skillLevel(p,k)>=100?100:Math.max(0,Math.min(99,Math.round(((p.training?.[k]||0)%1)*100)));
 const roundSkill=x=>Math.round(x*1000)/1000;
 export const UPDATE='Racing 2.0', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
+export const CREATURE_XP_BASE=100,PREVIOUS_CREATURE_XP_BASE=30;
+export const xpForLevel=lv=>CREATURE_XP_BASE*Math.max(0,lv-1)**2;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
 export const TYPES={
  runner:{label:'Runner',hue:0,color:'#ce605b',part:'Long, slender running legs',benefit:'Speed & acceleration',drawback:'Less climbing grip'},
@@ -50,9 +55,18 @@ export function randomCoat(traits,rng=Math.random){
  return {hue:(base+random(-range,range,rng)+360)%360,saturation:random(.36,.78,rng),shade:random(-.18,.18,rng),marking:rng()<.20?'plain':choice(MARKINGS.slice(1),rng)};
 }
 export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null}}
+// Convert old XP units once per creature, preserving the old level and its
+// progress. An exact old ceiling remains an exact ceiling in the new units.
+function normalizeCreatureXP(p){
+ const xp=num(p.xp,0,0,p.xpCurveBase===CREATURE_XP_BASE?1e10:1e9);
+ if(p.xpCurveBase===CREATURE_XP_BASE)return xp;
+ const boundary=Math.sqrt((xp+1)/PREVIOUS_CREATURE_XP_BASE);
+ if(Number.isInteger(boundary))return CREATURE_XP_BASE*boundary**2-1;
+ return Math.floor(xp*CREATURE_XP_BASE/PREVIOUS_CREATURE_XP_BASE);
+}
 function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
- return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:num(p.xp,0,0,1e9),parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',geneCap:GENE_CAP,anatomy:normalizeAnatomy(p),homelands:homesFor(p),potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k],p.geneCap??PREVIOUS_GENE_CAP)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,99)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
+ return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:normalizeCreatureXP(p),xpCurveBase:CREATURE_XP_BASE,parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',geneCap:GENE_CAP,anatomy:normalizeAnatomy(p),homelands:homesFor(p),potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k],p.geneCap??PREVIOUS_GENE_CAP)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,99)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
 }
 export function normalizeData(raw,now=Date.now(),maxLevel=1){
  const d=defaultCritterData();if(!raw)return d;
@@ -71,7 +85,7 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(1,Math.floor(raw.breeder.buybackPrice)):1};
  advance(d,now,maxLevel);return d;
 }
-export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
+export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,xpCurveBase:CREATURE_XP_BASE,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
 // A wild encounter can produce a wider spectrum than the founder palettes.
 export function wildFounder(type,rng=Math.random){
  const p=founder(type,rng),roll=rng();
@@ -252,9 +266,9 @@ export function stats(p){
 }
 // Preserve old earned XP even if it exceeds a newly introduced keeper cap.
 // It unlocks as the keeper levels up; new rewards never accumulate over cap.
-export const level=(p,maxLevel=Infinity)=>Math.min(maxLevel,1+Math.floor(Math.sqrt(Math.max(0,p.xp||0)/30)));
+export const level=(p,maxLevel=Infinity)=>Math.min(maxLevel,1+Math.floor(Math.sqrt(Math.max(0,p.xp||0)/CREATURE_XP_BASE)));
 export const keeperCap=state=>brainLevel(state.player);
-export const xpCeiling=maxLevel=>maxLevel===Infinity?Infinity:30*Math.max(1,maxLevel)**2-1;
+export const xpCeiling=maxLevel=>maxLevel===Infinity?Infinity:xpForLevel(Math.max(1,maxLevel)+1)-1;
 export const xpRoom=(p,maxLevel)=>Math.max(0,xpCeiling(maxLevel)-(p.xp||0));
 export function grantXP(p,amount,maxLevel=Infinity){
  const earned=Math.min(Math.max(0,amount),xpRoom(p,maxLevel));
@@ -305,7 +319,7 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity){
  if(used.has(p.name))p.name='Rival '+(i+1);used.add(p.name);
  // Create a race-local rival snapshot; never mutate an NPC's stored genetics or level.
  const target=Math.max(1,playerLevels[i]+Math.round((rng()-.5)*Math.min(6,playerLevels[i]*.1)));
- p.xp=30*(target-1)**2;p.stage='adult';p.stageEnd=0;
+ p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.stage='adult';p.stageEnd=0;
  p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
  advancePet(p,Date.now(),Infinity);return p;
  });

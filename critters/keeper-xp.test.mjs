@@ -40,7 +40,7 @@ console.log('PASS keeper XP once per event, equal payouts across team sizes and 
 // Scaling, matchmaking and catch-up behavior.
 const field=freshCreatureSave();field.player.completed=600;
 const low=M.addPet(field.critters,M.founder('runner',()=>.5)),high=M.addPet(field.critters,M.founder('swimmer',()=>.5));
-low.xp=30*9**2;high.xp=30*89**2;
+low.xp=M.xpForLevel(10);high.xp=M.xpForLevel(90);
 const lowRace=M.makeRace(field.critters,[low.id],'meadow',()=>.5,121),highRace=M.makeRace(field.critters,[high.id],'meadow',()=>.5,121);
 assert.equal(lowRace.level,10);assert.equal(highRace.level,90);assert(highRace.plan.distance>lowRace.plan.distance);
 assert(highRace.entries.find(e=>e.team==='rival').level>=85);

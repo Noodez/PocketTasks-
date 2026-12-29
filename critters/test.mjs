@@ -47,11 +47,11 @@ assert.equal(team.duration,Math.max(...team.entries.map(e=>e.finishMs)));
 const before=roster.map(p=>({xp:p.xp,stat:p.training.speed}));
 assert(roster.every((p,i)=>p.xp===before[i].xp)); // creating the session awards nothing.
 assert(M.completeTraining(raceState,team));assert(!M.completeTraining(raceState,team));
-for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+.25)}
+for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+.1)}
 assert.throws(()=>M.makeTraining(rc,roster.map(p=>p.id),'fly'));
 assert.equal(M.concentration(trainee,1),1);assert(M.concentration(trainee,6)<M.concentration(trainee,2));
 const prior=trainee.potential.focus;trainee.potential.focus=120;const highFocus=M.concentration(trainee,6);trainee.potential.focus=20;assert(highFocus>M.concentration(trainee,6));trainee.potential.focus=prior;
-const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,.25);
+const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,.1);
 const focusLegacy=structuredClone(trainee);delete focusLegacy.potential.focus;delete focusLegacy.training.focus;delete focusLegacy.mutationRates.focus;
 const focusRestored=M.normalizeData({pets:[focusLegacy]}).pets[0];assert.equal(focusRestored.potential.focus,50);assert.equal(focusRestored.training.focus,0);assert(Number.isFinite(M.stats(focusRestored).focus));
 let rare=0;for(let i=0;i<2000;i++){const p=M.wildFounder('runner');assert(Object.hasOwn(M.COAT_RARITIES,p.coatRarity));if(p.coatRarity!=='natural')rare++;}
@@ -67,28 +67,28 @@ console.log('PASS solo/duo/trio races, matching rivals, sky eligibility, payout 
 // Keeper cap is enforced for every award, even on old saves and mixed-level parties.
 const cappedState=freshCreatureSave(),cd=cappedState.critters;
 const fast=M.addPet(cd,M.founder('runner',()=>.5)),slow=M.addPet(cd,M.founder('swimmer',()=>.5));
-fast.xp=25;slow.xp=0;
-assert.equal(M.keeperCap(cappedState),1);assert.equal(M.xpCeiling(1),29);
-for(let round=1;round<=3;round++){
+fast.xp=95;slow.xp=0;
+assert.equal(M.keeperCap(cappedState),1);assert.equal(M.xpCeiling(1),99);
+for(let round=1;round<=10;round++){
  const training=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));
  const prev=fast.xp;assert(M.completeTraining(cappedState,training));assert(!M.completeTraining(cappedState,training));
- assert.equal(fast.xp,29);assert.equal(training.entries[0].earned.xp,round===1?4:0);
- assert.equal(training.entries[0].earned.stat,round===1?.25:0);
- assert.equal(slow.xp,Math.min(29,round*10));
+ assert.equal(fast.xp,99);assert.equal(training.entries[0].earned.xp,round===1?4:0);
+ assert.equal(training.entries[0].earned.stat,round===1?.1:0);
+ assert.equal(slow.xp,Math.min(99,round*10));
  assert(M.level(fast,1)<=1&&M.level(slow,1)<=1);
  assert(fast.xp>=prev);
 }
-assert.equal(fast.training.speed,.25);assert.equal(slow.training.speed,.75);
+assert.equal(fast.training.speed,.1);assert.equal(slow.training.speed,1);
 assert.throws(()=>M.makeTraining(cd,[fast.id,slow.id],'speed',1),/keeper level cap/);
 const cappedRace=M.makeRace(cd,[fast.id,slow.id],'meadow',()=>.5),beforeCoins=cappedState.coins;
-assert(M.completeRace(cappedState,cappedRace));assert.equal(fast.xp,29);assert.equal(slow.xp,29);assert.equal(cappedState.coins,beforeCoins+cappedRace.reward.coins);
+assert(M.completeRace(cappedState,cappedRace));assert.equal(fast.xp,99);assert.equal(slow.xp,99);assert.equal(cappedState.coins,beforeCoins+cappedRace.reward.coins);
 assert.equal(cappedRace.entries[0].earned.xp,0);
-assert.equal(M.feed(cd,fast,Date.now(),1),0);assert.equal(fast.xp,29);
+assert.equal(M.feed(cd,fast,Date.now(),1),0);assert.equal(fast.xp,99);
 const legacyHigh=M.addPet(cd,M.founder('climber'));legacyHigh.xp=150;
 assert.equal(M.level(legacyHigh,1),1);assert.equal(M.grantXP(legacyHigh,50,1),0);assert.equal(legacyHigh.xp,150);
 for(let i=0;i<5;i++)completeBrainTask(cappedState);
 assert.equal(M.keeperCap(cappedState),2);assert.equal(M.level(legacyHigh,2),2);assert.equal(M.level(fast,2),1);
-const again=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));M.completeTraining(cappedState,again);assert.equal(fast.xp,39);assert.equal(M.level(fast,2),2);
+const again=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));M.completeTraining(cappedState,again);assert.equal(fast.xp,109);assert.equal(M.level(fast,2),2);
 const migration=loadCreatureSave(JSON.parse(JSON.stringify(cappedState)));assert.equal(migration.critters.pets.find(p=>p.id===legacyHigh.id).xp,150);assert.equal(M.keeperCap(migration),2);
 console.log('PASS keeper level cap, synchronized partial XP & stats, capped racing/feeding, preserved legacy XP and unlocked higher levels.');
 
@@ -97,33 +97,33 @@ const ev=freshCreatureSave(),ed=ev.critters,adult=M.addPet(ed,M.founder('runner'
 const baby=M.addPet(ed,M.founder('flier',()=>.5));baby.stage='baby';baby.stageEnd=100*M.HOUR;
 const baseStats=M.stats(adult);
 for(const [lv,expected] of [[1,'adult'],[49,'adult'],[50,'evolved'],[99,'evolved'],[100,'ascended']]){
- adult.xp=30*(lv-1)**2;
+ adult.xp=M.xpForLevel(lv);
  ev.player.completed=(lv-1)*5;
  M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,expected);assert.equal(baby.stage,'baby');
  assert(M.stats(adult).speed>=baseStats.speed);if(lv>=50)assert(M.stats(adult).speed>baseStats.speed); // evolved functional anatomy gains power
  assert(M.raceEligible(ed,'meadow').includes(adult));assert(!M.raceEligible(ed,'meadow').includes(baby));
 }
-adult.xp=30*99**2;ev.player.completed=0;M.advance(ed,0,1);assert.equal(adult.stage,'adult');
+adult.xp=M.xpForLevel(100);ev.player.completed=0;M.advance(ed,0,1);assert.equal(adult.stage,'adult');
 assert.equal(M.grantXP(adult,10,1),0);assert.equal(adult.stage,'adult');
 ev.player.completed=245;M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,'evolved');
 ev.player.completed=495;M.advance(ed,0,M.keeperCap(ev));assert.equal(adult.stage,'ascended');
 assert(!M.advance(ed,0,100)); // idempotent
 // Training and race rewards can trigger the exact threshold.
-adult.xp=30*49**2-10;adult.stage='adult';ev.player.completed=245;
+adult.xp=M.xpForLevel(50)-10;adult.stage='adult';ev.player.completed=245;
 M.completeTraining(ev,M.makeTraining(ed,[adult.id],'speed',50));assert.equal(adult.stage,'evolved');
-ev.player.completed=495;adult.xp=30*99**2-10;adult.stage='evolved';
+ev.player.completed=495;adult.xp=M.xpForLevel(100)-10;adult.stage='evolved';
 M.completeRace(ev,M.makeRace(ed,[adult.id],'meadow',()=>.5));assert.equal(adult.stage,'ascended');
 M.advance(ed,100*M.HOUR,100);assert.equal(baby.stage,'adult');
 assert(M.breedEgg(ed,adult,baby,100*M.HOUR,()=>.5,100));
 const oldSave=freshCreatureSave();
 oldSave.games.memory={rating:22,clears:13};oldSave.player.completed=5;delete oldSave.player.progressEpoch;
 oldSave.treats=7;oldSave.coins=42;
-M.addPet(oldSave.critters,{...M.founder('jumper'),stage:'juvenile',stageEnd:999*M.HOUR,xp:30});
+M.addPet(oldSave.critters,{...M.founder('jumper'),stage:'juvenile',stageEnd:999*M.HOUR,xp:30,xpCurveBase:30});
 M.addPet(oldSave.critters,{...M.founder('swimmer'),stage:'adolescent',stageEnd:999*M.HOUR});
 const migratedSave=loadCreatureSave(JSON.parse(JSON.stringify(oldSave)));
 assert.equal(M.keeperCap(migratedSave),1);assert.deepEqual(migratedSave.games,{});assert.equal(migratedSave.player.completed,0);
 assert.equal(migratedSave.player.id,oldSave.player.id);assert.equal(migratedSave.treats,7);assert.equal(migratedSave.coins,42);
-assert.equal(migratedSave.critters.pets[0].stage,'adult');assert.equal(migratedSave.critters.pets[0].xp,30);assert.equal(migratedSave.critters.pets[1].stage,'adult');
+assert.equal(migratedSave.critters.pets[0].stage,'adult');assert.equal(migratedSave.critters.pets[0].xp,100);assert.equal(migratedSave.critters.pets[1].stage,'adult');
 const {recordBrainGame,brainXP}=await import('./player.js');
 for(let i=0;i<10;i++){migratedSave.games.memory={rating:i+2,clears:i+1};assert(!recordBrainGame(migratedSave))}
 assert.equal(brainXP(migratedSave.player),10);assert.equal(M.keeperCap(migratedSave),1);
