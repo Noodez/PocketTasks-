@@ -1,4 +1,4 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023021';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023022';
 export const SECTION=320;
 const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style});
 export const TERRAINS={
@@ -27,14 +27,18 @@ export function trainingDistance(n){
  return Math.min(Number.MAX_SAFE_INTEGER,2*SECTION*factor);
 }
 export const trainingXP=n=>10+Math.floor((Math.max(1,n)-1)/15);
+// Course-level XP per meaningful activity: 5 at Lv 1, 1000 at Lv 50.
+export const actionXP=lv=>Math.max(5,Math.round(5+995*(Math.max(0,Math.min(100,lv)-1)/49)**2));
 export const trainingObstacleCount=(round,seed)=>Math.min(Number.MAX_SAFE_INTEGER,(hash(seed,0)<.5?1:2)*2**Math.floor((Math.max(1,round)-1)/15));
-export function coursePlan(habitat,{training=false,round=1,raceLevel=1,rng=Math.random}={}){
+export function coursePlan(habitat,{training=false,round=1,raceLevel=1,skill,rng=Math.random}={}){
  const seed=Math.floor(rng()*2**31);
  // One additional standard-width section each eight levels. Bound extremely
  // high legacy levels to a practical course size; normal 1–100 levels scale fully.
  const extra=Math.min(20,Math.max(0,Math.floor((raceLevel-1)/8)));
  const distance=training?trainingDistance(round):SECTION*(3+Math.floor(rng()*3)+extra);
- return {seed,habitat,training,round,raceLevel,distance,sections:Math.ceil(distance/SECTION),obstacles:training?trainingObstacleCount(round,seed):2+Math.floor(rng()*4)+Math.floor(extra/2)};
+ const jumping=training&&TERRAINS[habitat].family==='jumper';
+ const count=training?trainingObstacleCount(round,seed):2+Math.floor(rng()*4)+Math.floor(extra/2);
+ return {seed,habitat,training,round,raceLevel,skill,distance,sections:Math.ceil(distance/SECTION),obstacles:jumping?Math.min(Math.max(8,count*4,Math.floor(distance/95)),Math.max(8,Math.floor(distance/65))):count};
 }
 export function terrainAt(plan,index){
  if(index<=0)return plan.habitat;
@@ -47,8 +51,11 @@ export function obstacleAt(plan,i){
  // Shared deterministic evenly spaced obstacles, mildly varied positions.
  const step=plan.distance/(plan.obstacles+1),position=step*(1+i+(.5-hash(plan.seed+41,i))*.46);
  const terrain=terrainAt(plan,Math.floor(position/SECTION)),h=TERRAINS[terrain],roll=hash(plan.seed+57,i);
- const type=roll<.24?'air':h.domain==='Sea'?'current':h.family==='climber'?'climb':'hurdle';
- return {position,type,terrain};
+ const jumpCourse=plan.training&&TERRAINS[plan.habitat].family==='jumper';
+ const types=['hurdle','combination','covered-hurdle','covered-ditch'];
+ const type=jumpCourse?types[Math.floor(i/2)%4]:roll<.24?'air':h.domain==='Sea'?'current':h.family==='climber'?'climb':types[Math.floor(hash(plan.seed+73,i)*types.length)];
+ const height=Math.round(34+Math.min(20,courseDifficulty(plan)*.20)+roll*9);
+ return {position,type,terrain,height:type==='covered-ditch'?0:height,width:type==='covered-ditch'?27:type==='combination'?31:18};
 }
 function obstacleRange(plan,start,end){
  const step=plan.distance/(plan.obstacles+1);
@@ -87,17 +94,19 @@ export function challengeFactors(p,s,plan,creatureLevel,mode,h,skill){
  const pace=clamp(relative*(1-.40*deficit*pressure),.30,1);
  return {pace,obstacles:1+(1-pace)*.65};
 }
+export const isJump=o=>['hurdle','covered-hurdle','covered-ditch','combination'].includes(typeof o==='string'?o:o.type);
+export const isCovered=o=>['covered-hurdle','covered-ditch'].includes(typeof o==='string'?o:o.type);
 const timePenalty=(o,mode,s,tags)=>{
  if(o.type==='air')return mode==='fly'?Math.max(.30,1.6-(s.fly||0)*.009):0;
  if(mode==='fly')return 0;
  if(o.type==='current')return Math.max(.22,1.15-s.swim*.008)*(tags.includes('swimmer')?.70:1.25);
  if(o.type==='climb')return Math.max(.20,1.2-s.climb*.008)*(mode==='climb'?.75:1.20);
- return Math.max(.16,1.35-s.jump*.010)*(tags.includes('jumper')?.72:1.20);
+ return Math.max(.20,1.35-s.jump*.010)*(tags.includes('jumper')?.72:1.20)*(1+(o.height||0)/65+(o.width||0)/90)*(o.type==='combination'?2:1);
 };
 const transitions=(a,b,s)=>a===b?0:(a==='swim'||b==='swim')?.65+(100-Math.min(100,s.acceleration))*.004:(a==='fly'||b==='fly')?.65:.22;
 export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill,challenge){
  const h=TERRAINS[terrain],tags=activeTraits(p),valid=h.domain==='Sea'?['swim']:h.family==='climber'?['run','climb']:['run'];
- if(tags.includes('flier'))valid.push('fly');
+ if(tags.includes('flier')&&!obstacles.some(isCovered))valid.push('fly');
  if(skill==='swim'&&h.domain==='Sea'){} // swimming is still optional for winged hybrids
  const eff=homelandEffect(p,terrain,h.family);
  const options=valid.map(mode=>{
@@ -114,24 +123,50 @@ export function buildTimeline(p,s,plan,quality=1,lane=0,skill,creatureLevel=1){
  const parts=[],tags=activeTraits(p);let elapsed=0,previous='run',weightedPace=0;
  const grouping=Math.max(1,Math.ceil(plan.sections/4096));
  const slowdownAt=.20+(lane%3)*.06,slowEnd=slowdownAt+(1-quality);
- const add=(from,to,dt,mode,terrain,kind='move')=>{if(dt<=0&&to<=from)return;const end=elapsed+Math.max(0,dt);parts.push({from,to,start:elapsed,end,mode,terrain,kind});elapsed=end;};
+ const add=(from,to,dt,mode,terrain,kind='move',obstacle)=>{if(dt<=0&&to<=from)return;const end=elapsed+Math.max(0,dt);parts.push({from,to,start:elapsed,end,mode,terrain,kind,...(obstacle?{obstacle}:{})});elapsed=end;};
  for(let i=0;i<plan.sections;i+=grouping){
  const from=i*SECTION,to=Math.min(plan.distance,(i+grouping)*SECTION),dist=to-from,k=terrainAt(plan,i);
- const obs=visibleObstacles(plan,from,to,96),choice=chooseMode(p,s,k,dist,obs,previous,skill,{plan,level:creatureLevel});
+ const obs=visibleObstacles(plan,from,to,96),beginSlow=plan.distance*slowdownAt,endSlow=plan.distance*slowEnd;
+ // Decide movement mode independently on open stretches and under roofed
+ // obstacles. A flying creature can land, jump, and take off again.
+ const regions=[];let regionStart=from,open=[];
+ const push=(a,b,obstacles)=>{if(b>a||obstacles.length)regions.push({a,b,obstacles});};
+ for(const o of obs){
+   if(!isCovered(o)){open.push(o);continue;}
+   const half=Math.min(o.width+6,plan.distance/(plan.obstacles+1)*.30);
+   const a=Math.max(regionStart,o.position-half),b=Math.min(to,o.position+half);
+   push(regionStart,a,open);push(a,b,[o]);open=[];regionStart=b;
+ }
+ push(regionStart,to,open);
+ for(const region of regions){
+ const choice=chooseMode(p,s,k,region.b-region.a,region.obstacles,previous,skill,{plan,level:creatureLevel});
  const mode=choice.mode,change=transitions(previous,mode,s)*choice.obstacleFactor;
- weightedPace+=dist*choice.difficultyPace;
- if(change>0)add(from,from,change,mode,k,'transition');
- const beginSlow=plan.distance*slowdownAt,endSlow=plan.distance*slowEnd;
+ weightedPace+=(region.b-region.a)*choice.difficultyPace;
+ if(change>0)add(region.a,region.a,change,mode,k,'transition',{fromMode:previous});
+ // Acceleration training uses marked stop-and-start sections.
+ if(skill==='acceleration'&&mode==='run'&&region.a===from&&i>0)add(from,from,Math.max(.25,1.4-s.acceleration*.008),mode,k,'restart');
  const move=(a,b)=>{
  if(b<=a)return;
  const splits=[a,...[beginSlow,endSlow].filter(x=>x>a&&x<b),b];
  for(let n=0;n<splits.length-1;n++){let u=splits[n],v=splits[n+1],slow=(u+v)/2>=beginSlow&&(u+v)/2<endSlow;
  add(u,v,(v-u)/choice.pace/(slow?.40:1),mode,k,slow?'distracted':'move');}
  };
- let cursor=from;
- for(const o of obs){move(cursor,o.position);const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
- if(delay>0)add(o.position,o.position,delay,mode,k,o.type);cursor=o.position;}
- move(cursor,to);previous=mode;
+ let cursor=region.a;
+ for(const o of region.obstacles){
+   if(isJump(o)&&mode!=='fly'){
+     const half=Math.min(o.width,Math.max(0,plan.distance/(plan.obstacles+1)*.25));
+     const a=Math.max(cursor,Math.min(region.b,o.position-half)),b=Math.max(a,Math.min(region.b,o.position+half));
+     move(cursor,a);
+     const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
+     add(a,b,(b-a)/choice.pace+delay,mode,k,o.type,o);cursor=b;
+   }else{
+     const position=Math.max(cursor,Math.min(region.b,o.position));
+     move(cursor,position);const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
+     if(delay>0)add(position,position,delay,mode,k,o.type,o);cursor=position;
+   }
+ }
+ move(cursor,region.b);previous=mode;
+ }
  }
  return {parts,duration:Math.max(1,elapsed*1000),difficultyPace:clamp(weightedPace/Math.max(1,plan.distance),.30,1),difficulty:courseDifficulty(plan)};
 }
@@ -140,5 +175,27 @@ export function sampleTimeline(entry,ms){
  if(!p?.length)return {distance:0,mode:'run',kind:'move',terrain:'meadow',phase:0};
  const sec=ms/1000;let lo=0,hi=p.length-1;while(lo<hi){const m=(lo+hi)>>1;if(p[m].end<sec)lo=m+1;else hi=m}
  const t=p[lo],u=clamp((sec-t.start)/Math.max(.00001,t.end-t.start),0,1);
- return {distance:t.from+(t.to-t.from)*u,mode:t.mode,terrain:t.terrain,kind:t.kind,phase:u};
+ return {distance:t.from+(t.to-t.from)*u,mode:t.mode,terrain:t.terrain,kind:t.kind,phase:u,obstacle:t.obstacle};
+}
+
+
+export function activityCounts(timeline,crowd=1){
+ const counts={},add=(k,n)=>{if(n>0)counts[k]=(counts[k]||0)+n;};
+ let lastMode=null,wasDistracted=false;
+ for(const part of timeline.parts){
+   const n=Math.max(0,part.to-part.from)/SECTION,mode=part.mode;
+   if(n>0){
+     add(({run:'speed',fly:'fly',swim:'swim',climb:'climb'})[mode]||'speed',n*(part.kind==='distracted'&&mode==='run'?.25:1));
+     add('endurance',n);
+     if(part.kind!=='distracted')add('focus',n*(crowd>1?1:.5));
+     if(mode==='run'&&(lastMode!==mode||wasDistracted&&part.kind!=='distracted'))add('acceleration',1);
+     lastMode=mode;wasDistracted=part.kind==='distracted';
+   }
+   if(part.kind==='restart')add('acceleration',1);
+   if(isJump(part.kind)&&mode!=='fly')add('jump',(part.obstacle?.cluster||1)*(part.kind==='combination'?2:1));
+   if(part.kind==='climb')add('climb',part.obstacle?.cluster||1);
+   if(part.kind==='current'&&mode==='swim')add('swim',part.obstacle?.cluster||1);
+   if(part.kind==='air'&&mode==='fly')add('fly',part.obstacle?.cluster||1);
+ }
+ return counts;
 }
