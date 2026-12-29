@@ -28,7 +28,7 @@ for(const e of training.entries){
  assert(e.timeline.parts.length>1);assert(e.timeline.parts.every((part,i)=>part.to>=part.from&&part.end>=part.start&&(i===0||part.start>=e.timeline.parts[i-1].end)));
  assert.equal(Math.round(R.sampleTimeline(e,e.finishMs+1000).distance),Math.round(training.plan.distance));
 }
-assert(M.completeTraining(state,training));assert(!M.completeTraining(state,training));assert.equal(runner.xp,12);
+assert(M.completeTraining(state,training));assert(!M.completeTraining(state,training));assert.equal(runner.xp,training.entries[0].xpReward);
 assert.equal(M.skillLevel(runner,'focus'),1);assert.equal(M.skillProgress(runner,'focus'),0);
 runner.training.focus=99;assert.equal(M.skillLevel(runner,'focus'),100);
 const all={...M.founder('runner'),traits:G.SPECIALTIES,anatomy:G.defaultAnatomy(G.SPECIALTIES),potential:Object.fromEntries(M.STATS.map(k=>[k,120]))};
@@ -102,3 +102,31 @@ for(const round of [1,16,31,46]){
 const toughTraining={...hard,training:true,round:31,raceLevel:4};
 assert(R.buildTimeline(athlete,power,toughTraining,1,0,'speed',4).difficultyPace<R.buildTimeline(athlete,power,{...toughTraining,round:1},1,0,'speed',4).difficultyPace);
 console.log('PASS increasing course difficulty slows low-level and weak-stat racers, matched strong creatures remain unpenalized, obstacle/transition penalties, and later training tiers.');
+
+
+// The new obstacle set, flight restrictions and actual movement-based rewards.
+assert.equal(R.actionXP(50),1000);
+const jumpPlan=R.coursePlan('highlands',{training:true,round:1,raceLevel:50,skill:'jump',rng:()=>.5});
+const obstacles=R.visibleObstacles(jumpPlan,0,jumpPlan.distance);
+assert(jumpPlan.obstacles>=8);
+assert.deepEqual(new Set(obstacles.map(o=>o.type)),new Set(['hurdle','combination','covered-hurdle','covered-ditch']));
+assert(obstacles.filter(o=>o.type!=='covered-ditch').every(o=>o.height>=34));
+const jumper=M.founder('jumper',()=>.5),winged=M.founder('flier',()=>.5);
+const jtimeline=R.buildTimeline(jumper,M.stats(jumper),jumpPlan,1,0,'jump',50);
+const flightTimeline=R.buildTimeline(winged,{...M.stats(winged),speed:50,fly:140},jumpPlan,1,0,'jump',50);
+const jcounts=R.activityCounts(jtimeline),fcounts=R.activityCounts(flightTimeline);
+assert(jcounts.jump>=8&&jcounts.speed>0&&!jcounts.fly);
+assert(fcounts.fly>0&&fcounts.jump>0&&fcounts.jump<jcounts.jump&&fcounts.speed>0);
+assert(flightTimeline.parts.filter(p=>R.isCovered(p.kind)).every(p=>p.mode!=='fly'));
+for(const timeline of [jtimeline,flightTimeline]){
+ assert.equal(timeline.parts.at(-1).to,jumpPlan.distance);
+ assert(timeline.parts.every((part,i)=>part.to>=part.from&&(i===0||part.from===timeline.parts[i-1].to)));
+}
+const awardState=freshCreatureSave();awardState.player.completed=250;
+for(const creature of [jumper,winged]){M.addPet(awardState.critters,creature);creature.xp=M.xpForLevel(50);}
+const mixedJump=M.makeTraining(awardState.critters,[jumper.id,winged.id],'jump',50,1,()=>.5);
+assert(M.completeTraining(awardState,mixedJump));assert(!M.completeTraining(awardState,mixedJump));
+assert(mixedJump.entries[0].earned.skills.jump>0);assert(mixedJump.entries[0].earned.skills.speed>0);
+assert(!mixedJump.entries[0].earned.skills.fly);
+assert(mixedJump.entries.every(e=>Object.values(e.earned.skills).every(n=>n>0)));
+console.log('PASS four obstacle types, larger heights, jump distance, ground-only covered jumps, flying over open hurdles, actual skill XP, and single payout.');
