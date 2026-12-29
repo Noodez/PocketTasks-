@@ -142,7 +142,7 @@
       const bodyWidth=clamp(1+(traits.includes('swimmer')?.09:0)+(traits.includes('climber')?.055:0)-(traits.includes('runner')?.02:0),.98,1.12);
       const bodyHeight=clamp(1-(traits.includes('swimmer')?.06:0)+(traits.includes('runner')?.045:0)-(traits.includes('climber')?.035:0),.94,1.045);
       const phase=opts.phase||0,mode=opts.mode||(opts.walk?'walk':'idle'),t=phase,ground=FLOOR;
-      const moving=mode!=='idle',running=mode==='run',swimming=mode==='swim',flying=mode==='fly';
+      const moving=mode!=='idle',running=mode==='run',jumping=mode==='jump',swimming=mode==='swim',flying=mode==='fly';
       const idlePhase=((t/(2*Math.PI))%1+1)%1,relax=!moving,breath=relax?Math.sin(t*2)*.009:0;
       const liftPulse=relax&&idlePhase>.73&&idlePhase<.92?Math.sin(Math.PI*(idlePhase-.73)/.19)**2:0;
       const idleShift=liftPulse*1.8;
@@ -157,6 +157,7 @@
           return [f*(front?31:23)*age[1], 8+23*recovery];
         }
         if(flying)return [Math.sin(q*2*Math.PI)*18,Math.max(0,Math.cos(q*2*Math.PI))*18+24];
+        if(jumping){const u=((t/(2*Math.PI))%1+1)%1,arc=Math.sin(Math.PI*u);return [(front?20:-22)*Math.cos(Math.PI*u)*age[1],arc*(front?33:27)*age[1]];}
         const stride=(running?43:20)*(traits.includes('runner')?1.24:1)*age[1],stance=running?.36:.65;
         if(q<stance)return [stride*(1-2*q/stance),0];
         const k=(q-stance)/(1-stance),v=k*k*(3-2*k);
@@ -180,7 +181,7 @@
       anchors.hip[0]-=.095;anchors.hip[1]+=.008;anchors.shoulder[0]+=.014;
       const ax=anchors.hip[0]*bw,fx=anchors.shoulder[0]*bw,hy=anchors.hip[1]*bh,fy=anchors.shoulder[1]*bh;
       const ankleY=ground-footH,frontLen=a.frontLength*age[1]*featureGrowth*(swimming?.53:1),rearLen=a.rearLength*age[1]*featureGrowth*(swimming?.54:1);
-      const ang=clamp((rearLen-frontLen-(fy-hy))/Math.max(1,fx-ax),-.11,.11)+(running?.047*Math.sin(t):swimming?-.05+.02*Math.sin(t):moving?.012*Math.sin(t):0),cos=Math.cos(ang),sin=Math.sin(ang);
+      const ang=clamp((rearLen-frontLen-(fy-hy))/Math.max(1,fx-ax),-.11,.11)+(jumping?-.13*Math.cos(t/2):running?.047*Math.sin(t):swimming?-.05+.02*Math.sin(t):moving?.012*Math.sin(t):0),cos=Math.cos(ang),sin=Math.sin(ang);
       const bob=running?Math.sin(t*2)*4+5:swimming?Math.sin(t)*2-14:flying?Math.sin(t)*4+22:moving?Math.cos(t*2)*1.4:Math.sin(phase)*.45;
       const x0=(WIDTH-bw)/2+23+idleShift, y0=ankleY-(frontLen+rearLen)/2-(hy+fy)/2-bob;
       const center=[x0+bw/2,y0+bh/2];
@@ -275,3 +276,4 @@
   const api={createRig,anatomy,TRAITS,HUES,inheritedHue,WIDTH,HEIGHT,FLOOR};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else global.CreatureRig=api;
 })(typeof window!=='undefined'?window:this);
+
