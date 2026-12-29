@@ -29,7 +29,7 @@ for(const e of training.entries){
  assert.equal(Math.round(R.sampleTimeline(e,e.finishMs+1000).distance),Math.round(training.plan.distance));
 }
 assert(M.completeTraining(state,training));assert(!M.completeTraining(state,training));assert.equal(runner.xp,12);
-assert.equal(M.skillLevel(runner,'focus'),1);assert.equal(M.skillProgress(runner,'focus'),10);
+assert.equal(M.skillLevel(runner,'focus'),1);assert.equal(M.skillProgress(runner,'focus'),0);
 runner.training.focus=99;assert.equal(M.skillLevel(runner,'focus'),100);
 const all={...M.founder('runner'),traits:G.SPECIALTIES,anatomy:G.defaultAnatomy(G.SPECIALTIES),potential:Object.fromEntries(M.STATS.map(k=>[k,120]))};
 assert(!M.ultimate(all));all.perfectLine=[...G.SPECIALTIES];assert(M.ultimate(all));all.anatomy.back='downforce';assert(!M.ultimate(all));assert.equal(M.stats(all).fly,0);
@@ -77,3 +77,28 @@ route='critter';html=ui.view('critter',again.critters.pets[0].id);assert(!html.i
 route='training';render();change('train-creature','all');click('train');assert(html.includes('race-minimap'));assert(html.includes('1× speed'));assert.equal((html.match(/data-race-marker=/g)||[]).length,3);
 click('full-stats');assert.equal((html.match(/class="trainee-stats"/g)||[]).length,3);
 console.log('PASS breeding catalog/preview toggle, genetics lab, private normal stats, minimap and full-stat display UI handlers.');
+
+// Course demand is a real movement/obstacle challenge, not just more distance.
+const athlete=M.founder('runner',()=>.5),power=M.stats(athlete);
+const basePlan={...R.coursePlan('meadow',{raceLevel:1,rng:()=>.5}),distance:640,sections:2,obstacles:2};
+const medium={...basePlan,raceLevel:20},hard={...basePlan,raceLevel:60};
+const easyRun=R.buildTimeline(athlete,power,basePlan,1,0,undefined,4);
+const harderRun=R.buildTimeline(athlete,power,medium,1,0,undefined,4);
+const hardestRun=R.buildTimeline(athlete,power,hard,1,0,undefined,4);
+assert.equal(easyRun.difficultyPace,1);
+assert(hardestRun.difficultyPace<harderRun.difficultyPace&&harderRun.difficultyPace<1);
+assert(hardestRun.duration>harderRun.duration&&harderRun.duration>easyRun.duration);
+const strong={...power,speed:140,jump:140,climb:140,swim:140,endurance:140,acceleration:140};
+const levelMatched=R.buildTimeline(athlete,strong,hard,1,0,undefined,60);
+assert.equal(levelMatched.difficultyPace,1);
+const lowerPower={...power,speed:25,endurance:25,acceleration:25};
+const weakFactors=R.challengeFactors(athlete,lowerPower,hard,60,'run',R.TERRAINS.meadow);
+const strongFactors=R.challengeFactors(athlete,strong,hard,60,'run',R.TERRAINS.meadow);
+assert(weakFactors.pace<strongFactors.pace);assert(weakFactors.obstacles>strongFactors.obstacles);
+for(const round of [1,16,31,46]){
+ const plan={...basePlan,training:true,raceLevel:4,round};
+ assert.equal(R.courseDifficulty(plan),4+3*Math.floor((round-1)/15));
+}
+const toughTraining={...hard,training:true,round:31,raceLevel:4};
+assert(R.buildTimeline(athlete,power,toughTraining,1,0,'speed',4).difficultyPace<R.buildTimeline(athlete,power,{...toughTraining,round:1},1,0,'speed',4).difficultyPace);
+console.log('PASS increasing course difficulty slows low-level and weak-stat racers, matched strong creatures remain unpenalized, obstacle/transition penalties, and later training tiers.');

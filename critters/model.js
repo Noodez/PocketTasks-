@@ -1,6 +1,6 @@
-import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023020';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023020';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023020';
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023021';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023021';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023021';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -274,11 +274,19 @@ export function grantXP(p,amount,maxLevel=Infinity){
  const earned=Math.min(Math.max(0,amount),xpRoom(p,maxLevel));
  p.xp=(p.xp||0)+earned;if(isMature(p))advancePet(p,Date.now(),maxLevel);return earned;
 }
-export const canTrain=(p,maxLevel)=>!!p&&xpRoom(p,maxLevel)>0;
+// Skill levels may not advance beyond the creature's usable level (or 100).
+// Preserve any legacy over-cap training without allowing new skill XP to bank.
+export const skillCap=(p,maxLevel=Infinity)=>Math.min(100,level(p,maxLevel));
+export const skillRoom=(p,k,maxLevel=Infinity)=>p&&STATS.includes(k)?Math.max(0,skillCap(p,maxLevel)-1-(p.training?.[k]||0)):0;
+export const canTrainSkill=(p,k,maxLevel=Infinity)=>skillRoom(p,k,maxLevel)>0;
+export const canTrain=(p,maxLevel=Infinity,k)=>!!p&&(xpRoom(p,maxLevel)>0||canTrainSkill(p,k,maxLevel));
 export function train(p,k,maxLevel=Infinity,xp=10){
- if(!STATS.includes(k)||!canTrain(p,maxLevel))return {xp:0,stat:0};
- const old=p.training[k]??0;p.training[k]=Math.min(99,roundSkill(old+skillGainForLevel(skillLevel(p,k))));
- return {xp:grantXP(p,xp,maxLevel),stat:roundSkill(p.training[k]-old)};
+ if(!p||!STATS.includes(k)||!canTrain(p,maxLevel,k))return {xp:0,stat:0};
+ // Creature XP can unlock the next skill level on this same completed round.
+ const earnedXP=grantXP(p,xp,maxLevel),old=p.training[k]??0;
+ if(!canTrainSkill(p,k,maxLevel))return {xp:earnedXP,stat:0};
+ p.training[k]=Math.max(old,Math.min(skillCap(p,maxLevel)-1,roundSkill(old+skillGainForLevel(skillLevel(p,k)))));
+ return {xp:earnedXP,stat:roundSkill(p.training[k]-old)};
 }
 export function formatTime(ms){if(ms<=0)return 'Ready';const n=Math.max(1,Math.ceil(ms/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return h?h+'h '+m+'m':m?m+'m '+s+'s':s+'s'}
 
@@ -320,13 +328,13 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity){
  // Create a race-local rival snapshot; never mutate an NPC's stored genetics or level.
  const target=Math.max(1,playerLevels[i]+Math.round((rng()-.5)*Math.min(6,playerLevels[i]*.1)));
  p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.stage='adult';p.stageEnd=0;
- p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
+ p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
  advancePet(p,Date.now(),Infinity);return p;
  });
  const rivalLevels=rivals.map(p=>level(p)),raceLevel=averageLevel([...playerLevels,...rivalLevels]);
  const plan=coursePlan(habitat,{rng,raceLevel});
  const entries=[...players.map((p,i)=>({p,team:'you',level:playerLevels[i]})),...rivals.map((p,i)=>({p,team:'rival',level:rivalLevels[i]}))].map((e,i)=>{
-   const quality=concentration(e.p,count*2),timeline=buildTimeline(e.p,stats(e.p),plan,quality,i);
+   const quality=concentration(e.p,count*2),timeline=buildTimeline(e.p,stats(e.p),plan,quality,i,undefined,e.level);
    return {...e,concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
  });
  const playerMs=raceMean(entries.filter(e=>e.team==='you')),rivalMs=raceMean(entries.filter(e=>e.team==='rival'));
@@ -360,10 +368,10 @@ export function makeTraining(d,ids,skill,maxLevel=Infinity,round=1,rng=Math.rand
  const list=ids.map(id=>d.party.includes(id)?d.pets.find(p=>p.id===id):null);
  if(list.some(p=>!p))throw Error('Choose creatures from your party.');
  if(skill==='fly'&&list.some(p=>!activeTraits(p).includes('flier')))throw Error('Every creature training flight needs functional wings.');
- if(!list.some(p=>canTrain(p,maxLevel)))throw Error('Everyone is at your keeper level cap. Earn more keeper XP to raise it.');
+ if(!list.some(p=>canTrain(p,maxLevel,skill)))throw Error('Everyone is at the keeper level cap and the selected skill cap. Level up or choose another skill.');
  const size=ids.length,habitat=TRAIN_HABITAT[skill],trainingLevel=averageLevel(list.map(p=>level(p,maxLevel))),plan=coursePlan(habitat,{training:true,round,raceLevel:trainingLevel,rng});
  const entries=list.map((p,i)=>{
-   const quality=concentration(p,size),timeline=buildTimeline(p,stats(p),plan,quality,i,skill);
+   const quality=concentration(p,size),timeline=buildTimeline(p,stats(p),plan,quality,i,skill,level(p,maxLevel));
    return {p,team:'you',level:level(p,maxLevel),xpReward:weightedActivityXP(trainingXP(round),trainingLevel,level(p,maxLevel),true),concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
  });
  return {id:id(),training:true,round,skill,habitat,plan,level:trainingLevel,size,entries,duration:Math.max(...entries.map(e=>e.finishMs)),finished:false,reward:{xp:trainingXP(round),keeperXP:KEEPER_TRAINING_XP},playback:1,elapsed:0};

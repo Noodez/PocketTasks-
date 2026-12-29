@@ -47,6 +47,8 @@ assert(highRace.entries.find(e=>e.team==='rival').level>=85);
 const mixed=M.makeRace(field.critters,[low.id,high.id],'meadow',()=>.5,121);
 assert.equal(mixed.level,50);assert.equal(mixed.level,M.averageLevel(mixed.entries.map(e=>e.level)));
 assert(mixed.entries[0].xpReward>mixed.entries[1].xpReward);
+assert(mixed.entries[0].timeline.difficultyPace<mixed.entries[1].timeline.difficultyPace);
+assert(mixed.entries.filter(e=>e.team==='rival').every(e=>M.STATS.every(k=>M.skillLevel(e.p,k)<=Math.min(100,e.level))));
 assert.equal(M.weightedActivityXP(30,1,1),30);
 assert(M.weightedActivityXP(30,50,25)>M.weightedActivityXP(30,50,50));
 assert(M.weightedActivityXP(30,50,50)>M.weightedActivityXP(30,50,75));
@@ -57,6 +59,7 @@ assert.equal(low.xp-mixedBefore[0],mixed.entries[0].xpReward);
 assert.equal(high.xp-mixedBefore[1],mixed.entries[1].xpReward);
 const trainingMixed=M.makeTraining(field.critters,[low.id,high.id],'focus',121,1,()=>.5);
 assert.equal(trainingMixed.plan.distance,640);assert(trainingMixed.entries[0].xpReward>trainingMixed.entries[1].xpReward);
+assert(trainingMixed.entries[0].timeline.difficultyPace<trainingMixed.entries[1].timeline.difficultyPace);
 const capped=M.makeRace(field.critters,[high.id],'meadow',()=>.5,1);assert.equal(capped.level,1);assert(capped.entries.every(e=>e.level===1));
 // NPC heritage is retained but the stored NPC itself is not changed by matchmaking.
 const npc=M.founder('flier',()=>.5);field.critters.npcPool=[npc];

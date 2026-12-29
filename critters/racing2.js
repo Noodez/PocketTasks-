@@ -1,4 +1,4 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023020';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023021';
 export const SECTION=320;
 const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style});
 export const TERRAINS={
@@ -69,6 +69,24 @@ export function modeSpeed(p,s,mode,h,skill){
  if(skill&&skill!==h.stat&&mode==='run')speed=.65*speed+.35*avg(skill);
  return Math.max(14,speed);
 }
+// Level demand increases with the field and with each 15-round training tier.
+// Equal-level, suitably equipped creatures are unaffected. Poor mode-specific
+// power adds a smaller penalty on top of the level mismatch.
+export function courseDifficulty(plan){
+ const base=Math.max(1,Number(plan?.raceLevel)||1);
+ const pressure=plan?.training?Math.min(18,3*Math.floor((Math.max(1,plan.round||1)-1)/15)):0;
+ return base+pressure;
+}
+export function challengeFactors(p,s,plan,creatureLevel,mode,h,skill){
+ if(!plan)return {pace:1,obstacles:1};
+ const demand=courseDifficulty(plan),own=Math.max(1,Number(creatureLevel)||1);
+ const relative=clamp(Math.sqrt((own+8)/(demand+8)),.35,1);
+ const statDemand=40+.55*Math.min(100,demand-1);
+ const power=modeSpeed(p,s,mode,h,skill);
+ const deficit=clamp(1-power/statDemand,0,1),pressure=clamp((demand-1)/25,0,1);
+ const pace=clamp(relative*(1-.40*deficit*pressure),.30,1);
+ return {pace,obstacles:1+(1-pace)*.65};
+}
 const timePenalty=(o,mode,s,tags)=>{
  if(o.type==='air')return mode==='fly'?Math.max(.30,1.6-(s.fly||0)*.009):0;
  if(mode==='fly')return 0;
@@ -77,29 +95,31 @@ const timePenalty=(o,mode,s,tags)=>{
  return Math.max(.16,1.35-s.jump*.010)*(tags.includes('jumper')?.72:1.20);
 };
 const transitions=(a,b,s)=>a===b?0:(a==='swim'||b==='swim')?.65+(100-Math.min(100,s.acceleration))*.004:(a==='fly'||b==='fly')?.65:.22;
-export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill){
+export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill,challenge){
  const h=TERRAINS[terrain],tags=activeTraits(p),valid=h.domain==='Sea'?['swim']:h.family==='climber'?['run','climb']:['run'];
  if(tags.includes('flier'))valid.push('fly');
  if(skill==='swim'&&h.domain==='Sea'){} // swimming is still optional for winged hybrids
  const eff=homelandEffect(p,terrain,h.family);
  const options=valid.map(mode=>{
- const pace=2*modeSpeed(p,s,mode,h,skill)*eff.pace;
- const penalty=obstacles.reduce((x,o)=>x+timePenalty(o,mode,s,tags)*(o.cluster||1),0);
- return {mode,pace,penalty,cost:dist/pace+transitions(previous,mode,s)+penalty};
+ const factors=challengeFactors(p,s,challenge?.plan,challenge?.level,mode,h,skill);
+ const pace=2*modeSpeed(p,s,mode,h,skill)*eff.pace*factors.pace;
+ const penalty=obstacles.reduce((x,o)=>x+timePenalty(o,mode,s,tags)*(o.cluster||1)*factors.obstacles,0);
+ return {mode,pace,penalty,difficultyPace:factors.pace,obstacleFactor:factors.obstacles,cost:dist/pace+transitions(previous,mode,s)*factors.obstacles+penalty};
  });
  return options.sort((a,b)=>a.cost-b.cost)[0];
 }
-export function buildTimeline(p,s,plan,quality=1,lane=0,skill){
+export function buildTimeline(p,s,plan,quality=1,lane=0,skill,creatureLevel=1){
  // Segmented, deterministic timeline. Exact in ordinary play, grouped at
  // extreme late-round counts so arrays do not grow with 2^round.
- const parts=[],tags=activeTraits(p);let elapsed=0,previous='run';
+ const parts=[],tags=activeTraits(p);let elapsed=0,previous='run',weightedPace=0;
  const grouping=Math.max(1,Math.ceil(plan.sections/4096));
  const slowdownAt=.20+(lane%3)*.06,slowEnd=slowdownAt+(1-quality);
  const add=(from,to,dt,mode,terrain,kind='move')=>{if(dt<=0&&to<=from)return;const end=elapsed+Math.max(0,dt);parts.push({from,to,start:elapsed,end,mode,terrain,kind});elapsed=end;};
  for(let i=0;i<plan.sections;i+=grouping){
  const from=i*SECTION,to=Math.min(plan.distance,(i+grouping)*SECTION),dist=to-from,k=terrainAt(plan,i);
- const obs=visibleObstacles(plan,from,to,96),choice=chooseMode(p,s,k,dist,obs,previous,skill);
- const mode=choice.mode,change=transitions(previous,mode,s);
+ const obs=visibleObstacles(plan,from,to,96),choice=chooseMode(p,s,k,dist,obs,previous,skill,{plan,level:creatureLevel});
+ const mode=choice.mode,change=transitions(previous,mode,s)*choice.obstacleFactor;
+ weightedPace+=dist*choice.difficultyPace;
  if(change>0)add(from,from,change,mode,k,'transition');
  const beginSlow=plan.distance*slowdownAt,endSlow=plan.distance*slowEnd;
  const move=(a,b)=>{
@@ -109,11 +129,11 @@ export function buildTimeline(p,s,plan,quality=1,lane=0,skill){
  add(u,v,(v-u)/choice.pace/(slow?.40:1),mode,k,slow?'distracted':'move');}
  };
  let cursor=from;
- for(const o of obs){move(cursor,o.position);const delay=timePenalty(o,mode,s,tags)*(o.cluster||1);
+ for(const o of obs){move(cursor,o.position);const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
  if(delay>0)add(o.position,o.position,delay,mode,k,o.type);cursor=o.position;}
  move(cursor,to);previous=mode;
  }
- return {parts,duration:Math.max(1,elapsed*1000)};
+ return {parts,duration:Math.max(1,elapsed*1000),difficultyPace:clamp(weightedPace/Math.max(1,plan.distance),.30,1),difficulty:courseDifficulty(plan)};
 }
 export function sampleTimeline(entry,ms){
  const p=entry.timeline?.parts;

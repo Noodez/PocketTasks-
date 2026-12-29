@@ -1,9 +1,9 @@
 import {fullscreenButton} from '../horse/fullscreen.js?v=023014';
-import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,purchaseEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration,activeTraits,skillLevel,skillProgress,skillXPProgress,SKILL_LEVEL_XP,xpForLevel,perfectGene,ultimate,bloodline,GENE_CAP,ANATOMY_CATALOG,BREED_ONLY,homesFor,previewOffspring,commissionLitter,buyBack,closeLitter,breedingQuote,litterBuybackPrice,buyCustomPup,averageLevel} from './model.js?v=023020';
-import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=023020';
-import {defaultAnatomy,normalizeAnatomy} from './genetics.js?v=023020';
-import {terrainAt} from './racing2.js?v=023020';
-import {brainXP,LEVEL_XP,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023020';
+import {TRAITS,TYPES,STATS,STAT_LABELS,STAGES,STAGE_LABELS,EVOLUTION_LEVELS,isMature,HABITATS,SLOTS,PARTY,HOUR,cap,founder,wildFounder,COAT_RARITIES,childOf,addPet,purchaseEgg,hatch,HATCH_SUPPLIES,SUPPLY_LIMIT,supplyCount,buyHatchSupply,useHatchSupply,feed,advance,stats,level as creatureLevel,keeperCap,xpCeiling,xpRoom,canTrain,canTrainSkill,skillCap,formatTime,specialtyKey,traitHue,randomCoat,MARKINGS,MARKING_LABELS,RACE_FORMATS,raceEligible,makeRace,completeRace,makeTraining,completeTraining,concentration,activeTraits,skillLevel,skillProgress,skillXPProgress,SKILL_LEVEL_XP,xpForLevel,perfectGene,ultimate,bloodline,GENE_CAP,ANATOMY_CATALOG,BREED_ONLY,homesFor,previewOffspring,commissionLitter,buyBack,closeLitter,breedingQuote,litterBuybackPrice,buyCustomPup,averageLevel} from './model.js?v=023021';
+import {mountScene,drawThumbnail,raceCanvasHeight} from './scene.js?v=023021';
+import {defaultAnatomy,normalizeAnatomy} from './genetics.js?v=023021';
+import {terrainAt} from './racing2.js?v=023021';
+import {brainXP,LEVEL_XP,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023021';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const display=t=>t.map(x=>TYPES[x].label).join(' + ');
 const back=(r='stable',title='Creatures')=>'<p><a href="#'+r+'">‹ '+title+'</a></p>';
@@ -20,7 +20,7 @@ const eggArt=h=>'<div class="egg-art" style="--egg-hue:'+Math.round(h)+'"><i></i
 const timer=(until,ready='Ready')=>'<span data-critter-until="'+until+'" data-ready-label="'+esc(ready)+'">'+(until<=Date.now()?ready:formatTime(until-Date.now()))+'</span>';
 const SHORT_STATS={speed:'Speed',acceleration:'Accel.',jump:'Jump',climb:'Grip',fly:'Flight',swim:'Swim',endurance:'Endur.',focus:'Focus'};
 const gainLabel=(amount,k)=>'+'+Number(((amount||0)*SKILL_LEVEL_XP).toFixed(1))+' '+STAT_LABELS[k]+' XP';
-const levelStats=(p,compact=false)=>'<div class="critter-stats skill-levels">'+STATS.map(k=>{const lv=skillLevel(p,k),progress=skillProgress(p,k),skillXP=skillXPProgress(p,k),label=lv===100?'Max level':skillXP+' / '+SKILL_LEVEL_XP+' XP to next level';return '<div><span title="'+STAT_LABELS[k]+'">'+(compact?SHORT_STATS[k]:STAT_LABELS[k])+(perfectGene(p,k)?' <b class="perfect-star" title="Perfect inherited potential">★</b>':'')+'</span><strong>Lv '+lv+'</strong><div class="stat-track" role="progressbar" aria-label="'+STAT_LABELS[k]+' progress to next level" aria-valuenow="'+progress+'" aria-valuemin="0" aria-valuemax="100" title="'+label+'"><i style="width:'+progress+'%"></i></div><small>'+ (compact?(lv===100?'Max':skillXP+'/'+SKILL_LEVEL_XP+' XP'):label)+'</small></div>'}).join('')+'</div>';
+const levelStats=(p,compact=false,keeperLimit=null)=>'<div class="critter-stats skill-levels">'+STATS.map(k=>{const lv=skillLevel(p,k),progress=skillProgress(p,k),skillXP=skillXPProgress(p,k),limit=keeperLimit===null?100:skillCap(p,keeperLimit),capped=keeperLimit!==null&&!canTrainSkill(p,k,keeperLimit),above=lv>limit,label=lv===100?'Max level':capped?(above?'Above Lv '+limit+' cap · training paused':'Skill cap Lv '+limit+' · level up to train'):skillXP+' / '+SKILL_LEVEL_XP+' XP to next level';return '<div><span title="'+STAT_LABELS[k]+'">'+(compact?SHORT_STATS[k]:STAT_LABELS[k])+(perfectGene(p,k)?' <b class="perfect-star" title="Perfect inherited potential">★</b>':'')+'</span><strong>Lv '+lv+'</strong><div class="stat-track" role="progressbar" aria-label="'+STAT_LABELS[k]+' progress to next level" aria-valuenow="'+progress+'" aria-valuemin="0" aria-valuemax="100" title="'+label+'"><i style="width:'+progress+'%"></i></div><small>'+ (compact?(lv===100?'Max':capped?(above?'Over cap':'At cap'):skillXP+'/'+SKILL_LEVEL_XP+' XP'):label)+'</small></div>'}).join('')+'</div>';
 
 const creatureXPLabel=(p,capLevel)=>{const lv=creatureLevel(p,capLevel),xp=Math.min(p.xp,xpCeiling(capLevel)),floor=xpForLevel(lv),needed=xpForLevel(lv+1)-floor;return Math.max(0,xp-floor)+' / '+needed+' XP to Lv '+(lv+1)};
 const perfectSummary=p=>{const ks=STATS.filter(k=>perfectGene(p,k));return ks.length?'<small class="perfect-star" title="Perfect inherited stats">★ '+ks.map(k=>STAT_LABELS[k]).join(' · ')+'</small>':''};
@@ -57,7 +57,7 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  function detail(p,d){
  if(!p)return herd(d);
  const full=p.lastFed&&Date.now()-p.lastFed<2*HOUR;
- return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+ultimateBadge(p)+chips(p)+'<p class="detail">'+STAGE_LABELS[p.stage]+' · Level '+level(p)+' · '+creatureXPLabel(p,capLevel())+'</p>'+ (xpRoom(p,capLevel())===0?'<p class="cap-note">Keeper level '+capLevel()+' cap reached. '+(p.xp>xpCeiling(capLevel())?'Previously earned XP is reserved until your keeper level rises. ':'')+'Earn keeper XP in your Brain garden to unlock higher levels.</p>':'')+(p.stage==='baby'?'<p>Becomes adult in '+timer(p.stageEnd)+'</p>':p.stage==='ascended'?'<p class="detail">Final evolution unlocked at level '+EVOLUTION_LEVELS.ascended+'</p>':'<p class="detail">Next evolution · Level '+(p.stage==='adult'?EVOLUTION_LEVELS.evolved:EVOLUTION_LEVELS.ascended)+'</p>')+motionControls(motion,p)+levelStats(p))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+((p.stage==='baby'?'Reduces baby timer by one hour · ':'')+'+'+Math.min(5,xpRoom(p,capLevel()))+' XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+ '<p><a href="#gene-lab/'+esc(p.id)+'">Inspect inherited potential at the Genetics lab</a></p><p class="detail">Homelands: '+homesFor(p).map(k=>HABITATS[k]?.label||k).join(', ')+'</p>' );
+ return back('herd','My creatures')+'<h1>'+esc(p.name)+'</h1>'+panel(canvas('detail')+rarityBadge(p)+ultimateBadge(p)+chips(p)+'<p class="detail">'+STAGE_LABELS[p.stage]+' · Level '+level(p)+' · '+creatureXPLabel(p,capLevel())+'</p>'+ (xpRoom(p,capLevel())===0?'<p class="cap-note">Keeper level '+capLevel()+' cap reached. '+(p.xp>xpCeiling(capLevel())?'Previously earned XP is reserved until your keeper level rises. ':'')+'Earn keeper XP in your Brain garden to unlock higher levels.</p>':'')+(p.stage==='baby'?'<p>Becomes adult in '+timer(p.stageEnd)+'</p>':p.stage==='ascended'?'<p class="detail">Final evolution unlocked at level '+EVOLUTION_LEVELS.ascended+'</p>':'<p class="detail">Next evolution · Level '+(p.stage==='adult'?EVOLUTION_LEVELS.evolved:EVOLUTION_LEVELS.ascended)+'</p>')+motionControls(motion,p)+levelStats(p,false,capLevel()))+panel('<h2>Care</h2>'+button('feed','Feed a treat',attr('id',p.id)+' data-feed-at="'+(p.lastFed?p.lastFed+2*HOUR:0)+'"','primary',full||getState().treats<1)+(full?'<p class="detail">Full · '+timer(p.lastFed+2*HOUR)+' until next feeding</p>':'<p class="detail">'+((p.stage==='baby'?'Reduces baby timer by one hour · ':'')+'+'+Math.min(5,xpRoom(p,capLevel()))+' XP')+'</p>')+'<label>Name<input data-critter-field="rename" data-id="'+esc(p.id)+'" maxlength="30" value="'+esc(p.name)+'"></label>'+button('party',d.party.includes(p.id)?'Move to storage':'Move to party',attr('id',p.id))+(d.party.includes(p.id)?button('active','Set active racer',attr('id',p.id),'secondary',d.active===p.id):'')+(d.pets.length>2?button('release','Set free',attr('id',p.id),'secondary danger'):'')+ '<p><a href="#gene-lab/'+esc(p.id)+'">Inspect inherited potential at the Genetics lab</a></p><p class="detail">Homelands: '+homesFor(p).map(k=>HABITATS[k]?.label||k).join(', ')+'</p>' );
  }
  function hatchery(d){
  const now=Date.now(),stock=Object.keys(HATCH_SUPPLIES).reduce((n,k)=>n+supplyCount(d,k),0);
@@ -153,21 +153,31 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  const raceTime=ms=>(ms/1000).toFixed(2)+' s';
  const raceTitle=size=>RACE_FORMATS[size]+' race';
  
+ const validPractice=session=>!!session?.training&&session.entries.every(e=>model().party.includes(e.p.id)&&pet(e.p.id));
+ function canPracticeAgain(session){
+ return validPractice(session)&&session.entries.some(e=>canTrain(pet(e.p.id),capLevel(),session.skill));
+ }
  function canRepeat(session){
- return !!session?.training&&session.entries.every(e=>model().party.includes(e.p.id)&&pet(e.p.id))&&session.entries.some(e=>canTrain(pet(e.p.id),capLevel()));
+ return validPractice(session)&&session.entries.some(e=>canTrainSkill(pet(e.p.id),session.skill,capLevel()));
+ }
+ function trainingCapLabel(q,k){
+ const skillReady=canTrainSkill(q,k,capLevel()),xpReady=xpRoom(q,capLevel())>0;
+ if(skillReady)return xpReady?'':'Creature XP capped · skill XP only';
+ const above=skillLevel(q,k)>skillCap(q,capLevel());
+ return (above?'Over skill cap':'Skill cap reached')+(xpReady?' · creature XP only':' · no XP');
  }
  function beginTraining(ids,skill,repeat,round=1,playback=1){
- const next=makeTraining(model(),ids,skill,capLevel(),round);next.autoRepeat=!!repeat;next.nextAt=0;next.playback=playback;race=next;open('race');
+ const next=makeTraining(model(),ids,skill,capLevel(),round);next.autoRepeat=!!repeat&&canRepeat(next);next.nextAt=0;next.playback=playback;race=next;open('race');
  }
- function nextTraining(session){
- if(race!==session||!session.finished||!canRepeat(session))return false;
+ function nextTraining(session,automatic=false){
+ if(race!==session||!session.finished||!(automatic?canRepeat(session):canPracticeAgain(session)))return false;
  beginTraining(session.entries.map(e=>e.p.id),session.skill,session.autoRepeat,session.round+1,session.playback);return true;
  }
  function autoPending(session){
  return !!(session.training&&session.finished&&session.autoRepeat&&session.nextAt&&canRepeat(session));
  }
  function autoText(session){
- if(!canRepeat(session))return 'Keeper level cap reached';
+ if(!canRepeat(session))return canPracticeAgain(session)?'Skill cap reached · auto off':'All selected skills and creature XP capped';
  if(!session.autoRepeat)return 'Auto-training off';
  return 'Auto-training on';
  }
@@ -188,7 +198,7 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  function tickAuto(){
  const session=race;if(!session?.training||!raceRoutes.has(location.hash.slice(1).split('/')[0]))return;
  if(session.finished&&session.autoRepeat&&!canRepeat(session)){session.autoRepeat=false;session.nextAt=0;}
- if(session.finished&&session.autoRepeat&&session.nextAt&&Date.now()>=session.nextAt){nextTraining(session);return;}
+ if(session.finished&&session.autoRepeat&&session.nextAt&&Date.now()>=session.nextAt){nextTraining(session,true);return;}
  refreshAuto();
  }
  function training(d){
@@ -197,21 +207,21 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  if(trainId!=='all')trainId=p?.id||'';
  const group=trainId==='all',trainingPets=group?party:p?[p]:[],focusOptions=STATS.filter(k=>k!=='fly'||trainingPets.every(q=>activeTraits(q).includes('flier')));
  if(!focusOptions.includes(raceFocus))raceFocus='speed';
- const ready=raceRoster.length===raceSize,sky=HABITATS[raceHabitat].domain==='Sky',trainReady=trainingPets.some(q=>canTrain(q,capLevel()));
+ const ready=raceRoster.length===raceSize,sky=HABITATS[raceHabitat].domain==='Sky',trainReady=trainingPets.some(q=>canTrain(q,capLevel(),raceFocus)),skillReady=trainingPets.some(q=>canTrainSkill(q,raceFocus,capLevel()));
  return back()+'<h1>Training & races</h1>'+
  panel('<h2>Race</h2><div class="race-formats" role="group" aria-label="Race format">'+Object.entries(RACE_FORMATS).map(([size,label])=>button('race-size',label+' · '+size,attr('size',size)+' aria-pressed="'+(raceSize===+size)+'"')).join('')+'</div>'+
  select('race-habitat','Terrain',Object.entries(HABITATS).map(([k,v])=>[k,v.domain+' · '+v.label]),raceHabitat)+
  '<div class="race-roster">'+Array.from({length:raceSize},(_,i)=>{const q=pet(raceRoster[i]),available=eligible.filter(p=>p.id===q?.id||!raceRoster.includes(p.id));return '<div class="race-roster-slot">'+select('racer-'+i,'Racer '+(i+1),[['','Choose a creature'],...available.map(x=>[x.id,x.name+' · '+display(x.traits)])],q?.id||'')+(q?chips(q)+'<small class="focus-readout">'+Math.round(concentration(q,raceSize*2)*100)+'% concentration</small>':'')+'</div>'}).join('')+'</div>'+
  '<p class="detail">'+(ready?(raceSize===1?'Race against one rival.':'Race against an equal-sized rival team. Lowest average finish time wins.'):('You need '+raceSize+' adult creature'+(raceSize===1?'':'s')+' in your party.'))+'</p>'+
- '<p class="detail">Keeper XP: win +'+KEEPER_RACE_XP.win+' · draw +'+KEEPER_RACE_XP.draw+' · loss +'+KEEPER_RACE_XP.loss+'</p>'+(ready?'<p class="detail">Estimated race Lv '+averageLevel(raceRoster.map(id=>level(pet(id))))+' · Race length and creature XP scale with the field.</p>':'')+button('race-start','Start '+raceTitle(raceSize).toLowerCase(),'','primary race-start',!ready))+
+ '<p class="detail">Keeper XP: win +'+KEEPER_RACE_XP.win+' · draw +'+KEEPER_RACE_XP.draw+' · loss +'+KEEPER_RACE_XP.loss+'</p>'+(ready?'<p class="detail">Estimated race Lv '+averageLevel(raceRoster.map(id=>level(pet(id))))+' · Race difficulty, length and XP scale with the field; underpowered racers slow down.</p>':'')+button('race-start','Start '+raceTitle(raceSize).toLowerCase(),'','primary race-start',!ready))+
  panel('<h2>Training</h2><div class="keeper-cap"><strong>Keeper level '+capLevel()+'</strong><small>Creature level limit '+capLevel()+' · <a href="#tasks">Grow your Brain garden</a></small><small>'+brainXP(getState().player)%LEVEL_XP+' / '+LEVEL_XP+' XP to next keeper level</small></div>'+(!p?'Catch creatures first.<br><a href="#wild">Explore habitats</a>':
  select('train-creature','Train',[[ 'all','Whole party · '+party.length+' creatures'],...party.map(x=>[x.id,x.name+' · Lv '+level(x)])],trainId)+
- select('race-focus','Training focus',focusOptions.map(t=>[t,STAT_LABELS[t]]),raceFocus)+
- (group?'<p class="detail">Everyone practices together at a slower pace. Rewards are granted when the last creature finishes.</p><div class="training-party">'+trainingPets.map(q=>'<div class="training-member">'+track(q)+'<div><strong>'+esc(q.name)+'</strong><small>Lv '+level(q)+' · '+STAT_LABELS[raceFocus]+' Lv '+skillLevel(q,raceFocus)+'</small><small>'+Math.round(concentration(q,trainingPets.length)*100)+'% concentration</small>'+(canTrain(q,capLevel())?'':'<small class="cap-note">At level cap</small>')+'</div></div>').join('')+'</div>':track(p)+chips(p)+levelStats(p))+
- '<p class="detail">Focus helps creatures stay concentrated when others are nearby. Each completed round grants +'+KEEPER_TRAINING_XP+' keeper XP and progress toward the next skill level.</p>'+
+ select('race-focus','Training focus',focusOptions.map(t=>[t,STAT_LABELS[t]+(trainingPets.some(q=>canTrainSkill(q,t,capLevel()))?'':' · capped')]),raceFocus)+
+ (group?'<p class="detail">Everyone practices together at a slower pace. Rewards are granted when the last creature finishes.</p><div class="training-party">'+trainingPets.map(q=>'<div class="training-member">'+track(q)+'<div><strong>'+esc(q.name)+'</strong><small>Lv '+level(q)+' · '+STAT_LABELS[raceFocus]+' Lv '+skillLevel(q,raceFocus)+'</small><small>'+Math.round(concentration(q,trainingPets.length)*100)+'% concentration</small>'+(trainingCapLabel(q,raceFocus)?'<small class="cap-note">'+trainingCapLabel(q,raceFocus)+'</small>':'')+'</div></div>').join('')+'</div>':track(p)+chips(p)+levelStats(p,false,capLevel()))+
+ '<p class="detail">Focus helps creatures stay concentrated when others are nearby. Each completed round grants +'+KEEPER_TRAINING_XP+' keeper XP. Skill XP is limited to the creature’s own level; capped skills earn no further skill XP.</p>'+
  '<label class="training-auto-setting"><input type="checkbox" data-critter-field="auto-training"'+(autoTraining?' checked':'')+'> Automatically repeat after 5 seconds</label>'+
- (!trainReady?'<p class="cap-note">Level cap reached. Race, complete tasks, or play Brain games to raise your keeper level.</p>':'')+
- button('train','Start '+(group?'party':'individual')+' training','','primary race-start',!trainReady)));
+ (!trainReady?'<p class="cap-note">Both XP caps reached. Level up your keeper or choose another skill.</p>':!skillReady?'<p class="cap-note">Selected skill capped. You can practice for creature XP only; auto-training is off until more skill XP can be earned.</p>':'')+
+ button('train',skillReady?'Start '+(group?'party':'individual')+' training':'Practice for creature XP','','primary race-start',!trainReady)));
  }
  function raceView(){
  if(!race)return training(model());
@@ -228,8 +238,8 @@ export function createCritterUI({app,getState,save,render,open,tell,scene=mountS
  '<div class="race-hud"><div><small>'+esc(title)+(training?' · Round '+session.round:'')+' · Lv '+session.level+' · '+session.plan.sections+' sections · '+session.plan.obstacles+' obstacles</small><div class="race-status-line"><strong id="race-status" role="status">'+(results?'Finished':session.paused?'Paused':'Get ready…')+'</strong>'+(training?'<small class="race-auto-status" id="race-auto-status">'+autoText(session)+'</small>':'')+'</div></div><div class="race-clock"><small>Time</small><strong id="race-clock">'+raceTime(results?session.duration:Math.max(0,(session.elapsed||0)-3000))+'</strong></div></div>'+
  (results?'<div class="race-result"><h2>'+resultTitle+'</h2>'+(training?(fullReward?'<p>'+gainLabel(first?.stat,session.skill)+' · +'+(first?.xp||0)+' creature XP each</p>':'<p>+'+earned.xp+' total creature XP · Individual skill gains below</p>'):'<div class="race-summary"><div><small>Your '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.playerMs)+'</strong></div><div><small>Rival '+(session.size===1?'time':'average')+'</small><strong>'+raceTime(session.rivalMs)+'</strong></div></div><p>+'+earned.xp+' creature XP total · +'+session.reward.coins+' coins</p>')+'<p class="keeper-race-reward"><strong>+'+(session.keeper?.xp||0)+' keeper XP</strong>'+(session.keeper?.leveled?' · Keeper Lv '+session.keeper.level+'!':'')+'</p></div>':'')+
  (training?autoOverlay(session):'')+
- '<div class="race-detail-scroll" id="race-detail-scroll" tabindex="0" aria-label="Racer details and skill progress">'+groups.map(team=>'<section class="race-lineup"><div class="lineup-heading"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+(team==='you'?button('full-stats',showFullStats?'Hide full stats':'Show full stats','aria-expanded="'+showFullStats+'"','secondary small'):'')+'</div>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+' · Lv '+e.level+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>'+(e.team==='you'?'<small class="earned-xp">'+(training?gainLabel(e.earned?.stat,session.skill)+' · ':'')+'+'+(e.earned?.xp||0)+' XP</small>':''):'')+(showFullStats?'<div class="trainee-stats">'+levelStats(e.team==='you'?(pet(e.p.id)||e.p):e.p,true)+'</div>':'')+'</div>').join('')+'</section>').join('')+'</div>'+
- '<div class="race-actionbar">'+(results?(training?button('next-training','Train again','','primary race-start',!canRepeat(session))+button('auto-resume','Resume auto','id="auto-resume"'+(session.autoRepeat||!canRepeat(session)?' hidden':''),'secondary race-start')+'<a href="#training" class="button secondary race-start">Change training</a>':'<a href="#training" class="button primary race-start">Race again</a>'):'<a href="#training" class="button secondary race-start">Change training & race</a>')+'</div></section>';
+ '<div class="race-detail-scroll" id="race-detail-scroll" tabindex="0" aria-label="Racer details and skill progress">'+groups.map(team=>'<section class="race-lineup"><div class="lineup-heading"><h3>'+(team==='you'?(training?'Trainees':'Your '+(session.size===1?'racer':'team')):'Rivals')+'</h3>'+(team==='you'?button('full-stats',showFullStats?'Hide full stats':'Show full stats','aria-expanded="'+showFullStats+'"','secondary small'):'')+'</div>'+session.entries.filter(e=>e.team===team).map(e=>'<div class="race-entry"><span>'+esc(e.p.name)+' · Lv '+e.level+'</span>'+chips(e.p)+'<small>'+Math.round(e.concentration*100)+'% focus'+((e.timeline?.difficultyPace??1)<.98?' · −'+Math.round((1-e.timeline.difficultyPace)*100)+'% pace':'')+'</small>'+(results?'<strong>'+raceTime(e.finishMs)+'</strong>'+(e.team==='you'?'<small class="earned-xp">'+(training?gainLabel(e.earned?.stat,session.skill)+(!canTrainSkill(pet(e.p.id),session.skill,capLevel())?' (capped)':'')+' · ':'')+'+'+(e.earned?.xp||0)+' XP</small>':''):'')+(showFullStats?'<div class="trainee-stats">'+levelStats(e.team==='you'?(pet(e.p.id)||e.p):e.p,true,e.team==='you'?capLevel():null)+'</div>':'')+'</div>').join('')+'</section>').join('')+'</div>'+
+ '<div class="race-actionbar">'+(results?(training?button('next-training',canRepeat(session)?'Train again':'Practice again','','primary race-start',!canPracticeAgain(session))+button('auto-resume','Resume auto','id="auto-resume"'+(session.autoRepeat||!canRepeat(session)?' hidden':''),'secondary race-start')+'<a href="#training" class="button secondary race-start">Change training</a>':'<a href="#training" class="button primary race-start">Race again</a>'):'<a href="#training" class="button secondary race-start">Change training & race</a>')+'</div></section>';
 
  }
  function stopAll(){for(const fn of stop)fn();stop=[]}
