@@ -47,11 +47,11 @@ assert.equal(team.duration,Math.max(...team.entries.map(e=>e.finishMs)));
 const before=roster.map(p=>({xp:p.xp,stat:p.training.speed}));
 assert(roster.every((p,i)=>p.xp===before[i].xp)); // creating the session awards nothing.
 assert(M.completeTraining(raceState,team));assert(!M.completeTraining(raceState,team));
-for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+1)}
+for(let i=0;i<roster.length;i++){assert.equal(roster[i].xp,before[i].xp+team.entries[i].xpReward);assert.equal(roster[i].training.speed,before[i].stat+.25)}
 assert.throws(()=>M.makeTraining(rc,roster.map(p=>p.id),'fly'));
 assert.equal(M.concentration(trainee,1),1);assert(M.concentration(trainee,6)<M.concentration(trainee,2));
 const prior=trainee.potential.focus;trainee.potential.focus=120;const highFocus=M.concentration(trainee,6);trainee.potential.focus=20;assert(highFocus>M.concentration(trainee,6));trainee.potential.focus=prior;
-const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,1);
+const focusSession=M.makeTraining(rc,[trainee.id],'focus');assert(M.completeTraining(raceState,focusSession));assert.equal(trainee.training.focus,.25);
 const focusLegacy=structuredClone(trainee);delete focusLegacy.potential.focus;delete focusLegacy.training.focus;delete focusLegacy.mutationRates.focus;
 const focusRestored=M.normalizeData({pets:[focusLegacy]}).pets[0];assert.equal(focusRestored.potential.focus,50);assert.equal(focusRestored.training.focus,0);assert(Number.isFinite(M.stats(focusRestored).focus));
 let rare=0;for(let i=0;i<2000;i++){const p=M.wildFounder('runner');assert(Object.hasOwn(M.COAT_RARITIES,p.coatRarity));if(p.coatRarity!=='natural')rare++;}
@@ -73,12 +73,12 @@ for(let round=1;round<=3;round++){
  const training=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));
  const prev=fast.xp;assert(M.completeTraining(cappedState,training));assert(!M.completeTraining(cappedState,training));
  assert.equal(fast.xp,29);assert.equal(training.entries[0].earned.xp,round===1?4:0);
- assert.equal(training.entries[0].earned.stat,round===1?1:0);
+ assert.equal(training.entries[0].earned.stat,round===1?.25:0);
  assert.equal(slow.xp,Math.min(29,round*10));
  assert(M.level(fast,1)<=1&&M.level(slow,1)<=1);
  assert(fast.xp>=prev);
 }
-assert.equal(fast.training.speed,1);assert.equal(slow.training.speed,3);
+assert.equal(fast.training.speed,.25);assert.equal(slow.training.speed,.75);
 assert.throws(()=>M.makeTraining(cd,[fast.id,slow.id],'speed',1),/keeper level cap/);
 const cappedRace=M.makeRace(cd,[fast.id,slow.id],'meadow',()=>.5),beforeCoins=cappedState.coins;
 assert(M.completeRace(cappedState,cappedRace));assert.equal(fast.xp,29);assert.equal(slow.xp,29);assert.equal(cappedState.coins,beforeCoins+cappedRace.reward.coins);
@@ -253,7 +253,7 @@ try{
  click('auto-resume');assert(!elements['race-intermission'].hidden);assert.equal(elements['auto-countdown'].textContent,5);now+=5000;groupUI.tick();
  assert(groupHtml.includes('Round 3 ·'));assert.equal(stageMarkup(),track);assert(groupPets.every(p=>p.xp===20));
  assert(groupSaves>=2);
- console.log('PASS actual training UI: fixed track markup, synchronized payout once, centered intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
+ console.log('PASS actual training UI: fixed track markup, synchronized payout once, inline intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
 }finally{Date.now=actualNow}
 for(const markup of [raceHtml,trainingHtml]){
  assert(markup.indexOf('class="race-stage"')<markup.indexOf('class="game-fullscreen-actions race-controls"'));

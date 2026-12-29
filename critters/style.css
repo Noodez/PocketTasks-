@@ -237,3 +237,64 @@
 @media(max-width:360px){.pup-inspector{padding:.7rem}.pup-inspector-art{max-height:40dvh}.nursery-inspect-label{font-size:.68rem}}
 
 .keeper-race-reward{margin:.55rem 0 0;padding:.45rem .65rem;background:#e0ecdb;border-radius:.55rem;color:var(--accent);font-size:.9rem}
+
+/* Race view: the track and controls remain in the viewport; only the lineup
+   scrolls. Preserve the portrait lane scale and reserve room for rewards. */
+body.race-view:has(.compact-race){overflow:hidden;height:100dvh}
+body.race-view:has(.compact-race)>#app{height:calc(100dvh - 3.6rem - max(.35rem,env(safe-area-inset-bottom,0px)));min-height:0;padding:max(.25rem,env(safe-area-inset-top,0px)) .5rem .2rem;overflow:hidden}
+body.race-view .compact-race{height:100%;min-height:0;display:flex;flex-direction:column;gap:.22rem;margin:0;padding:.45rem;overflow:hidden}
+.compact-race>:not(.race-detail-scroll){flex-shrink:0}
+body.race-view .compact-race .race-stage{width:min(100%,max(1px,calc((100dvh - 18.5rem - env(safe-area-inset-bottom,0px))*var(--track-ratio))));margin:0 auto}
+.compact-race .race-stage .critter-race{width:100%;height:auto;max-height:none;display:block}
+.compact-race .race-minimap{padding:0 .3rem .16rem;margin:0 .15rem}
+.compact-race .minimap-label{font-size:.68rem;line-height:1.1}
+.compact-race .minimap-track{height:8px;margin:5px 7px 4px}
+.compact-race .minimap-track i{width:10px;height:10px;top:calc(4px + var(--offset));margin:-5px 0 0 -5px}
+body.race-view .compact-race .race-controls{display:flex;gap:.28rem;margin:0;flex-wrap:nowrap;align-items:center;justify-content:flex-end}
+.compact-race .race-controls button{min-height:36px;padding:.22rem .48rem;margin:0;font-size:.76rem;white-space:nowrap}
+body.race-view .compact-race .fullscreen-exit{position:static;transform:none;box-shadow:none;border-radius:.6rem}
+.compact-race .race-hud{margin:0 .05rem;gap:.4rem;align-items:center}
+.compact-race .race-hud>div:first-child{min-height:0}
+.compact-race .race-hud>div:first-child>small{font-size:.66rem;white-space:normal;line-height:1.15}
+.compact-race .race-status-line{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.compact-race .race-hud strong{font-size:.86rem;line-height:1.25}
+.compact-race .race-clock{min-width:3.65rem}
+.compact-race .race-clock small{font-size:.65rem}
+.compact-race .race-auto-status{display:inline;margin:0;min-height:0;font-size:.65rem;text-align:left}
+.compact-race .race-result{margin:0;padding:.3rem .45rem;text-align:left;display:flex;flex-wrap:wrap;gap:.12rem .45rem;align-items:center}
+.compact-race .race-result h2{font:700 .85rem/1.2 system-ui,sans-serif;margin:0}
+.compact-race .race-result p{font-size:.7rem;line-height:1.2;margin:0}
+.compact-race .keeper-race-reward{padding:.12rem .25rem;background:transparent}
+.compact-race .race-summary{display:flex;gap:.4rem}
+.compact-race .race-summary>div{padding:0;background:none;display:flex;align-items:center;gap:.2rem}
+.compact-race .race-summary strong,.compact-race .race-summary small{font-size:.69rem}
+.compact-race .race-intermission{position:static;display:block;pointer-events:auto}
+.compact-race .race-intermission-card{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.2rem .35rem;padding:.18rem .35rem;background:#edf3e8;border:0;border-radius:.55rem;box-shadow:none}
+.compact-race .race-intermission-card strong,.compact-race .race-intermission-card small{font-size:.69rem}
+.compact-race .race-intermission-card b{font-size:1.05rem;line-height:1}
+.compact-race .race-intermission-card button{width:auto;min-height:30px;margin:0;padding:.12rem .35rem;font-size:.69rem}
+.compact-race .race-detail-scroll{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 .1rem}
+.compact-race .race-lineup{margin:0 0 .3rem}
+.compact-race .lineup-heading{position:sticky;top:0;background:var(--paper);z-index:2;gap:.25rem;padding:.12rem 0}
+.compact-race .lineup-heading h3{font-size:.81rem;margin:0}
+.compact-race .lineup-heading button{min-height:30px;padding:.2rem .38rem;font-size:.71rem;margin:0}
+.compact-race .race-entry{padding:.2rem 0;gap:.18rem .3rem;font-size:.76rem;line-height:1.25}
+.compact-race .race-entry .trait-chips{gap:.15rem;min-width:0}
+.compact-race .race-entry .trait-chips span{font-size:.65rem;padding:.08rem .28rem}
+.compact-race .race-entry>small,.compact-race .race-entry .earned-xp{font-size:.66rem}
+.compact-race .race-entry .earned-xp{flex:0 0 100%}
+.compact-race .trainee-stats .critter-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:.18rem;margin:.12rem 0}
+.compact-race .trainee-stats .critter-stats>div{padding:.22rem .18rem;gap:.12rem}
+.compact-race .trainee-stats .critter-stats span{font-size:.61rem;overflow-wrap:anywhere}
+.compact-race .trainee-stats .critter-stats strong{font-size:.69rem;white-space:nowrap}
+.compact-race .trainee-stats .critter-stats small{font-size:.59rem}
+.compact-race .trainee-stats .stat-track{height:3px}
+.compact-race .race-actionbar{display:flex;gap:.3rem}
+.compact-race .race-actionbar .race-start{flex:1;width:auto;min-height:34px;margin:0;padding:.22rem .3rem;font-size:.74rem;align-items:center;text-align:center}
+@media(max-height:450px) and (orientation:landscape){
+ body.race-view:has(.compact-race){height:auto;overflow:auto}
+ body.race-view:has(.compact-race)>#app{height:auto;min-height:0;max-height:none;overflow:visible;padding-bottom:4.2rem}
+ body.race-view .compact-race{height:auto}
+ body.race-view .compact-race .race-stage{width:min(100%,calc(70dvh*var(--track-ratio)))}
+ .compact-race .race-detail-scroll{flex:auto;max-height:50dvh}
+}

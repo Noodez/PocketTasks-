@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import * as M from './model.js';
+globalThis.window=globalThis; const {raceCanvasHeight}=await import('./scene.js');
+const p=M.founder('runner',()=>.5);
+p.training.focus=3;
+for(let i=0;i<26;i++) M.train(p,'focus',Infinity,10);
+assert.equal(M.skillLevel(p,'focus'),10);
+assert.equal(M.skillProgress(p,'focus'),40);
+assert.equal(p.xp,260);
+const old=M.normalizeData({pets:[{...p,training:{...p.training,focus:29}}]}).pets[0];
+assert.equal(M.skillLevel(old,'focus'),30);
+assert.equal(M.train(old,'focus').stat,.15);
+assert.equal(M.skillLevel(old,'focus'),30);
+assert.equal(M.skillProgress(old,'focus'),15);
+assert.equal(M.skillProgress(M.normalizeData({pets:[old]}).pets[0],'focus'),15);
+for(const [lv,gain] of [[1,.25],[10,.20],[25,.15],[50,.10],[75,.05],[100,0]]){
+ p.training.focus=lv-1;
+ assert.equal(M.train(p,'focus').stat,gain);
+}
+p.training.focus=98.98;
+assert.equal(M.train(p,'focus').stat,.02);
+assert.equal(M.skillLevel(p,'focus'),100);
+assert.equal(M.skillProgress(p,'focus'),100);
+assert.equal(M.train(p,'focus').stat,0);
+assert.equal(M.weightedActivityXP(10,1,1,true),10);
+assert.equal(M.weightedActivityXP(10,4,4,true),12);
+assert.equal(M.weightedActivityXP(30,50,50),251);
+assert(M.weightedActivityXP(10,50,30,true)>M.weightedActivityXP(10,50,70,true));
+assert.equal(raceCanvasHeight(6),860);
+console.log('PASS fractional skill progress, 26 rounds Lv 4 → Lv 10, saved Lv 30 preserved, slower high levels, cap, XP reweighting and six-lane dimensions.');

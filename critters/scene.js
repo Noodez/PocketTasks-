@@ -1,6 +1,6 @@
-import './rig.js?v=023018';
-import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023018';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023018';
+import './rig.js?v=023019';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023019';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline} from './racing2.js?v=023019';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -52,7 +52,7 @@ function drawSprite(ctx,p,x,y,scale,dir,mode,phase,debug=false){
  ctx.strokeStyle='#edfcf6b8';ctx.lineWidth=scale*2.2;ctx.beginPath();ctx.moveTo(x-rx,line+Math.sin(phase*Math.PI*2)*2);ctx.quadraticCurveTo(x-rx/2,line-4,x-rx/3,line);ctx.moveTo(x+rx*.5,line);ctx.quadraticCurveTo(x+rx*.8,line-3,x+rx,line+2);ctx.stroke();
  }
 }
-const raceTop=38,raceLane=142,raceBottom=10;
+const raceTop=4,raceLane=142,raceBottom=4;
 export const raceCanvasHeight=count=>raceTop+raceLane*Math.max(1,count)+raceBottom;
 const coursePalette={
  meadow:['#e2ebc2','#c8db9d','#a1bd83','#f7ebc9','#c4ac79'],
@@ -74,10 +74,9 @@ const coursePalette={
 function courseBackdrop(ctx,w,h,opts,entries){
  const c=coursePalette[opts.habitat]||coursePalette[TERRAINS[opts.habitat]?.style]||coursePalette.meadow;
  ctx.fillStyle=c[1];ctx.fillRect(0,0,w,h);
- ctx.fillStyle='#305b47';ctx.font='bold 17px system-ui';ctx.fillText('Shared course',12,25);
 }
 function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed){
- const lane=raceLane,y=raceTop+i*lane,baseline=y+lane-9,span=SECTION, margin=70, width=w-2*margin;
+ const lane=raceLane,y=raceTop+i*lane,baseline=y+lane-9,span=SECTION, margin=108, width=w-2*margin;
  const distance=sample.distance,cam=Math.max(0,Math.min(Math.max(0,plan.distance-span),distance-span*.63));
  const wx=d=>margin+(d-cam)/span*width;
  ctx.save();ctx.beginPath();ctx.rect(0,y,w,lane);ctx.clip();
@@ -120,7 +119,8 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed){
  drawSprite(ctx,entry.p,x,baseline-lift,scale,1,mode,phase);
  ctx.fillStyle=entry.team==='rival'?'#8a6544':'#448368';ctx.fillRect(0,y,5,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
  ctx.fillStyle='#305344';ctx.font='bold 17px system-ui';ctx.textAlign='left';ctx.fillText(entry.p.name.slice(0,23),12,y+18);
- ctx.textAlign='right';ctx.font='13px system-ui';ctx.fillText(waiting?(entry.finishMs/1000).toFixed(1)+'s':!started?'Ready':sample.kind==='distracted'?'Distracted':sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,w-14,y+18);ctx.font='11px system-ui';ctx.fillText(TERRAINS[sample.terrain]?.label||'',w-14,y+32);ctx.textAlign='left';
+ const statusLeft=x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36:y+18;
+ ctx.textAlign=statusLeft?'left':'right';ctx.font='13px system-ui';ctx.fillText(waiting?(entry.finishMs/1000).toFixed(1)+'s':!started?'Ready':sample.kind==='distracted'?'Distracted':sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font='11px system-ui';ctx.fillText(TERRAINS[sample.terrain]?.label||'',statusX,statusY+14);ctx.textAlign='left';
  ctx.restore();
 }
 // A creature loses concentration briefly, moving at forty percent of running

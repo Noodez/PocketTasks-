@@ -1,10 +1,14 @@
-import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023018';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023018';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023018';
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023019';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023019';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP} from './racing2.js?v=023019';
 export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
 export const skillLevel=(p,k)=>Math.min(100,1+Math.max(0,Math.floor(p.training?.[k]||0)));
+// Training stores fractional skill levels; existing saves require no migration.
+export const skillGainForLevel=lv=>lv>=100?0:lv>=75?.05:lv>=50?.10:lv>=25?.15:lv>=10?.20:.25;
+export const skillProgress=(p,k)=>skillLevel(p,k)>=100?100:Math.max(0,Math.min(99,Math.round(((p.training?.[k]||0)%1)*100)));
+const roundSkill=x=>Math.round(x*1000)/1000;
 export const UPDATE='Racing 2.0', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
 export const TYPES={
@@ -259,8 +263,8 @@ export function grantXP(p,amount,maxLevel=Infinity){
 export const canTrain=(p,maxLevel)=>!!p&&xpRoom(p,maxLevel)>0;
 export function train(p,k,maxLevel=Infinity,xp=10){
  if(!STATS.includes(k)||!canTrain(p,maxLevel))return {xp:0,stat:0};
- const old=p.training[k]??0;p.training[k]=Math.min(99,old+1);
- return {xp:grantXP(p,xp,maxLevel),stat:p.training[k]-old};
+ const old=p.training[k]??0;p.training[k]=Math.min(99,roundSkill(old+skillGainForLevel(skillLevel(p,k))));
+ return {xp:grantXP(p,xp,maxLevel),stat:roundSkill(p.training[k]-old)};
 }
 export function formatTime(ms){if(ms<=0)return 'Ready';const n=Math.max(1,Math.ceil(ms/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return h?h+'h '+m+'m':m?m+'m '+s+'s':s+'s'}
 
@@ -286,7 +290,7 @@ export const averageLevel=levels=>Math.max(1,Math.round(levels.reduce((sum,n)=>s
 // level for a bounded catch-up bonus or below it for reduced experience.
 export function weightedActivityXP(base,courseLevel,creatureLevel,training=false){
  const difficulty=Math.max(1,courseLevel),own=Math.max(1,creatureLevel);
- const scale=1+(difficulty-1)*(training?.25:.45),relative=clamp(Math.sqrt((difficulty+4)/(own+4)),.45,1.8);
+ const scale=1+(difficulty-1)*(training?.05:.15),relative=clamp(Math.sqrt((difficulty+4)/(own+4)),.45,1.8);
  return Math.max(1,Math.round(base*scale*relative));
 }
 export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity){
@@ -348,7 +352,7 @@ export function makeTraining(d,ids,skill,maxLevel=Infinity,round=1,rng=Math.rand
    const quality=concentration(p,size),timeline=buildTimeline(p,stats(p),plan,quality,i,skill);
    return {p,team:'you',level:level(p,maxLevel),xpReward:weightedActivityXP(trainingXP(round),trainingLevel,level(p,maxLevel),true),concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
  });
- return {id:id(),training:true,round,skill,habitat,plan,level:trainingLevel,size,entries,duration:Math.max(...entries.map(e=>e.finishMs)),finished:false,reward:{xp:trainingXP(round),stat:1,keeperXP:KEEPER_TRAINING_XP},playback:1,elapsed:0};
+ return {id:id(),training:true,round,skill,habitat,plan,level:trainingLevel,size,entries,duration:Math.max(...entries.map(e=>e.finishMs)),finished:false,reward:{xp:trainingXP(round),keeperXP:KEEPER_TRAINING_XP},playback:1,elapsed:0};
 }
 export function completeTraining(state,session){
  if(!session?.training||session.finished)return false;
