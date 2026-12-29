@@ -1,48 +1,35 @@
 import assert from 'node:assert/strict';
 import * as M from './model.js';
-globalThis.window=globalThis; const {raceCanvasHeight}=await import('./scene.js');
-const p=M.founder('runner',()=>.5);
-p.xp=M.xpForLevel(100);p.training.focus=3;
-for(let i=0;i<26;i++) M.train(p,'focus',Infinity,10);
-assert.equal(M.skillLevel(p,'focus'),6);
-assert.equal(M.skillProgress(p,'focus'),60);
-assert.equal(p.xp,M.xpForLevel(100)+260);
-const old=M.normalizeData({pets:[{...p,training:{...p.training,focus:29}}]}).pets[0];
-assert.equal(M.skillLevel(old,'focus'),30);
-assert.equal(M.train(old,'focus').stat,.06);
-assert.equal(M.skillLevel(old,'focus'),30);
-assert.equal(M.skillProgress(old,'focus'),6);
-assert.equal(M.skillProgress(M.normalizeData({pets:[old]}).pets[0],'focus'),6);
-for(const [lv,gain] of [[1,.10],[10,.08],[25,.06],[50,.04],[75,.02],[100,0]]){
- p.training.focus=lv-1;
- assert.equal(M.train(p,'focus').stat,gain);
+import * as R from './racing2.js';
+import {freshCreatureSave,loadCreatureSave} from './save.js';
+globalThis.window=globalThis;
+const {raceCanvasHeight}=await import('./scene.js');
+assert.equal(M.xpForLevel(2),100);assert.equal(M.skillXPRequired(1),100);
+assert.equal(R.actionXP(1),5);assert.equal(R.actionXP(50),1000);
+for(let lv=1;lv<99;lv++){
+ assert(M.xpRequired(lv+1)>M.xpRequired(lv));
+ assert(M.xpRequired(lv+1)/R.actionXP(lv+1)>=M.xpRequired(lv)/R.actionXP(lv)-.01);
+ assert.equal(M.level({xp:M.xpForLevel(lv)}),lv);
 }
-p.training.focus=98.98;
-assert.equal(M.train(p,'focus').stat,.02);
-assert.equal(M.skillLevel(p,'focus'),100);
-assert.equal(M.skillProgress(p,'focus'),100);
-assert.equal(M.train(p,'focus').stat,0);
-assert.equal(M.weightedActivityXP(10,1,1,true),10);
-assert.equal(M.weightedActivityXP(10,4,4,true),12);
-assert.equal(M.weightedActivityXP(30,50,50),251);
-assert(M.weightedActivityXP(10,50,30,true)>M.weightedActivityXP(10,50,70,true));
-assert.equal(raceCanvasHeight(6),860);
-console.log('PASS fractional skill progress, 26 rounds Lv 4 → Lv 6, saved Lv 30 preserved, slower high levels, cap, XP reweighting and six-lane dimensions.');
-
-const q=M.founder('runner',()=>.5);q.xp=M.xpForLevel(2);
-for(let i=1;i<=9;i++) {M.train(q,'focus');assert.equal(M.skillLevel(q,'focus'),1);assert.equal(M.level(q),2);assert.equal(M.skillXPProgress(q,'focus'),i*10);}
-M.train(q,'focus');assert.equal(M.level(q),2);assert.equal(M.skillLevel(q,'focus'),2);assert.equal(M.skillXPProgress(q,'focus'),0);
-assert.equal(M.xpForLevel(2),100);assert.equal(M.xpForLevel(3),400);assert.equal(M.xpForLevel(4),900);
-assert.equal(M.xpForLevel(50),240100);assert.equal(M.xpForLevel(100),980100);
-assert.equal(M.xpCeiling(1),99);assert.equal(M.xpCeiling(4),1599);
-const {freshCreatureSave,loadCreatureSave}=await import('./save.js');
-const legacy=freshCreatureSave();legacy.player.completed=15;
-for(const [xp,newXP,lv] of [[0,0,1],[29,99,1],[30,100,2],[119,399,2],[270,900,4],[333,1110,4],[479,1599,4],[480,1600,5],[294030,980100,100]]){
- const old={...M.founder('runner'),xp,training:{...q.training,focus:29}};delete old.xpCurveBase;
- legacy.critters.pets=[old];legacy.critters.party=[old.id];
+assert.equal(raceCanvasHeight(6),1040);
+const p=M.founder('runner',()=>.5);p.xp=M.xpForLevel(50);
+assert.equal(M.grantSkillXP(p,'focus',100),100);assert.equal(M.skillLevel(p,'focus'),2);
+assert.equal(M.grantSkillXP(p,'focus',M.skillXPRequired(2)-1),M.skillXPRequired(2)-1);
+assert.equal(M.skillXPProgress(p,'focus'),M.skillXPRequired(2)-1);
+assert.equal(M.grantSkillXP(p,'focus',1),1);assert.equal(M.skillLevel(p,'focus'),3);
+p.training.focus=48.99;
+assert(M.grantSkillXP(p,'focus',1e9)>0);assert.equal(M.skillLevel(p,'focus'),50);assert.equal(M.skillXPProgress(p,'focus'),0);
+assert.equal(M.grantSkillXP(p,'focus',100),0);
+p.training.focus=60.25;assert.equal(M.grantSkillXP(p,'focus',100),0);assert.equal(p.training.focus,60.25);
+const legacy=freshCreatureSave();legacy.player.completed=500;
+for(const base of [30,100])for(const lv of [1,2,4,50,100])for(const fraction of [0,.5,.999]){
+ const old={...M.founder('runner'),xp:base*(lv-1)**2+Math.floor(base*(2*lv-1)*fraction),xpCurveBase:base};delete old.xpCurveVersion;
+ old.training.focus=29.25;legacy.critters.pets=[old];legacy.critters.party=[old.id];
  const migrated=loadCreatureSave(legacy),pet=migrated.critters.pets[0];
- assert.equal(pet.xp,newXP);assert.equal(pet.xpCurveBase,100);assert.equal(M.level(pet),lv);
- assert.equal(M.skillLevel(pet,'focus'),30);assert.equal(migrated.player.completed,15);
- assert.equal(loadCreatureSave(JSON.parse(JSON.stringify(migrated))).critters.pets[0].xp,newXP);
+ assert.equal(M.level(pet),lv);assert.equal(pet.training.focus,29.25);
+ if(fraction===0)assert.equal(pet.xp,M.xpForLevel(lv));
+ if(fraction===.999)assert(pet.xp>=M.xpForLevel(lv)+Math.floor(M.xpRequired(lv)*.96) && pet.xp<=M.xpCeiling(lv));
+ assert.equal(loadCreatureSave(JSON.parse(JSON.stringify(migrated))).critters.pets[0].xp,pet.xp);
 }
-console.log('PASS 100 XP initial creature and skill level, unchanged quadratic curve and relative skill rate, exact boundaries, old cap preservation, old progression and idempotent save conversion.');
+assert(M.weightedActivityXP(10,50,30,true)>M.weightedActivityXP(10,50,70,true));
+console.log('PASS rising creature and skill XP thresholds, 1000 XP actions at level 50, harder leveling, multi-level awards, caps, both legacy curves, exact migration boundaries and idempotence.');
