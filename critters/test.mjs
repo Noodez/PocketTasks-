@@ -28,10 +28,10 @@ const rc=raceState.critters;
 for(const count of [1,2,3]){
  const contestants=roster.slice(0,count),ids=contestants.map(p=>p.id);
  const race=M.makeRace(rc,ids,'meadow',()=>.5);
- assert.equal(race.entries.filter(e=>e.team==='you').length,count);assert.equal(race.entries.filter(e=>e.team==='rival').length,count);
+ assert.equal(race.entries.filter(e=>e.team==='you').length,count);assert.equal(race.entries.filter(e=>e.team==='rival').length,count);assert.equal(race.entries.filter(e=>e.team==='rival2').length,count);
  assert(race.entries.every(e=>e.finishMs>0&&Number.isFinite(e.finishMs)));
- assert.equal(race.duration,Math.max(...race.entries.map(e=>e.finishMs)));
- assert.equal(race.playerMs,M.raceMean(race.entries.filter(e=>e.team==='you')));
+ assert.equal(race.duration,Math.max(...race.teams.map(t=>t.finishMs)));
+ assert.equal(race.playerMs,race.entries.filter(e=>e.team==='you').reduce((n,e)=>n+e.finishMs+e.handoffMs,0));
  const before=roster.map(e=>e.xp),coins=raceState.coins;
  assert(M.completeRace(raceState,race));assert(!M.completeRace(raceState,race));assert.equal(raceState.coins,coins+race.reward.coins);
  for(let i=0;i<roster.length;i++)assert.equal(roster[i].xp,before[i]+(i<count?race.entries[i].xpReward:0));
