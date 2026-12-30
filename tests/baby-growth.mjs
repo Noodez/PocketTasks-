@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
+import {HOUR,founder,addPet,buyHatchSupply,useGrowthSupply,supplyCount,fullness,bond,xpCeiling,setPartyMember,setActiveRacer,raceEligible,makeTraining,hatch} from '../critters/model.js';
+const state=freshCreatureSave(),d=state.critters,now=Date.now();state.coins=30;state.treats=2;
+const p=addPet(d,founder('runner'));p.stage='baby';p.stageEnd=now+10*HOUR;p.fedUntil=now+2*HOUR;
+const xp=p.xp,genetics=JSON.stringify(p.potential);
+assert.equal(fullness(p,now),4);
+assert.throws(()=>useGrowthSupply(d,p,'crystal',now));
+buyHatchSupply(state,'wrap');buyHatchSupply(state,'sunstone');buyHatchSupply(state,'crystal');
+assert.equal(state.coins,13);assert.equal(state.treats,0);
+assert.equal(useGrowthSupply(d,p,'wrap',now).saved,HOUR);
+assert.equal(useGrowthSupply(d,p,'sunstone',now).saved,3*HOUR);
+assert.equal(p.stageEnd,now+6*HOUR);
+const loaded=loadCreatureSave(JSON.parse(JSON.stringify(state))),baby=loaded.critters.pets[0];
+assert.equal(supplyCount(loaded.critters,'crystal'),1);
+assert.equal(baby.stageEnd,p.stageEnd);
+assert(useGrowthSupply(loaded.critters,baby,'crystal',now).ready);
+assert.equal(baby.stage,'adult');assert.equal(baby.stageEnd,0);assert.equal(baby.xp,xp);
+assert.equal(JSON.stringify(baby.potential),genetics);assert.equal(fullness(baby,now),4);
+assert.equal(supplyCount(loaded.critters,'crystal'),0);
+buyHatchSupply(loaded,'crystal');assert.throws(()=>useGrowthSupply(loaded.critters,baby,'crystal',now));
+assert.equal(supplyCount(loaded.critters,'crystal'),1);
+console.log('Shared baby growth supplies, exact timer reductions, maturation, persistence, and rejection without consuming an item passed.');
+
+const capped=addPet(d,founder('runner'));capped.stage='baby';capped.stageEnd=now+HOUR;capped.xp=xpCeiling(1);
+assert.equal(bond(d,capped,'pet',now,1),0);assert.equal(capped.stageEnd,now+55*60000);
+assert.throws(()=>bond(d,capped,'pet',now,1));
+assert.equal(bond(d,capped,'walk',now,1),0);assert.equal(capped.stageEnd,now+25*60000);
+bond(d,capped,'play',now,1);bond(d,capped,'groom',now,1);assert.equal(capped.stage,'adult');
+assert.equal(capped.xp,xpCeiling(1));assert.throws(()=>bond(d,capped,'pet',now+10*60000,1));
+console.log('Free bonding growth at friendship cap, cooldowns and maturation passed.');
+
+const rosterState=freshCreatureSave(),rd=rosterState.critters;
+const grown=addPet(rd,founder('runner')),pup=founder('jumper');pup.stage='baby';pup.stageEnd=now+HOUR;addPet(rd,pup);
+assert.deepEqual(rd.party,[grown.id]);assert.equal(rd.active,grown.id);
+assert.throws(()=>setPartyMember(rd,pup,true));assert.throws(()=>setActiveRacer(rd,pup));
+// Existing pups retain all data but lose their party slot when a save is loaded.
+rd.party=[pup.id,grown.id];rd.active=pup.id;const roundTrip=loadCreatureSave(JSON.parse(JSON.stringify(rosterState)));
+assert.deepEqual(roundTrip.critters.party,[grown.id]);assert.equal(roundTrip.critters.active,grown.id);
+assert.equal(roundTrip.critters.pets.find(p=>p.id===pup.id).stage,'baby');
+assert.deepEqual(raceEligible(rd,'meadow').map(p=>p.id),[grown.id]);
+assert.throws(()=>makeTraining(rd,[pup.id],'speed'));
+const child=founder('runner');rd.eggs=[{id:'testEgg',readyAt:now,child}];const hatched=hatch(rd,'testEgg',now);
+assert.equal(hatched.stage,'baby');assert(!rd.party.includes(hatched.id));
+const m=roundTrip.critters.pets.find(p=>p.id===pup.id);roundTrip.coins=12;buyHatchSupply(roundTrip,'crystal');useGrowthSupply(roundTrip.critters,m,'crystal',now);
+assert.equal(m.stage,'adult');setPartyMember(roundTrip.critters,m,true);setActiveRacer(roundTrip.critters,m);
+assert.equal(roundTrip.critters.active,m.id);
+console.log('Pups stay in nursery, existing party slots are cleaned safely, and mature pups can join passed.');

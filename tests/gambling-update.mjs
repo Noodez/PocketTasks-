@@ -45,5 +45,5 @@ assert.equal(championship.reward.coins,racePayout('championship1',championship.p
 assert(completeRace(s,championship));
 assert.equal(s.coins-before,championship.reward.coins);
 assert(!completeRace(s,championship));
-assert.equal(s.critters.tournament,null);
+assert.equal(s.critters.tournament,undefined);
 console.log('Gambling economy, course tiers, qualification, save/reload idempotence, breeding choices, and immediate championship payout passed.');
