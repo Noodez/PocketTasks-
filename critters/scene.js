@@ -1,6 +1,6 @@
 import './rig.js?v=023025';
 import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023025';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty} from './racing2.js?v=023025';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty} from './racing2.js?v=023027';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -186,7 +186,7 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
  }
  if(motion&&!waiting&&started)motionVFX(ctx,x,baseline-lift,scale,mode,phase);
  drawSprite(ctx,entry.p,x,baseline-lift,scale,1,mode,phase,false,baseline);
- ctx.fillStyle=entry.team==='rival'?'#8a6544':entry.team==='rival2'?'#7866a2':'#448368';ctx.fillRect(0,y,5,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
+ ctx.fillStyle='hsl('+Math.round(entry.p.hue||0)+' '+Math.round((entry.p.saturation??.52)*100)+'% '+Math.round(48+(entry.p.shade||0)*90)+'%)';ctx.fillRect(0,y,7,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
  const textScale=Math.min(1.6,1/Math.min(1,viewScale));
  ctx.fillStyle='#305344';ctx.font='bold '+(17*textScale)+'px system-ui';ctx.textAlign='left';ctx.fillText((relay?(entry.team==='you'?'You':entry.team==='rival'?'Rival 1':'Rival 2')+' · ':'')+entry.p.name.slice(0,23),12,y+18*textScale);
  const statusLeft=x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36*textScale:y+18*textScale;

@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
+import {founder,addPet,previewOffspring,buyCustomPup,breedingQuote,RACE_TIERS,raceFee,racePayout,raceConfigReady,makeTierRace,completeRace,startTierTournament,tierTournamentHeat,STATS,makeTraining,completeTraining} from '../critters/model.js';
+const s=freshCreatureSave();s.coins=10000;
+const a=addPet(s.critters,founder('runner')),b=addPet(s.critters,founder('jumper'));
+a.stage=b.stage='adult';a.stageEnd=b.stageEnd=0;
+assert.equal(raceFee('circuit2',5),25);assert.equal(racePayout('circuit2',1,5),50);assert.equal(racePayout('circuit2',2,5),15);
+assert.equal(raceFee('circuit3',1,3.5),35);
+assert.equal(racePayout('circuit3',1,1,3.5),140);
+assert(!raceConfigReady(s.critters,[a.id],1,'championship1'));
+a.raceQualifications=['1'];assert(raceConfigReady(s.critters,[a.id,b.id],2,'championship1'));assert(!raceConfigReady(s.critters,[a.id,b.id],'all','championship1'));
+for(const tier of Object.keys(RACE_TIERS)){
+ const r=makeTierRace(s.critters,[a.id],tier,1,5);
+ assert(r.duration>0&&r.entries.every(e=>Number.isFinite(e.finishMs)));
+ assert.equal(r.reward.coins,racePayout(tier,r.placement,5));
+ assert(r.entries[0].xpMultiplier>0);
+ if(tier==='practice')assert.equal(r.reward.coins,0);
+}
+const r=makeTierRace(s.critters,[a.id,b.id],'circuit1',1);
+r.placement=1;r.outcome='win';
+s.critters.raceSession=r;
+const restored=loadCreatureSave(JSON.parse(JSON.stringify(s)));
+assert.equal(restored.critters.raceSession.id,r.id);
+assert(completeRace(restored,restored.critters.raceSession));
+assert(!completeRace(restored,restored.critters.raceSession));
+assert(restored.critters.pets.every(p=>p.raceQualifications.includes('1')));
+const again=loadCreatureSave(JSON.parse(JSON.stringify(restored)));
+assert(!completeRace(again,again.critters.raceSession));
+const p=previewOffspring(a,b,5);
+let coins=s.coins;
+let egg=buyCustomPup(s,a,b,p[0],Date.now(),{blind:true,pool:p});
+assert.equal(s.coins,coins-breedingQuote(a,b).appearance);
+assert.deepEqual(egg.child.potential,p[0].potential);
+coins=s.coins;
+egg=buyCustomPup(s,a,b,p[1],Date.now(),{statDonor:p[2],pool:p});
+assert.equal(s.coins,coins-breedingQuote(a,b).custom);
+assert.deepEqual(egg.child.potential,p[2].potential);
+assert.deepEqual(egg.child.anatomy,p[1].anatomy);
+assert.deepEqual(egg.child.traits,p[1].traits);
+assert.equal(egg.child.hue,p[1].hue);
+assert.throws(()=>buyCustomPup(s,a,b,p[1],Date.now(),{statDonor:p[2],pool:p}));
+startTierTournament(s.critters,[a.id],'championship1',2,1,20);
+let before=s.coins;
+for(let i=0;i<3;i++){
+ const heat=tierTournamentHeat(s.critters,1);assert.equal(heat.reward.coins,0);assert.equal(heat.heatIndex,i);
+ assert(completeRace(s,heat));
+}
+assert(s.critters.tournament.finished);
+assert.equal(s.coins-before,racePayout('championship1',s.critters.tournament.placement,2));
+console.log('Gambling economy, course tiers, qualification, save/reload idempotence, breeding choices, and 3-heat payout passed.');

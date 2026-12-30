@@ -1,4 +1,4 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023026';
+import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023027';
 import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=023023';
 export {STORE};
 export function freshCreatureSave(){

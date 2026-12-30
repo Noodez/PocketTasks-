@@ -1,6 +1,6 @@
 import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
 import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023025';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023025';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023027';
 export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -129,7 +129,7 @@ const validTrainingKey=(d,key)=>key==='all'||d.pets.some(p=>p.id===key);
 export const trainingRound=(d,key)=>Math.floor(num(d.trainingRounds?.[key],1,1,100000));
 export function setTrainingRound(d,key,round){if(!validTrainingKey(d,key))return;d.trainingRounds??={};d.trainingRounds[key]=trainingRound({trainingRounds:{[key]:round}},key);}
 const expeditionData=()=>({visits:{},catches:{},habitat:null,encounters:[],deep:false});
-export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null,trainingPrefs:{},trainingRounds:{all:1},exploration:expeditionData(),tournament:null,tournamentHistory:[]}}
+export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null,trainingPrefs:{},trainingRounds:{all:1},exploration:expeditionData(),tournament:null,tournamentHistory:[],raceSession:null,raceBatch:null,raceHistory:[],raceLedger:{fees:0,payouts:0,refunds:0},raceSettings:null,breedingPreview:null}}
 // Convert old XP units once per creature, preserving the old level and its
 // progress. An exact old ceiling remains an exact ceiling in the new units.
 function normalizeCreatureXP(p){
@@ -174,6 +174,14 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
    d.tournament={id:tournament.id,roster:[...tournament.roster],habitat:tournament.habitat,kind:Object.hasOwn(COURSE_TYPES,tournament.kind)?tournament.kind:'mixed',seed:Math.floor(num(tournament.seed,0,0,2**31)),heat:Math.floor(num(tournament.heat,0,0,3)),points:Object.fromEntries(RELAY_TEAMS.map(t=>[t,num(tournament.points?.[t],0,0,15)])),times:Object.fromEntries(RELAY_TEAMS.map(t=>[t,num(tournament.times?.[t],0,0,1e10)])),opponents:Array.isArray(tournament.opponents)?tournament.opponents.slice(0,2).map(team=>(Array.isArray(team)?team:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(0,3)):[],finished:!!tournament.finished,placement:Math.floor(num(tournament.placement,0,0,3)),bonus:Math.floor(num(tournament.bonus,0,0,1000)),history:Array.isArray(tournament.history)?tournament.history.slice(0,3):[]};
  }
  d.tournamentHistory=Array.isArray(raw.tournamentHistory)?raw.tournamentHistory.slice(-20):[];
+ d.raceSession=raw.raceSession?.id&&Array.isArray(raw.raceSession.entries)&&raw.raceSession.plan?raw.raceSession:null;
+ d.raceBatch=raw.raceBatch?.id&&Array.isArray(raw.raceBatch.roster)?raw.raceBatch:null;
+ d.raceHistory=Array.isArray(raw.raceHistory)?raw.raceHistory.slice(-100):[];
+ d.raceLedger=raw.raceLedger&&typeof raw.raceLedger==='object'?Object.fromEntries(['fees','payouts','refunds'].map(k=>[k,num(raw.raceLedger[k],0,0,Number.MAX_SAFE_INTEGER)])):{fees:d.raceHistory.reduce((n,h)=>n+(h.fee||0),0),payouts:d.raceHistory.reduce((n,h)=>n+(h.payout||0),0),refunds:0};
+ d.raceSettings=raw.raceSettings&&typeof raw.raceSettings==='object'?raw.raceSettings:null;
+ d.breedingPreview=raw.breedingPreview&&Array.isArray(raw.breedingPreview.previews)?raw.breedingPreview:null;
+ if(d.tournament&&tournament.tier){d.tournament.tier=tournament.tier;d.tournament.stake=tournament.stake;d.tournament.factor=tournament.factor;d.tournament.entryFee=tournament.entryFee;}
+ 
  advance(d,now,maxLevel);return d;
 }
 export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,fedUntil:0,bonding:{},xp:0,xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),skillFillVersion:1,training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[],personality:Object.fromEntries(personalityKeys.map(k=>[k,Math.round(random(20,80,rng))])),gearOwned:[],gear:null,records:recordsOf(null),lastTraining:null}}
@@ -252,7 +260,7 @@ export function breedingQuote(a,b,count=1){
  const tier=Math.min(6,Math.max(0,Math.floor((mean-60)/10)));
  const single=100+40*tier,buyback=Math.ceil(single*.2);
  const commission=count===1?single-buyback:Math.ceil(count*single*(count===5?.65:.55));
- return {single,custom:2*single,commission,buyback,total:commission+count*buyback,tier};
+ return {single,appearance:single,custom:2*single,commission,buyback,total:commission+count*buyback,tier};
 }
 // Existing litters keep the buyback price agreed at commissioning.
 export const litterBuybackPrice=l=>l?.buybackPrice??1;
@@ -272,16 +280,25 @@ function validPair(a,b){
  if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
 }
 // A custom order purchases one existing preview roll, not another roll.
-export function buyCustomPup(state,a,b,preview,now=Date.now()){
+export function buyCustomPup(state,a,b,preview,now=Date.now(),options={}){
  const d=state.critters;validPair(a,b);
  if(!d.pets.includes(a)||!d.pets.includes(b))throw Error('Choose owned parents.');
  if(!preview||!preview.id||preview.parents?.length!==2||!preview.parents.includes(a.id)||!preview.parents.includes(b.id))throw Error('Choose a current preview pup from these parents.');
  if(d.pets.some(p=>p.id===preview.id)||d.eggs.some(e=>e.child.id===preview.id)||d.breeder?.children.some(p=>p.id===preview.id)||d.npcPool?.some(p=>p.id===preview.id))throw Error('This pup has already been purchased.');
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
- const price=breedingQuote(a,b).custom;
+ const donor=options.statDonor;
+ if(donor&&(!Array.isArray(options.pool)||!options.pool.some(q=>q.id===donor.id)||!options.pool.some(q=>q.id===preview.id)||donor.parents?.length!==2||!donor.parents.includes(a.id)||!donor.parents.includes(b.id)))throw Error('Choose a genetic bundle from the same preview pool.');
+ const price=options.blind?breedingQuote(a,b).appearance:breedingQuote(a,b).custom;
+ if(options.blind&&donor)throw Error('Blind orders keep the original inherited stats.');
  if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
  // Copy rather than modifying the preview, keeping all inherited genetics and lineage.
  const child=structuredClone(preview);delete child.previewLabel;
+ if(donor){
+   child.potential=structuredClone(donor.potential);child.personality=structuredClone(donor.personality);
+   for(const k of STATS)child.mutationRates[k]=donor.mutationRates[k];
+   child.mutations=[...(child.mutations||[]).filter(m=>!STATS.includes(m.gene)),...(donor.mutations||[]).filter(m=>STATS.includes(m.gene))];
+   child.perfectLine=inheritPerfectLine(child,a,b,STATS);
+ }
  child.stage='baby';child.stageEnd=0;child.xp=0;child.lastFed=0;
  child.training=Object.fromEntries(STATS.map(k=>[k,0]));
  const egg={id:id(),readyAt:now+EGG_TIME,child};
@@ -436,7 +453,7 @@ export function applyActivity(p,entry,plan,maxLevel=Infinity,crowd=1){
  const base=actionXP(courseDifficulty(plan));
  for(const [k,count] of Object.entries(counts)){
    if(k==='fly'&&!activeTraits(p).includes('flier'))continue;
-   const earned=grantSkillXP(p,k,Math.max(1,Math.round(base*count*(.85+personalityOf(p).trainability*.003))),maxLevel);
+   const earned=grantSkillXP(p,k,Math.max(1,Math.round(base*count*(.85+personalityOf(p).trainability*.003)*(entry.xpMultiplier??1))),maxLevel);
    if(earned>0)skills[k]=earned;
  }
  return {xp,stat:skills[plan.skill]||0,skills};
@@ -472,7 +489,7 @@ export function handoffTime(from,to){
  const s=stats(to),a=stats(from),focus=(a.focus+s.focus)/2,accel=s.acceleration;
  return Math.round(clamp(850-focus*3.3-accel*3.0-(personalityOf(to).confidence-50)*2,180,1100));
 }
-export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseSeed,kind='mixed',fixedOpponents=null){
+export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseSeed,kind='mixed',fixedOpponents=null,tier=null){
  const h=HABITATS[habitat],count=ids.length;
  if(!h||!Object.hasOwn(RACE_FORMATS,count)||new Set(ids).size!==count)throw Error('Choose 1, 2 or 3 different racers.');
  const eligible=raceEligible(d,habitat),players=ids.map(id=>eligible.find(p=>p.id===id));
@@ -492,7 +509,7 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
    advancePet(p,Date.now(),Infinity);return p;
  }));
  const raceLevel=averageLevel(rosters.flatMap((roster,t)=>roster.map((p,i)=>t?level(p):playerLevels[i])));
- const plan=relayPlan(habitat,count,seed,raceLevel,kind);
+ const plan=relayPlan(habitat,count,seed,raceLevel,kind,tier?RACE_TIERS[tier].difficulty:null);
  const teams=rosters.map((roster,t)=>{
    let elapsed=0;const team=RELAY_TEAMS[t],entries=roster.map((p,i)=>{
      const leg=plan.legs[i],lv=t?level(p):playerLevels[i],quality=concentration(p,RELAY_TEAMS.length);
@@ -521,6 +538,7 @@ export function completeRace(state,race){
    if(owned){
      const r=owned.records=recordsOf(owned);r.races++;if(race.outcome==='win')awardRaceWin(r,race,e);else if(race.placement===2)r.seconds++;else if(race.placement===3)r.thirds++;
      r.jumps+=e.timeline.clearedJumps||0;r.stumbles+=e.timeline.failedJumps||0;
+      if(race.tier?.startsWith('circuit')&&race.placement===1){owned.raceQualifications=[...new Set([...(owned.raceQualifications||[]),race.tier.slice(-1)])];}
      const key=e.habitat+':'+e.legDistance+':'+race.kind,old=r.best[key];r.best[key]=Number.isFinite(old)?Math.min(old,e.finishMs):e.finishMs;
    }
  }
@@ -530,6 +548,8 @@ export function completeRace(state,race){
  const key='relay:'+race.kind+':'+race.plan.legs.map(l=>l.habitat).join('-')+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
  state.critters.best[key]=Number.isFinite(old)?Math.min(old,race.playerMs):race.playerMs;
  scoreTournament(state,race);
+ if(race.tier){const bonus=race.tournamentResult?.finished?race.tournamentResult.bonus:0;state.critters.raceLedger.payouts+=race.reward.coins+bonus;state.critters.raceHistory.push({id:race.id,tier:race.tier,placement:race.placement,fee:race.entryFee||0,payout:race.reward.coins+bonus,ids:race.entries.filter(e=>e.team==='you').map(e=>e.p.id),at:Date.now()});state.critters.raceHistory=state.critters.raceHistory.slice(-100);}
+ 
  return true;
 }
 
@@ -614,9 +634,67 @@ function scoreTournament(state,race){
  t.history.push({heat:t.heat+1,kind:race.kind,placement:race.placement,playerMs:race.playerMs});t.heat++;
  if(t.heat===3){
    const place=1+tournamentStandings(t).filter(team=>t.points[team]>t.points.you||(t.points[team]===t.points.you&&t.times[team]<t.times.you)).length;
-   t.finished=true;t.placement=place;t.bonus=[0,30,18,10][place];state.coins+=t.bonus;
-   if(place===1)for(const k of t.roster){const p=state.critters.pets.find(q=>q.id===k);if(p){p.records=recordsOf(p);p.records.championships++;}}
+   t.finished=true;t.placement=place;t.bonus=t.tier?racePayout(t.tier,place,t.stake,t.factor):[0,30,18,10][place];state.coins+=t.bonus;
+   if(place===1)for(const k of t.roster){const p=state.critters.pets.find(q=>q.id===k);if(p){p.records=recordsOf(p);p.records.championships++;if(t.tier)p.championshipTitles=[...new Set([...(p.championshipTitles||[]),t.tier.slice(-1)])];}}
    state.critters.tournamentHistory.push({id:t.id,placement:place,points:t.points.you,bonus:t.bonus});state.critters.tournamentHistory=state.critters.tournamentHistory.slice(-20);
  }
  race.tournamentResult={heat:t.heat,finished:t.finished,placement:t.placement,bonus:t.bonus,points:{...t.points},times:{...t.times}};
+}
+
+export const RACE_TIERS=Object.freeze({
+ practice:{label:'Practice',fee:0,rewards:[0,0,0],xp:.5,difficulty:2},
+ circuit1:{label:'Circuit I',fee:0,rewards:[5,0,0],xp:.75,difficulty:1},
+ circuit2:{label:'Circuit II',fee:5,rewards:[10,3,0],xp:1,difficulty:2},
+ circuit3:{label:'Circuit III',fee:10,rewards:[40,10,0],xp:1.5,difficulty:3},
+ championship1:{label:'Championship I',fee:10,rewards:[80,25,0],xp:1.75,difficulty:1},
+ championship2:{label:'Championship II',fee:25,rewards:[200,60,0],xp:2,difficulty:2},
+ championship3:{label:'Championship III',fee:50,rewards:[400,120,0],xp:2.5,difficulty:3}
+});
+export const STAKES=[1,2,3,5,10];
+export const raceStake=(tier,stake)=>RACE_TIERS[tier]?.fee&&STAKES.includes(+stake)?+stake:1;
+export const raceFee=(tier,stake=1,factor=1)=>RACE_TIERS[tier].fee*raceStake(tier,stake)*factor;
+export const racePayout=(tier,place,stake=1,factor=1)=>(RACE_TIERS[tier].rewards[place-1]||0)*raceStake(tier,stake)*factor;
+export const qualified=(p,tier)=>!tier.startsWith('championship')||p?.raceQualifications?.includes(tier.slice(-1));
+export function raceConfigReady(d,ids,format,tier){
+ if(!RACE_TIERS[tier]||!ids.length||new Set(ids).size!==ids.length)return false;
+ if(!ids.every(id=>raceEligible(d,'meadow').some(p=>p.id===id)))return false;
+ if(format!=='all'&&ids.length!==+format)return false;
+ const racers=ids.map(id=>d.pets.find(p=>p.id===id));
+ return format==='all'?racers.every(p=>qualified(p,tier)):racers.some(p=>qualified(p,tier));
+}
+function randomRaceCourse(tier,rng){
+ const difficulty=RACE_TIERS[tier].difficulty,all=Object.keys(HABITATS);
+ const kind=difficulty===1?'land':difficulty===2?'mixed':rng()<.5?'mixed':rng()<.5?'obstacles':'endurance';
+ const pool=all.filter(k=>kind==='land'?HABITATS[k].domain==='Land':kind==='obstacles'?HABITATS[k].family==='jumper':true);
+ return {habitat:choice(pool,rng),kind,seed:Math.floor(rng()*2**31)};
+}
+function configureTierRace(race,tier,stake,factor=1,fee=0,champ=false){
+ race.tier=tier;race.stake=stake;race.factor=factor;race.entryFee=fee;
+ race.reward.coins=champ?0:racePayout(tier,race.placement,stake,factor);
+ const mult=RACE_TIERS[tier].xp*[1.2,1,.8][race.placement-1];
+ race.reward.xp=Math.round(trainingXP(1)*mult);
+ for(const e of race.entries.filter(e=>e.team==='you')){
+  e.xpMultiplier=mult;
+  const plan=race.plan.legs[e.leg].plan;
+  e.xpReward=weightedActivityXP(trainingXP(1),courseDifficulty(plan),e.level,true)*mult;
+  e.xpReward=Math.max(1,Math.round(e.xpReward));
+ }
+ return race;
+}
+export function makeTierRace(d,ids,tier,maxLevel=Infinity,stake=1,factor=1,rng=Math.random,fee=0){
+ const {habitat,kind,seed}=randomRaceCourse(tier,rng);
+ return configureTierRace(makeRace(d,ids,habitat,rng,maxLevel,seed,kind,null,tier),tier,stake,factor,fee);
+}
+export function startTierTournament(d,ids,tier,stake,factor=1,fee=0,rng=Math.random){
+ const {habitat,kind,seed}=randomRaceCourse(tier,rng);
+ const t=startTournament(d,ids,habitat,kind,seed);Object.assign(t,{tier,stake,factor,entryFee:fee});return t;
+}
+export function tierTournamentHeat(d,maxLevel=Infinity,rng=Math.random){
+ const t=d.tournament;
+ if(!t?.tier)return tournamentHeat(d,maxLevel,rng);
+ const {habitat,kind,seed}=randomRaceCourse(t.tier,rng);
+ const race=makeRace(d,t.roster,habitat,rng,maxLevel,seed,kind,t.opponents,t.tier);
+ if(!t.opponents.length)t.opponents=race.teams.slice(1).map(team=>team.entries.map(e=>structuredClone(e.p)));
+ Object.assign(race,{tournamentId:t.id,heatIndex:t.heat});
+ return configureTierRace(race,t.tier,t.stake,t.factor,t.heat===0?t.entryFee:0,true);
 }

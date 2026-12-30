@@ -328,3 +328,13 @@ body.immersive-race .compact-race .race-actionbar{background:var(--page,#f2f5e9)
 
 .training-round-setting{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 .2rem}
 .training-round-setting button{margin:0}
+
+/* The Gambling Update */
+.race-menu{width:min(95vw,580px);max-height:88dvh;overflow:auto;border:1px solid var(--line);border-radius:1rem;padding:1rem;background:var(--paper,#fffcf5);color:var(--ink);box-shadow:0 20px 60px #183b4040}
+.race-menu::backdrop{background:#142e3877}.race-menu .race-formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.race-menu button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #438674;background:#d9eedc;color:#243a31}
+.race-tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}.race-tier{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:.55rem}.race-tier small{font-size:.72rem;opacity:.8}
+.race-picks{grid-template-columns:repeat(3,minmax(0,1fr));gap:.42rem}.race-pick{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.15rem;min-width:0;padding:.3rem;border:1px solid var(--line);border-radius:.7rem;background:var(--paper);color:var(--ink);overflow:hidden}.race-pick .critter-thumb{width:100%;height:auto}.race-pick strong{font-size:.86rem;max-width:100%;overflow-wrap:anywhere}.race-pick small{font-size:.68rem}.race-pick.selected,.race-menu .race-pick[aria-pressed=true]{border:2px solid var(--slot-color);box-shadow:0 0 10px var(--slot-color),inset 0 0 0 1px var(--slot-color);background:var(--paper)}.race-slot-number{position:absolute;top:.25rem;left:.25rem;background:var(--slot-color);color:white;border-radius:50%;width:1.35rem;height:1.35rem;display:grid;place-items:center;font-weight:700}.race-stakes{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.race-menu .race-start{margin-top:.5rem;width:100%}
+.stat-pool{display:grid;gap:.45rem;margin:.5rem 0;max-height:34vh;overflow:auto}.stat-bundle{display:flex;flex-direction:column;text-align:left;gap:.25rem;border:1px solid var(--line);border-radius:.55rem;padding:.6rem;background:var(--paper);color:var(--ink)}.stat-bundle[aria-pressed=true]{border-color:#347e66;box-shadow:inset 0 0 0 2px #347e66}.stat-bundle small{font-size:.73rem;line-height:1.4}
+.minimap-row{margin:0;display:block}.compact-race .minimap-row .minimap-track{margin:4px 7px;height:5px}.compact-race .minimap-row .minimap-track i{top:2px;width:9px;height:9px}.compact-race .race-minimap{padding-bottom:.15rem}
+body.race-view .compact-race .race-controls{flex-wrap:wrap}

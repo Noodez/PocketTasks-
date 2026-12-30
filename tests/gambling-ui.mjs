@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {freshCreatureSave} from '../critters/save.js';
+import {founder,addPet} from '../critters/model.js';
+globalThis.window={};globalThis.location={hash:'#training'};
+globalThis.confirm=()=>true;
+const listeners={};const canvas={};
+globalThis.document={
+ addEventListener:(name,fn)=>{listeners[name]=fn;},
+ getElementById:id=>id==='race'?canvas:null,
+ querySelector:()=>null,
+ hidden:false
+};
+const {createCritterUI}=await import('../critters/ui.js');
+const state=freshCreatureSave();state.coins=10000;
+const a=addPet(state.critters,founder('runner')),b=addPet(state.critters,founder('jumper'));
+a.stage=b.stage='adult';a.stageEnd=b.stageEnd=0;
+let ui,html='',route='training',sceneOpts,notice='';
+const app={querySelector:()=>null,querySelectorAll:()=>[],scrollTop:0};
+const render=()=>{html=ui.view(route);};
+const open=r=>{route=r;location.hash='#'+r;render();};
+ui=createCritterUI({app,getState:()=>state,save:()=>{},render,open,tell:m=>{notice=m},scene:(_c,_p,opts)=>{sceneOpts=opts;return ()=>{}}});
+const click=(action,dataset={})=>listeners.click({target:{closest:()=>({disabled:false,dataset:{critterAction:action,...dataset}})}});
+const change=(field,value,checked)=>listeners.change({target:{dataset:{critterField:field},value,checked}});
+render();assert.match(html,/race-menu-open/);
+click('race-menu-open');assert.match(html,/id="race-menu"/);
+click('race-tier',{tier:'circuit2'});click('set-stake',{stake:'5'});assert.match(html,/Entry: 25 coins/);
+let coins=state.coins;
+click('race-start');assert.equal(route,'race',notice);assert.equal(state.coins,coins-25);assert.match(html,/race-minimap/);
+click('race-cancel');assert.equal(state.coins,coins);assert.equal(route,'training');
+click('race-menu-open');click('race-tier',{tier:'circuit2'});click('race-start');
+ui.mount('race');assert(sceneOpts?.done);sceneOpts.done();assert.match(html,/Race again/);const first=state.critters.raceSession.id;
+click('race-again');assert.notEqual(state.critters.raceSession.id,first);assert.equal(state.critters.raceSession.stake,1);
+state.critters.raceSession.elapsed=4000;coins=state.coins;click('race-cancel');assert.equal(state.coins,coins);
+click('race-menu-open');click('race-size',{size:'all'});click('race-tier',{tier:'circuit3'});coins=state.coins;click('race-start');assert.equal(state.coins,coins-15);ui.mount('race');sceneOpts.done();assert.match(html,/Next creature/);click('batch-next');ui.mount('race');sceneOpts.done();assert.equal(state.critters.raceBatch.results.length,2);assert(state.critters.raceBatch.finished);
+open('breed');change('preview-mode','on',true);assert.match(html,/Select stats/);
+const pup=state.critters.breedingPreview.previews[0];click('inspect-pup',{source:'preview',id:pup.id});assert.match(html,/Take original stats/);
+click('close-pup');change('select-stats','on',true);click('inspect-pup',{source:'preview',id:pup.id});click('lock-look',{id:pup.id});assert.match(html,/Choose inherited stats/);click('choose-stat',{id:state.critters.breedingPreview.previews[1].id});click('buy-custom',{id:pup.id});assert.equal(state.critters.eggs.length,1,notice);
+console.log('UI race menu, betting, repeat race, countdown refunds, Race All, and two-stage breeding passed.');
