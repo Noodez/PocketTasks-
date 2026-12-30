@@ -500,12 +500,29 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
  const rosters=[players],offsets=playerLevels.map(l=>Math.round((rng()-.5)*Math.min(6,l*.1)));
  for(let t=1;t<RELAY_TEAMS.length;t++)rosters.push(Array.from({length:count},(_,i)=>{
    const terrain=HABITATS[terrains[i]];
-   const fixed=fixedOpponents?.[t-1]?.[i];const p=fixed?structuredClone(fixed):pool.length&&rng()<.35?{...pool.splice(Math.floor(rng()*pool.length),1)[0]}:founder(choice(terrain.types,rng),rng);
+   const fixed=fixedOpponents?.[t-1]?.[i];const p=fixed?structuredClone(fixed):pool.length&&rng()<.35?structuredClone(pool.splice(Math.floor(rng()*pool.length),1)[0]):founder(choice(terrain.types,rng),rng);
    if(used.has(p.name))p.name='Rival '+t+'-'+(i+1);used.add(p.name);
-   // Match each opposing leg to the player's assigned creature without mutating stored NPCs.
-   const target=Math.max(1,playerLevels[i]+(t===1?offsets[i]:-offsets[i]));
+   // A championship field keeps the same level, skill training and genetics in
+   // all three heats. Do not rescale saved rivals again when a heat resumes.
+   if(fixed&&tier)return p;
+   const profile=tier?RACE_TIERS[tier]?.rival:null;
+   const ownLevel=playerLevels[i],variance=t===1?offsets[i]:-offsets[i];
+   const target=profile?rivalLevel(ownLevel,profile,variance):Math.max(1,ownLevel+variance);
    p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.xpCurveVersion=XP_CURVE_VERSION;p.stage='adult';p.stageEnd=0;
-   p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
+   if(profile){
+     // Progression changes actual rival capabilities, rather than multiplying
+     // their race speed. Natural specialties and inherited advantages still matter.
+     p.training=Object.fromEntries(STATS.map(k=>{
+       const trained=Math.max(0,players[i].training?.[k]||0);
+       const floor=(target-1)*profile.floor;
+       const relative=trained*profile.skill*(.95+.10*rng())+profile.offset;
+       return [k,clamp(Math.round(Math.max(floor,relative)),0,Math.min(99,target))];
+     }));
+     p.potential=Object.fromEntries(STATS.map(k=>[k,clamp(Math.round(normalizeGene(p.potential?.[k],p.geneCap)*profile.genes),20,GENE_CAP)]));
+     p.geneCap=GENE_CAP;
+   }else {
+     p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
+   }
    advancePet(p,Date.now(),Infinity);return p;
  }));
  const raceLevel=averageLevel(rosters.flatMap((roster,t)=>roster.map((p,i)=>t?level(p):playerLevels[i])));
@@ -641,14 +658,19 @@ function scoreTournament(state,race){
  race.tournamentResult={heat:t.heat,finished:t.finished,placement:t.placement,bonus:t.bonus,points:{...t.points},times:{...t.times}};
 }
 
+// Opponent progression is independent of terrain difficulty and coin/XP
+// economics. A minimum level and trained-skill offset distinguish tiers even
+// when the player's creature is Lv 1. Each profile targets its assigned leg.
+const rivalProfile=(levelScale,levelOffset,minLevel,skill,offset,floor,genes)=>Object.freeze({levelScale,levelOffset,minLevel,skill,offset,floor,genes});
+const rivalLevel=(own,p,variance)=>Math.max(p.minLevel,Math.round(own*p.levelScale+p.levelOffset)+Math.sign(variance)*Math.min(Math.abs(variance),Math.floor(own*.04)));
 export const RACE_TIERS=Object.freeze({
- practice:{label:'Practice',fee:0,rewards:[0,0,0],xp:.5,difficulty:2},
- circuit1:{label:'Circuit I',fee:0,rewards:[5,0,0],xp:.75,difficulty:1},
- circuit2:{label:'Circuit II',fee:5,rewards:[10,3,0],xp:1,difficulty:2},
- circuit3:{label:'Circuit III',fee:10,rewards:[40,10,0],xp:1.5,difficulty:3},
- championship1:{label:'Championship I',fee:10,rewards:[80,25,0],xp:1.75,difficulty:1},
- championship2:{label:'Championship II',fee:25,rewards:[200,60,0],xp:2,difficulty:2},
- championship3:{label:'Championship III',fee:50,rewards:[400,120,0],xp:2.5,difficulty:3}
+ practice:{label:'Practice',fee:0,rewards:[0,0,0],xp:.5,difficulty:2,rival:rivalProfile(.70,-1,1,.40,0,.05,.76)},
+ circuit1:{label:'Circuit I',fee:0,rewards:[5,0,0],xp:.75,difficulty:1,rival:rivalProfile(.80,-1,1,.65,0,.12,.84)},
+ circuit2:{label:'Circuit II',fee:5,rewards:[10,3,0],xp:1,difficulty:2,rival:rivalProfile(1,0,2,1,1,.25,1)},
+ circuit3:{label:'Circuit III',fee:10,rewards:[40,10,0],xp:1.5,difficulty:3,rival:rivalProfile(1.20,2,3,1.25,2,.38,1.12)},
+ championship1:{label:'Championship I',fee:10,rewards:[80,25,0],xp:1.75,difficulty:1,rival:rivalProfile(.95,1,2,.95,1,.27,.98)},
+ championship2:{label:'Championship II',fee:25,rewards:[200,60,0],xp:2,difficulty:2,rival:rivalProfile(1.15,2,3,1.20,2,.40,1.10)},
+ championship3:{label:'Championship III',fee:50,rewards:[400,120,0],xp:2.5,difficulty:3,rival:rivalProfile(1.35,3,4,1.40,3,.55,1.20)}
 });
 export const STAKES=[1,2,3,5,10];
 export const raceStake=(tier,stake)=>RACE_TIERS[tier]?.fee&&STAKES.includes(+stake)?+stake:1;
