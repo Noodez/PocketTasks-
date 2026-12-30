@@ -1,7 +1,7 @@
-import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023022';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023022';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty} from './racing2.js?v=023022';
-export {GENE_CAP,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023023';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023023';
+export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
 export const skillLevel=(p,k)=>Math.min(100,1+Math.max(0,Math.floor(p.training?.[k]||0)));
@@ -24,7 +24,7 @@ export const skillGainForLevel=lv=>lv>=100?0:skillXPForLevel(lv)/skillXPRequired
 export const skillXPProgress=(p,k)=>skillLevel(p,k)>=100?0:Math.max(0,Math.min(skillXPRequired(skillLevel(p,k))-1,Math.round(((p.training?.[k]||0)%1)*skillXPRequired(skillLevel(p,k)))));
 export const skillProgress=(p,k)=>skillLevel(p,k)>=100?100:Math.max(0,Math.min(99,Math.floor(((p.training?.[k]||0)%1)*100+1e-8)));
 const roundSkill=x=>Math.round(x*1e9)/1e9;
-export const UPDATE='Racing 2.0', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
+export const UPDATE='Relays & Races', SCHEMA=1, STORE='pocket-stable-creatures-v1', HOUR=3600000;
 export const TRAITS=['runner','jumper','climber','flier','swimmer'];
 export const TYPES={
  runner:{label:'Runner',hue:0,color:'#ce605b',part:'Long, slender running legs',benefit:'Speed & acceleration',drawback:'Less climbing grip'},
@@ -64,7 +64,47 @@ export function randomCoat(traits,rng=Math.random){
  const base=traitHue(traits),range=traits.length===1?22:28;
  return {hue:(base+random(-range,range,rng)+360)%360,saturation:random(.36,.78,rng),shade:random(-.18,.18,rng),marking:rng()<.20?'plain':choice(MARKINGS.slice(1),rng)};
 }
-export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null}}
+export const GEAR={
+ shoes:{name:'Trail boots',price:22,stat:'speed',bonus:5},
+ springs:{name:'Jump wraps',price:24,stat:'jump',bonus:7},
+ harness:{name:'Endurance harness',price:25,stat:'endurance',bonus:7},
+ band:{name:'Focus band',price:20,stat:'focus',bonus:6},
+ fins:{name:'Swim fins',price:24,stat:'swim',bonus:7},
+ feather:{name:'Flight harness',price:26,stat:'fly',bonus:6}
+};
+const personalityKeys=['temperament','confidence','trainability'];
+export const personalityOf=p=>Object.fromEntries(personalityKeys.map(k=>[k,Math.round(num(p?.personality?.[k],50,0,100))]));
+export function personalityLabels(p){
+ const {temperament,confidence,trainability}=personalityOf(p);
+ return [temperament>65?'Calm':temperament<35?'Spirited':'Even-tempered',confidence>65?'Bold':confidence<35?'Cautious':'Steady',trainability>65?'Quick learner':trainability<35?'Independent':'Adaptable'];
+}
+const recordKeys=['races','wins','seconds','thirds','rounds','jumps','stumbles','championships','wildCaught'];
+export const recordsOf=p=>({...Object.fromEntries(recordKeys.map(k=>[k,Math.floor(num(p?.records?.[k],0,0,1e9))])),best:p?.records?.best&&typeof p.records.best==='object'?Object.fromEntries(Object.entries(p.records.best).filter(([k,v])=>Number.isFinite(v)&&v>=0).slice(0,120)):{}});
+export function achievements(p){
+ const r=recordsOf(p),out=[];
+ if(r.races>=1)out.push('First race');if(r.wins>=1)out.push('Blue ribbon');if(r.wins>=10)out.push('Track veteran');
+ if(r.rounds>=10)out.push('Dedicated trainee');if(r.jumps>=25)out.push('Skyward paws');
+ if(r.championships>=1)out.push('Relay champion');if(r.wildCaught)out.push('Wild spirit');
+ if(p.coatRarity&&p.coatRarity!=='natural')out.push('Rare coat');
+ if(STATS.some(k=>skillLevel(p,k)>=50))out.push('Skill master');if(level(p)>=100)out.push('Ascended legend');
+ return out;
+}
+export function gearEligible(p,key){return Object.hasOwn(GEAR,key)&&(key!=='feather'||activeTraits(p).includes('flier'));}
+export function equipGear(state,p,key){
+ if(!p||!state.critters.pets.includes(p))throw Error('Choose an owned creature.');
+ if(key==='none'){p.gear=null;return 0;}
+ if(!gearEligible(p,key))throw Error('This gear requires functional wings.');
+ p.gearOwned=[...new Set((p.gearOwned||[]).filter(k=>Object.hasOwn(GEAR,k)))];
+ let cost=0;if(!p.gearOwned.includes(key)){
+   cost=GEAR[key].price;if(state.coins<cost)throw Error('Not enough coins.');
+   state.coins-=cost;p.gearOwned.push(key);
+ }
+ p.gear=key;return cost;
+}
+export const trainingPreferences=(d,key)=>{const q=d.trainingPrefs?.[key];return {skill:STATS.includes(q?.skill)?q.skill:'speed',auto:q?.auto!==false,stopAtCap:q?.stopAtCap!==false};};
+export function saveTrainingPreferences(d,key,prefs){if(key!=='all'&&!d.pets.some(p=>p.id===key))return;d.trainingPrefs??={};d.trainingPrefs[key]=trainingPreferences({trainingPrefs:{[key]:prefs}},key);}
+const expeditionData=()=>({visits:{},catches:{},habitat:null,encounters:[],deep:false});
+export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null,trainingPrefs:{},exploration:expeditionData(),tournament:null,tournamentHistory:[]}}
 // Convert old XP units once per creature, preserving the old level and its
 // progress. An exact old ceiling remains an exact ceiling in the new units.
 function normalizeCreatureXP(p){
@@ -76,7 +116,7 @@ function normalizeCreatureXP(p){
 }
 function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
- return {...p,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:normalizeCreatureXP(p),xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',geneCap:GENE_CAP,anatomy:normalizeAnatomy(p),homelands:homesFor(p),potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k],p.geneCap??PREVIOUS_GENE_CAP)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,99)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
+ return {...p,personality:personalityOf(p),gearOwned:Array.isArray(p.gearOwned)?[...new Set(p.gearOwned.filter(k=>Object.hasOwn(GEAR,k)))]:[],gear:gearEligible(p,p.gear)&&Array.isArray(p.gearOwned)&&p.gearOwned.includes(p.gear)?p.gear:null,records:recordsOf(p),lastTraining:p.lastTraining&&typeof p.lastTraining==='object'?p.lastTraining:null,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),xp:normalizeCreatureXP(p),xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',geneCap:GENE_CAP,anatomy:normalizeAnatomy(p),homelands:homesFor(p),potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k],p.geneCap??PREVIOUS_GENE_CAP)])),training:Object.fromEntries(STATS.map(k=>[k,num(p.training?.[k],0,0,99)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
 }
 export function normalizeData(raw,now=Date.now(),maxLevel=1){
  const d=defaultCritterData();if(!raw)return d;
@@ -93,9 +133,18 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
  d.npcPool=(Array.isArray(raw.npcPool)?raw.npcPool:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(-64);
  if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(1,Math.floor(raw.breeder.buybackPrice)):1};
+ d.trainingPrefs=Object.fromEntries(['all',...d.pets.map(p=>p.id)].filter(key=>raw.trainingPrefs?.[key]).map(key=>[key,trainingPreferences(raw,key)]));
+ const x=raw.exploration;if(x&&typeof x==='object'){
+   d.exploration={visits:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.visits?.[k],0,0,1e9))])),catches:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.catches?.[k],0,0,1e9))])),habitat:Object.hasOwn(HABITATS,x.habitat)?x.habitat:null,encounters:(Array.isArray(x.encounters)?x.encounters:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(0,3),deep:!!x.deep};
+ }
+ const tournament=raw.tournament;
+ if(tournament&&typeof tournament.id==='string'&&Array.isArray(tournament.roster)&&tournament.roster.length>=1&&tournament.roster.length<=3&&tournament.roster.every(k=>d.pets.some(p=>p.id===k))&&Object.hasOwn(HABITATS,tournament.habitat)){
+   d.tournament={id:tournament.id,roster:[...tournament.roster],habitat:tournament.habitat,kind:Object.hasOwn(COURSE_TYPES,tournament.kind)?tournament.kind:'mixed',seed:Math.floor(num(tournament.seed,0,0,2**31)),heat:Math.floor(num(tournament.heat,0,0,3)),points:Object.fromEntries(RELAY_TEAMS.map(t=>[t,num(tournament.points?.[t],0,0,15)])),times:Object.fromEntries(RELAY_TEAMS.map(t=>[t,num(tournament.times?.[t],0,0,1e10)])),opponents:Array.isArray(tournament.opponents)?tournament.opponents.slice(0,2).map(team=>(Array.isArray(team)?team:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(0,3)):[],finished:!!tournament.finished,placement:Math.floor(num(tournament.placement,0,0,3)),bonus:Math.floor(num(tournament.bonus,0,0,1000)),history:Array.isArray(tournament.history)?tournament.history.slice(0,3):[]};
+ }
+ d.tournamentHistory=Array.isArray(raw.tournamentHistory)?raw.tournamentHistory.slice(-20):[];
  advance(d,now,maxLevel);return d;
 }
-export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[]}}
+export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,xp:0,xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[],personality:Object.fromEntries(personalityKeys.map(k=>[k,Math.round(random(20,80,rng))])),gearOwned:[],gear:null,records:recordsOf(null),lastTraining:null}}
 // A wild encounter can produce a wider spectrum than the founder palettes.
 export function wildFounder(type,rng=Math.random){
  const p=founder(type,rng),roll=rng();
@@ -134,6 +183,7 @@ export function childOf(a,b,rng=Math.random,{mutate=true}={}){
  else{before=p.potential[k];after=p.potential[k]=clamp(before+(rng()<.5?-3:3),20,GENE_CAP);if(before===after)continue;}
  p.mutations.push({gene:k,before,after,rate});
  }
+ p.personality=Object.fromEntries(personalityKeys.map(k=>[k,Math.round(clamp(random(Math.min(personalityOf(a)[k],personalityOf(b)[k])-8,Math.max(personalityOf(a)[k],personalityOf(b)[k])+8,rng),0,100))]));
  p.anatomy=childAnatomy(a,b,p.traits,rng);p.homelands=childHomes(a,b,rng);p.perfectLine=inheritPerfectLine(p,a,b,STATS);
  return p;
 }
@@ -160,7 +210,6 @@ export function advance(d,now=Date.now(),maxLevel=Infinity){
 export function breedEgg(d,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity){
  advance(d,now,maxLevel);
  if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
- if(a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(x=>b.parents.includes(x)))throw Error('Choose unrelated creatures.');
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
  const egg={id:id(),readyAt:now+EGG_TIME,child:childOf(a,b,rng)};d.eggs.push(egg);return egg;
 }
@@ -183,12 +232,12 @@ export function purchaseEgg(state,a,b,now=Date.now(),rng=Math.random,maxLevel=In
  const egg=breedEgg(d,a,b,now,rng,maxLevel);state.coins-=price;return egg;
 }
 export function previewOffspring(a,b,count,rng=Math.random){
- if(!a||!b||a.id===b.id||![1,5,10].includes(count))throw Error('Choose two different parents and a preview size.');
+ if(![1,5,10].includes(count))throw Error('Choose a preview size.');
+ validPair(a,b);
  return Array.from({length:count},()=>childOf(a,b,rng));
 }
 function validPair(a,b){
  if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
- if(a.parents.includes(b.id)||b.parents.includes(a.id)||a.parents.some(x=>b.parents.includes(x)))throw Error('Choose unrelated creatures.');
 }
 // A custom order purchases one existing preview roll, not another roll.
 export function buyCustomPup(state,a,b,preview,now=Date.now()){
@@ -256,6 +305,9 @@ export function hatch(d,eggId,now=Date.now()){
  const e=d.eggs.find(x=>x.id===eggId);if(!e||e.readyAt>now)throw Error('This egg is still incubating.');
  d.eggs=d.eggs.filter(x=>x.id!==eggId);e.child.stage='baby';e.child.stageEnd=now+DURATIONS.baby;return addPet(d,e.child);
 }
+export function hatchAll(d,now=Date.now()){
+ const ready=d.eggs.filter(e=>e.readyAt<=now).map(e=>e.id);return ready.map(eggId=>hatch(d,eggId,now));
+}
 export function feed(d,p,now=Date.now(),maxLevel=Infinity){
  advance(d,now,maxLevel);if(p.lastFed&&now-p.lastFed<2*HOUR)throw Error('This creature is still full.');
  p.lastFed=now;const earned=grantXP(p,5,maxLevel);if(p.stage==='baby')p.stageEnd=Math.max(now,p.stageEnd-HOUR);advance(d,now,maxLevel);return earned;
@@ -271,6 +323,7 @@ export function stats(p){
  if(has('flier')&&has('swimmer')&&!has('runner')){s.speed-=12;s.acceleration-=8}
  if(a.back==='downforce')s.acceleration+=4*boost;
  if(a.back==='fins')s.swim+=4*boost;
+ const g=GEAR[p.gear];if(g&&gearEligible(p,p.gear)&&Array.isArray(p.gearOwned)&&p.gearOwned.includes(p.gear))s[g.stat]+=g.bonus;
  const grow=p.stage==='baby'?.38:1;
  return Object.fromEntries(STATS.map(k=>[k,Math.max(0,Math.round(s[k]*grow))]));
 }
@@ -317,15 +370,14 @@ export function applyActivity(p,entry,plan,maxLevel=Infinity,crowd=1){
  const base=actionXP(courseDifficulty(plan));
  for(const [k,count] of Object.entries(counts)){
    if(k==='fly'&&!activeTraits(p).includes('flier'))continue;
-   const earned=grantSkillXP(p,k,Math.max(1,Math.round(base*count)),maxLevel);
+   const earned=grantSkillXP(p,k,Math.max(1,Math.round(base*count*(.85+personalityOf(p).trainability*.003))),maxLevel);
    if(earned>0)skills[k]=earned;
  }
  return {xp,stat:skills[plan.skill]||0,skills};
 }
 export function formatTime(ms){if(ms<=0)return 'Ready';const n=Math.max(1,Math.ceil(ms/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return h?h+'h '+m+'m':m?m+'m '+s+'s':s+'s'}
 
-// Every entrant runs the same course. Teams finish on their mean member time,
-// not on their single fastest runner, so every selected creature matters.
+// Three teams run identical courses. Relay members run only their assigned leg.
 export const RACE_FORMATS={1:'Solo',2:'Duo',3:'Trio'};
 export function raceEligible(d,habitat){
  const h=HABITATS[habitat];if(!h)return [];
@@ -334,7 +386,7 @@ export function raceEligible(d,habitat){
 // Focus is inherited and trainable. More nearby competitors cost concentration;
 // better focus resists that cost without ever granting a crowd bonus.
 export function concentration(p,crowd=1){
- return clamp(1-Math.max(0,crowd-1)*(.10-clamp(stats(p).focus,0,150)*.0005),.55,1);
+ return clamp(1-Math.max(0,crowd-1)*(.10-clamp(stats(p).focus,0,150)*.0005-(personalityOf(p).temperament-50)*.00035),.55,1);
 }
 export function racePace(p,habitat,crowd=1){
  const s=stats(p),h=HABITATS[habitat];if(!h)throw Error('Choose a race terrain.');
@@ -349,33 +401,48 @@ export function weightedActivityXP(base,courseLevel,creatureLevel,training=false
  const scale=actionXP(difficulty)/actionXP(1),relative=clamp(Math.sqrt((difficulty+4)/(own+4)),.45,1.8);
  return Math.max(1,Math.round(base*scale*relative));
 }
-export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity){
+export const HANDOFF_MS=450;
+export function handoffTime(from,to){
+ const s=stats(to),a=stats(from),focus=(a.focus+s.focus)/2,accel=s.acceleration;
+ return Math.round(clamp(850-focus*3.3-accel*3.0-(personalityOf(to).confidence-50)*2,180,1100));
+}
+export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseSeed,kind='mixed',fixedOpponents=null){
  const h=HABITATS[habitat],count=ids.length;
  if(!h||!Object.hasOwn(RACE_FORMATS,count)||new Set(ids).size!==count)throw Error('Choose 1, 2 or 3 different racers.');
  const eligible=raceEligible(d,habitat),players=ids.map(id=>eligible.find(p=>p.id===id));
  if(players.some(p=>!p))throw Error('Select adult creatures from your party.');
+ const seed=courseSeed??Math.floor(rng()*2**31),terrains=relayTerrains(habitat,count,seed,kind);
  const used=new Set(players.map(p=>p.name)),pool=[...(d.npcPool||[])];
  const playerLevels=players.map(p=>level(p,maxLevel));
- const rivals=Array.from({length:count},(_,i)=>{
- const p=pool.length&&rng()<.35?{...pool.splice(Math.floor(rng()*pool.length),1)[0]}:founder(choice(h.types,rng),rng);
- if(used.has(p.name))p.name='Rival '+(i+1);used.add(p.name);
- // Create a race-local rival snapshot; never mutate an NPC's stored genetics or level.
- const target=Math.max(1,playerLevels[i]+Math.round((rng()-.5)*Math.min(6,playerLevels[i]*.1)));
- p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.xpCurveVersion=XP_CURVE_VERSION;p.stage='adult';p.stageEnd=0;
- p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
- advancePet(p,Date.now(),Infinity);return p;
+ const rosters=[players],offsets=playerLevels.map(l=>Math.round((rng()-.5)*Math.min(6,l*.1)));
+ for(let t=1;t<RELAY_TEAMS.length;t++)rosters.push(Array.from({length:count},(_,i)=>{
+   const terrain=HABITATS[terrains[i]];
+   const fixed=fixedOpponents?.[t-1]?.[i];const p=fixed?structuredClone(fixed):pool.length&&rng()<.35?{...pool.splice(Math.floor(rng()*pool.length),1)[0]}:founder(choice(terrain.types,rng),rng);
+   if(used.has(p.name))p.name='Rival '+t+'-'+(i+1);used.add(p.name);
+   // Match each opposing leg to the player's assigned creature without mutating stored NPCs.
+   const target=Math.max(1,playerLevels[i]+(t===1?offsets[i]:-offsets[i]));
+   p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.xpCurveVersion=XP_CURVE_VERSION;p.stage='adult';p.stageEnd=0;
+   p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
+   advancePet(p,Date.now(),Infinity);return p;
+ }));
+ const raceLevel=averageLevel(rosters.flatMap((roster,t)=>roster.map((p,i)=>t?level(p):playerLevels[i])));
+ const plan=relayPlan(habitat,count,seed,raceLevel,kind);
+ const teams=rosters.map((roster,t)=>{
+   let elapsed=0;const team=RELAY_TEAMS[t],entries=roster.map((p,i)=>{
+     const leg=plan.legs[i],lv=t?level(p):playerLevels[i],quality=concentration(p,RELAY_TEAMS.length);
+     const timeline=buildTimeline(p,stats(p),leg.plan,quality,t,undefined,lv);
+     const finishMs=Math.round(timeline.duration),handoffMs=i?handoffTime(roster[i-1],p):0,startMs=elapsed+handoffMs,endMs=startMs+finishMs;
+     elapsed=endMs;
+     return {p,team,level:lv,leg:i,legFrom:leg.from,legDistance:leg.plan.distance,habitat:leg.habitat,concentration:quality,timeline,finishMs,handoffMs,startMs,endMs};
+   });
+   return {id:team,entries,finishMs:elapsed};
  });
- const rivalLevels=rivals.map(p=>level(p)),raceLevel=averageLevel([...playerLevels,...rivalLevels]);
- const plan=coursePlan(habitat,{rng,raceLevel});
- const entries=[...players.map((p,i)=>({p,team:'you',level:playerLevels[i]})),...rivals.map((p,i)=>({p,team:'rival',level:rivalLevels[i]}))].map((e,i)=>{
-   const quality=concentration(e.p,count*2),timeline=buildTimeline(e.p,stats(e.p),plan,quality,i,undefined,e.level);
-   return {...e,concentration:quality,timeline,finishMs:Math.round(timeline.duration)};
- });
- const playerMs=raceMean(entries.filter(e=>e.team==='you')),rivalMs=raceMean(entries.filter(e=>e.team==='rival'));
+ const entries=teams.flatMap(t=>t.entries),playerMs=teams[0].finishMs,rivalMs=Math.min(...teams.slice(1).map(t=>t.finishMs));
  const outcome=Math.abs(playerMs-rivalMs)<1?'draw':playerMs<rivalMs?'win':'loss';
- const reward={xp:outcome==='win'?30:outcome==='draw'?20:15,keeperXP:KEEPER_RACE_XP[outcome],coins:(outcome==='win'?8:outcome==='draw'?5:3)+(count-1)*(outcome==='win'?4:2)};
+ const placement=1+teams.slice(1).filter(t=>t.finishMs<playerMs).length;
+ const reward={xp:outcome==='draw'?20:[0,30,20,15][placement],keeperXP:KEEPER_RACE_XP[outcome],coins:(outcome==='draw'?5:[0,8,5,3][placement])+(count-1)*(placement===1&&outcome!=='draw'?4:2)};
  for(const e of entries)if(e.team==='you')e.xpReward=weightedActivityXP(reward.xp,raceLevel,e.level);
- return {id:id(),size:count,habitat,plan,level:raceLevel,entries,playerMs,rivalMs,outcome,reward,finished:false,duration:Math.max(...entries.map(e=>e.finishMs)),playback:1,elapsed:0};
+ return {id:id(),size:count,habitat:plan.habitat,kind,plan,level:raceLevel,entries,teams,playerMs,rivalMs,placement,outcome,reward,finished:false,duration:Math.max(...teams.map(t=>t.finishMs)),playback:1,elapsed:0};
 }
 export function completeRace(state,race){
  if(!race||race.finished)return false;
@@ -384,13 +451,19 @@ export function completeRace(state,race){
  race.keeper=recordKeeperRace(state,race.outcome);
  for(const e of race.entries)if(e.team==='you'){
    const owned=state.critters.pets.find(p=>p.id===e.p.id);
-   e.earned=applyActivity(owned,e,race.plan,keeperCap(state),race.entries.length);
+   e.earned=applyActivity(owned,e,race.plan.legs?.[e.leg]?.plan||race.plan,keeperCap(state),race.teams?.length||race.entries.length);
+   if(owned){
+     const r=owned.records=recordsOf(owned);r.races++;if(race.outcome==='win')r.wins++;else if(race.placement===2)r.seconds++;else if(race.placement===3)r.thirds++;
+     r.jumps+=e.timeline.clearedJumps||0;r.stumbles+=e.timeline.failedJumps||0;
+     const key=e.habitat+':'+e.legDistance+':'+race.kind,old=r.best[key];r.best[key]=Number.isFinite(old)?Math.min(old,e.finishMs):e.finishMs;
+   }
  }
  if(race.keeper.leveled)advance(state.critters,Date.now(),race.keeper.level);
  state.coins+=race.reward.coins;
  if(race.outcome==='win')state.critters.raceWins++;
- const key=race.habitat+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
+ const key='relay:'+race.kind+':'+race.plan.legs.map(l=>l.habitat).join('-')+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
  state.critters.best[key]=Number.isFinite(old)?Math.min(old,race.playerMs):race.playerMs;
+ scoreTournament(state,race);
  return true;
 }
 
@@ -417,8 +490,56 @@ export function completeTraining(state,session){
  for(const e of session.entries){
    const p=state.critters.pets.find(p=>p.id===e.p.id);
    e.earned=applyActivity(p,e,session.plan,keeperCap(state),session.entries.length);
+   if(p){const r=p.records=recordsOf(p);r.rounds++;r.jumps+=e.timeline.clearedJumps||0;r.stumbles+=e.timeline.failedJumps||0;p.lastTraining={...e.earned,skill:session.skill,round:session.round};}
  }
  if(session.keeper.leveled)advance(state.critters,Date.now(),session.keeper.level);
  return true;
 }
 
+
+export function exploreHabitat(state,habitat,deep=false,rng=Math.random){
+ const d=state.critters,h=HABITATS[habitat];if(!h)throw Error('Choose a habitat.');
+ const x=d.exploration??=expeditionData(),visits=x.visits[habitat]||0;
+ if(deep){if(visits<3)throw Error('Visit this habitat three times to unlock a deep search.');if(state.treats<2)throw Error('You need two treats to search deeper.');state.treats-=2;}
+ x.visits[habitat]=visits+1;x.habitat=habitat;x.deep=deep;
+ const count=deep?3:rng()<.5?1:2;
+ x.encounters=Array.from({length:count},()=>{
+   const type=choice(h.types,rng);let p=wildFounder(type,rng);
+   if(deep)for(let i=0;i<2&&p.coatRarity==='natural';i++){const trial=wildFounder(type,rng);if(trial.coatRarity!=='natural')p=trial;}
+   p.homelands=[habitat];return p;
+ });return x.encounters;
+}
+export function catchEncounter(state,creatureId){
+ const d=state.critters,x=d.exploration,p=x?.encounters.find(q=>q.id===creatureId);
+ if(!p||x.habitat!==d.habitat)throw Error('This encounter has ended. Explore again.');
+ if(state.treats<1)throw Error('You need a treat.');
+ state.treats--;x.encounters=x.encounters.filter(q=>q.id!==p.id);x.catches[d.habitat]=(x.catches[d.habitat]||0)+1;
+ p.records=recordsOf(p);p.records.wildCaught=1;d.adopted=true;return addPet(d,p);
+}
+export function startTournament(d,ids,habitat,kind='mixed',seed=Math.floor(Math.random()*2**31)){
+ if(d.tournament&&!d.tournament.finished)throw Error('Finish or abandon your current championship first.');
+ if(!Object.hasOwn(HABITATS,habitat)||ids.length<1||ids.length>3||new Set(ids).size!==ids.length||!ids.every(k=>raceEligible(d,habitat).some(p=>p.id===k)))throw Error('Choose an eligible team first.');
+ d.tournament={id:id(),roster:[...ids],habitat,kind:Object.hasOwn(COURSE_TYPES,kind)?kind:'mixed',seed,heat:0,points:Object.fromEntries(RELAY_TEAMS.map(t=>[t,0])),times:Object.fromEntries(RELAY_TEAMS.map(t=>[t,0])),opponents:[],history:[],finished:false,placement:0,bonus:0};
+ return d.tournament;
+}
+export function tournamentHeat(d,maxLevel=Infinity,rng=Math.random){
+ const t=d.tournament;if(!t||t.finished||t.heat>=3)throw Error('No championship heat is pending.');
+ const kind=[t.kind,'obstacles','endurance'][t.heat],habitat=t.heat===1?'highlands':t.habitat;
+ const race=makeRace(d,t.roster,habitat,rng,maxLevel,(t.seed+t.heat*104729)%2**31,kind,t.opponents);
+ if(!t.opponents.length)t.opponents=race.teams.slice(1).map(team=>team.entries.map(e=>structuredClone(e.p)));
+ race.tournamentId=t.id;race.heatIndex=t.heat;return race;
+}
+export function tournamentStandings(t){return [...RELAY_TEAMS].sort((a,b)=>t.points[b]-t.points[a]||t.times[a]-t.times[b]);}
+function scoreTournament(state,race){
+ const t=state.critters.tournament;
+ if(!t||t.finished||race.tournamentId!==t.id||race.heatIndex!==t.heat)return;
+ for(const team of race.teams){const place=1+race.teams.filter(q=>q.finishMs<team.finishMs).length;t.points[team.id]+=[0,5,3,1][place];t.times[team.id]+=team.finishMs;}
+ t.history.push({heat:t.heat+1,kind:race.kind,placement:race.placement,playerMs:race.playerMs});t.heat++;
+ if(t.heat===3){
+   const place=1+tournamentStandings(t).filter(team=>t.points[team]>t.points.you||(t.points[team]===t.points.you&&t.times[team]<t.times.you)).length;
+   t.finished=true;t.placement=place;t.bonus=[0,30,18,10][place];state.coins+=t.bonus;
+   if(place===1)for(const k of t.roster){const p=state.critters.pets.find(q=>q.id===k);if(p){p.records=recordsOf(p);p.records.championships++;}}
+   state.critters.tournamentHistory.push({id:t.id,placement:place,points:t.points.you,bonus:t.bonus});state.critters.tournamentHistory=state.critters.tournamentHistory.slice(-20);
+ }
+ race.tournamentResult={heat:t.heat,finished:t.finished,placement:t.placement,bonus:t.bonus,points:{...t.points},times:{...t.times}};
+}
