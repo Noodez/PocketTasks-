@@ -1,6 +1,6 @@
 import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
 import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023025';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023030';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023034';
 export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);

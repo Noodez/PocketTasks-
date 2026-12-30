@@ -1,6 +1,6 @@
 import './rig.js?v=023025';
 import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023025';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty} from './racing2.js?v=023030';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty,racePlaybackRate} from './racing2.js?v=023034';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -239,7 +239,7 @@ export function mountScene(canvas,pets,opts={}){
  if(stopped)return;if(!opts.finished)handle=requestAnimationFrame(tick);if(!t0){t0=now;last=now}const dt=Math.min(now-last,100);last=now;
  if(document.hidden&&!opts.finished)return;
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!opts.finished&&(motion||race)){if(!opts.session?.paused)elapsed+=dt*(opts.session?.playback||1);if(opts.session)opts.session.elapsed=elapsed;}
+ if(!opts.finished&&(motion||race)){if(!opts.session?.paused)elapsed+=dt*racePlaybackRate(opts.session);if(opts.session)opts.session.elapsed=elapsed;}
  const layout=race?raceViewport(w,h,canvas.clientWidth,canvas.clientHeight):null;
  if(layout&&canvas.height!==layout.height)canvas.height=layout.height;
  ctx.clearRect(0,0,canvas.width,canvas.height);

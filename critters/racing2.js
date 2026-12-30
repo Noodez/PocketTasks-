@@ -1,5 +1,9 @@
 import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023025';
 export const SECTION=320;
+// Keep the saved toggle binary (normal/fast), while determining the actual
+// fast-forward multiplier from the course length; never change simulation XP.
+export const racePlaybackRate=session=>session?.playback===2?2+Math.floor(Math.max(0,Number.isFinite(session.plan?.sections)?session.plan.sections:0)/5):1;
+
 const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style,groundedByWind:family==='climber'});
 export const TERRAINS={
  meadow:mk('Meadow','Land','speed','runner',['runner','jumper','climber'],'meadow'),

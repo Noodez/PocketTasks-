@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
 import {founder,addPet} from '../critters/model.js';
+import {racePlaybackRate} from '../critters/racing2.js';
 globalThis.window={};globalThis.location={hash:'#training'};
 globalThis.confirm=()=>true;
 const listeners={};const canvas={};
@@ -25,7 +26,7 @@ render();assert.match(html,/race-menu-open/);
 click('race-menu-open');assert.match(html,/id="race-menu"/);assert.match(html,/Wallet: 10000 coins/);
 click('race-tier',{tier:'circuit2'});click('set-stake',{stake:'5'});assert.match(html,/Entry: 25 coins/);
 let coins=state.coins;
-click('race-start');assert.equal(route,'race',notice);assert.equal(state.coins,coins-25);assert.match(html,/race-minimap/);assert.match(html,/--lane-color:hsl/);assert.match(html,/Wallet: 9975 coins/);assert.match(html,/Next entry: <strong>5 coins/);click('race-playback');assert.equal(state.critters.raceSettings.playback,2);assert.equal(state.critters.raceSession.playback,2);
+click('race-start');assert.equal(route,'race',notice);assert.equal(state.coins,coins-25);assert.match(html,/race-minimap/);assert.match(html,/--lane-color:hsl/);assert.match(html,/Wallet: 9975 coins/);assert.match(html,/Next entry: <strong>5 coins/);click('race-playback');assert.equal(state.critters.raceSettings.playback,2);assert.equal(state.critters.raceSession.playback,2);render();assert(html.includes(racePlaybackRate(state.critters.raceSession)+'× speed'));
 click('race-cancel');assert.equal(state.coins,coins);assert.equal(route,'training');
 click('race-menu-open');click('race-tier',{tier:'circuit2'});click('race-start');assert.equal(state.critters.raceSession.playback,2);
 ui.mount('race');assert(sceneOpts?.done);sceneOpts.done();assert.match(html,/Race again/);assert.match(html,/Net: /);assert.match(html,/Wallet: /);click('full-stats');assert.equal((html.match(/class="trainee-stats"/g)||[]).length,1);assert(!html.split('Rival team 1</h3>')[1].includes('trainee-stats'));const first=state.critters.raceSession.id;
@@ -48,3 +49,7 @@ coins=state.coins;click('buy-boost',{item:'crystal'});assert.equal(state.coins,c
 const end=a.stageEnd;click('use-growth-boost',{item:'crystal',id:a.id});assert.equal(a.stageEnd,end-6*3600000);assert.equal(a.stage,'baby');
 click('buy-boost',{item:'sunstone'});click('use-growth-boost',{item:'sunstone',id:a.id});assert.equal(a.stage,'adult');assert(!html.includes('Grow faster'));assert.match(html,/Move to party/);click('party',{id:a.id});assert(state.critters.party.includes(a.id));open('hatchery');assert.match(html,/Nursery · 0 growing/);
 console.log('Baby care growth boosts, full snack meter, purchases, and instant maturation passed.');
+
+for(const [sections,rate] of [[0,2],[1,2],[4,2],[5,3],[9,3],[10,4],[14,4],[15,5],[50,12]]){assert.equal(racePlaybackRate({playback:2,plan:{sections}}),rate);assert.equal(racePlaybackRate({playback:1,plan:{sections}}),1);}
+assert.equal(racePlaybackRate(),1);
+console.log('Course-length playback multiplier boundaries and normal-speed toggle passed.');
