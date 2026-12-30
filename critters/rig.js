@@ -37,11 +37,29 @@
     };
   }
   function createRig(images,meta,canvasFactory) {
-    const cache=new Map();let activeMarking="plain",activeShade=0,activeSat=.52,activeRump="standard";
+    const cache=new Map();let wingLengths=null;
+    // A feather fan grows outward from its shoulder attachment. Measure the
+    // actual painted silhouette, so tips follow the outer feather ends rather
+    // than a straight horizontal/vertical stripe across every feather.
+    function wingEdges(data,w,h){
+      const out=new Float32Array(180);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(data[(y*w+x)*4+3]<128)continue;
+        const dx=x/w-.93,dy=y/h-.75,r=Math.hypot(dx,dy);
+        const i=Math.min(179,Math.floor((Math.atan2(dy,dx)+Math.PI)/(2*Math.PI)*180));
+        out[i]=Math.max(out[i],r);
+      }
+      return Array.from(out,(r,i)=>Math.max(r,out[(i+179)%180]*.98,out[(i+1)%180]*.98,.001));
+    }
+    const featherTip=(x,y)=>{
+      const dx=x-.93,dy=y-.75,r=Math.hypot(dx,dy),i=Math.min(179,Math.floor((Math.atan2(dy,dx)+Math.PI)/(2*Math.PI)*180));
+      return smooth(.72,1.00,r/wingLengths[i])*smooth(.27,.44,r);
+    };
+    let activeMarking="plain",activeShade=0,activeSat=.52,activeRump="standard";
     const tinted=(name,hue,neutral,far=false,fadeRoot=false)=>{
       const key=[name,Math.round(hue),neutral,far,fadeRoot,activeMarking,Math.round(activeShade*100),Math.round(activeSat*100),name.startsWith('body')?activeRump:''].join(':');if(cache.has(key))return cache.get(key);
       const im=images[name],{w,h}=meta[name],c=canvasFactory(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
-      ctx.drawImage(im,0,0,w,h);const px=ctx.getImageData(0,0,w,h),d=px.data;
+      ctx.drawImage(im,0,0,w,h);const px=ctx.getImageData(0,0,w,h),d=px.data;if(name==='wing'&&!wingLengths)wingLengths=wingEdges(d,w,h);
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         let i=(y*w+x)*4,a=d[i+3];if(!a)continue;
         const l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;
@@ -62,6 +80,20 @@
           const xx=x/w,yy=y/h;
           const patch=(cx,cy,rx,ry,edge=.65)=>1-smooth(edge,1.15,((xx-cx)/rx)**2+((yy-cy)/ry)**2+.08*Math.sin(xx*53+yy*34)+.055*Math.sin(yy*71-xx*27));
           const patches=arr=>Math.max(0,...arr.map(e=>patch(...e)));
+          // Hand-placed, tapering rib stripes follow the curve of the torso.
+          const rib=(cx,top,bottom,width,bend)=>{
+            const t=clamp((yy-top)/(bottom-top)),center=cx+bend*Math.sin(t*Math.PI*.8);
+            const envelope=smooth(top-.018,top+.035,yy)*(1-smooth(bottom-.065,bottom,yy));
+            return envelope*(1-smooth(width*.48,width,Math.abs(xx-center)))*(1-.22*t);
+          };
+          const rosette=(cx,cy,rx,ry)=>{
+            const dx=(xx-cx)/rx,dy=(yy-cy)/ry,angle=Math.atan2(dy,dx),r=Math.hypot(dx,dy);
+            const seed=cx*73+cy*39,edge=1+.14*Math.sin(angle*3+seed)+.11*Math.cos(angle*5-seed);
+            const outer=1-smooth(edge*.76,edge,r);
+            const inner=1-smooth(.38,.60,Math.hypot(dx+.12*Math.sin(seed),dy+.14*Math.cos(seed)));
+            const gap=.86+.14*Math.cos(angle*2+seed)-.76*smooth(.65,.98,Math.cos(angle-seed));
+            return outer*(.12+.88*(1-inner)*gap);
+          };
           if(name.startsWith('body')){
             if(activeMarking==='blaze')white=.9*patch(.94,.43,.075,.13);
             if(activeMarking==='freckles')white=.83*patches([[.22,.62,.022,.029],[.31,.69,.017,.022],[.36,.58,.015,.021],[.42,.66,.021,.024],[.29,.79,.012,.018]]);
@@ -72,8 +104,8 @@
             if(activeMarking==='countershaded')white=.69*smooth(.77,.98,yy);
             if(activeMarking==='mask')dark=.54*patch(.85,.40,.17,.19);
             if(activeMarking==='saddle')dark=.58*patch(.38,.66,.25,.18);
-            if(activeMarking==='roan')white=.37*(.55+.45*Math.sin(xx*118+yy*84)*Math.sin(yy*155-xx*33))*smooth(.47,.65,yy)*(1-smooth(.82,1,xx));
-            if(activeMarking==='brindle')dark=.4*Math.pow(.5+.5*Math.sin(xx*43+yy*9+1.3*Math.sin(yy*19)),6)*smooth(.49,.62,yy)*(1-smooth(.63,.75,xx));
+            if(activeMarking==='roan')white=.25*smooth(.47,.65,yy)*(1-smooth(.82,1,xx))*smooth(.27,.72,l);
+            if(activeMarking==='brindle')dark=.37*Math.max(rib(.15,.57,.88,.018,.04),rib(.25,.56,.79,.014,-.018),rib(.31,.59,.91,.017,.034),rib(.43,.58,.85,.014,-.023),rib(.52,.59,.91,.019,.024),rib(.63,.54,.81,.012,.028));
             if(activeMarking==='spotted')dark=.61*patches([[.15,.65,.041,.061],[.28,.60,.035,.043],[.40,.69,.046,.062],[.18,.81,.035,.04],[.34,.83,.038,.045],[.48,.83,.032,.046],[.55,.66,.027,.036]]);
             if(activeMarking==='points')dark=.46*patch(.94,.44,.13,.12);
             if(activeMarking==='collar')white=.88*patch(.69,.66,.095,.29);
@@ -81,28 +113,45 @@
             if(activeMarking==='overo')white=.9*patches([[.32,.86,.22,.13],[.63,.84,.11,.13],[.91,.42,.12,.11]]);
             if(activeMarking==='mealy')white=.91*patches([[.95,.46,.12,.14],[.55,.91,.35,.12]]);
             if(activeMarking==='dorsal')dark=.53*patch(.30,.60,.34,.055);
-            if(activeMarking==='mottled')dark=.28*patches([[.14,.68,.065,.081],[.31,.71,.09,.05],[.46,.80,.08,.08],[.59,.68,.06,.06],[.78,.51,.05,.08]])*(.66+.34*Math.sin(xx*66)*Math.sin(yy*53));
+            if(activeMarking==='mottled')dark=.28*patches([[.14,.68,.065,.081],[.31,.71,.09,.05],[.46,.80,.08,.08],[.59,.68,.06,.06],[.78,.51,.05,.08]]);
             if(activeMarking==='eartips')dark=.66*(1-smooth(.02,.24,yy))*smooth(.36,.51,xx);
             if(activeMarking==='two-tone')white=.79*smooth(.59,.77,xx)*smooth(.40,.60,yy);
-            if(activeMarking==='marbled')white=.57*patches([[.16,.72,.16,.08],[.39,.84,.19,.095],[.58,.65,.09,.10]])*(.78+.22*Math.sin(xx*42+yy*11));
+            if(activeMarking==='marbled')white=.57*patches([[.16,.72,.16,.08],[.39,.84,.19,.095],[.58,.65,.09,.10]]);
+            if(activeMarking==='fawn')white=.84*patches([[.11,.66,.025,.028],[.20,.63,.026,.032],[.32,.66,.022,.025],[.43,.67,.025,.028],[.54,.70,.020,.027],[.17,.75,.023,.030],[.27,.73,.020,.025],[.38,.76,.025,.028],[.49,.79,.019,.023],[.30,.84,.017,.023]]);
+            if(activeMarking==='rosettes')dark=.58*Math.max(rosette(.13,.69,.050,.058),rosette(.25,.64,.044,.053),rosette(.37,.70,.051,.060),rosette(.49,.68,.042,.050),rosette(.20,.81,.043,.055),rosette(.33,.82,.046,.057),rosette(.46,.84,.043,.049),rosette(.58,.77,.036,.042));
+            if(activeMarking==='fox'){white=.83*patches([[.92,.47,.12,.13],[.73,.68,.11,.21],[.63,.90,.20,.09]]);dark=.42*patch(.48,.10,.13,.12);}
+            if(activeMarking==='raccoon'){dark=.62*patch(.85,.37,.17,.095);white=.52*patches([[.81,.23,.15,.05],[.91,.52,.09,.10]]);}
+            if(activeMarking==='badger'){white=.83*patch(.82,.37,.20,.22);dark=.57*patch(.80,.36,.155,.077);white*=1-dark;}
+            if(activeMarking==='otter')white=.88*patches([[.91,.49,.115,.12],[.73,.70,.115,.22],[.67,.84,.135,.13]]);
+            if(activeMarking==='tabby'){dark=.49*Math.max(rib(.14,.59,.87,.026,.057),rib(.27,.57,.83,.022,.041),rib(.39,.59,.92,.024,.034),rib(.51,.59,.85,.021,.024),rib(.65,.56,.81,.018,.024),patch(.79,.29,.045,.085));}
+            if(activeMarking==='tortoiseshell'){white=.56*patches([[.14,.64,.13,.12],[.43,.78,.12,.14],[.66,.57,.10,.11],[.90,.28,.065,.08]]);dark=.46*patches([[.24,.80,.12,.14],[.51,.64,.12,.085],[.77,.49,.12,.105],[.45,.20,.11,.10]]);}
+            if(activeMarking==='feather-tips'){dark=.29*patch(.48,.12,.16,.13);white=.25*patch(.71,.66,.10,.20);}
+            // Preserve eyes and the fine painted outline in every face pattern.
+            if((xx-.86)**2+(yy-.39)**2<.012&&l<.42){white*=.16;dark*=.16;}
           }
           if(name.startsWith('paw')||name.startsWith('front')||name.startsWith('rear')){
             if(activeMarking==='socks')white=name.startsWith('paw')?.89:smooth(.59,.83,yy)*.81;
-            if(activeMarking==='points')dark=name.startsWith('paw')?.55:smooth(.65,.92,yy)*.52;
+            if(activeMarking==='points'||activeMarking==='fox')dark=name.startsWith('paw')?.48:smooth(.65,.92,yy)*.48;
+            if(activeMarking==='tabby'&&name.startsWith('front'))dark=.27*patch(.47,.66,.42,.075);
           }
-          if(name.startsWith('tail')||name.startsWith('wing')){
-            if(activeMarking==='points')dark=.38*(1-smooth(.12,.53,xx));
-            if(activeMarking==='tipped')white=.87*(1-smooth(.11,.40,xx));
-            if(activeMarking==='two-tone')dark=.35*(1-smooth(.38,.77,xx));
-            if(name.startsWith('tail')&&activeMarking==='ringtail')dark=.51*Math.pow(.5+.5*Math.cos(xx*24),2);
-            if(name.startsWith('wing')){
-              if(activeMarking==='spotted'||activeMarking==='freckles'){
-                const spot=patches([[.14,.15,.036,.047],[.22,.33,.035,.056],[.30,.51,.039,.045],[.41,.69,.035,.04],[.48,.79,.034,.046]]);
-                if(activeMarking==='freckles')white=.8*spot;else dark=.62*spot;
-              }
-              if(activeMarking==='brindle'||activeMarking==='mottled')dark=.28*Math.pow(.5+.5*Math.sin(xx*27+yy*12),4)*(1-smooth(.60,.9,xx));
-              if(activeMarking==='sable')dark=.28*(1-smooth(.10,.50,yy));
+          if(name.startsWith('tail')){
+            const curled=name==='tail-climber'||name==='tail-mixed';
+            const tip=curled?patch(.77,.22,.22,.23):1-smooth(.11,.40,xx);
+            if(activeMarking==='points')dark=.36*tip;
+            if(activeMarking==='tipped'||activeMarking==='fox')white=.82*tip;
+            if(activeMarking==='two-tone')dark=.33*tip;
+            if(['ringtail','raccoon','tabby'].includes(activeMarking)){
+              const t=curled?((Math.atan2(yy-.51,xx-.49)+Math.PI*2)%(Math.PI*2))/(Math.PI*2):xx;
+              const band=(c,w)=>1-smooth(w*.53,w,Math.abs(t-c));
+              dark=(activeMarking==='tabby'?.32:.47)*Math.max(band(.12,.052),band(.31,.060),band(.53,.045),band(.71,.062));
             }
+          }
+          if(name==='wing'){
+            // Fur patterns never get stamped across flight feathers. Only
+            // natural, soft terminal shading follows the feather fan.
+            const tip=featherTip(xx,yy);
+            if(['points','two-tone','sable','feather-tips'].includes(activeMarking))dark=(activeMarking==='feather-tips'?.48:.25)*tip;
+            if(activeMarking==='tipped'||activeMarking==='fox')white=.66*tip;
           }
           mask*=1-white;
           for(let k=0;k<3;k++)v[k]*=1-dark*smooth(.16,.42,l);
@@ -172,7 +221,7 @@
           :front?(c&&s?'paw-mixed':c?'paw-feline':r?'paw-runner':s?'paw-paddle':'paw-canine'):(r?'paw-runner':s?'paw-paddle':c?'paw-feline':'paw-canine');
         return meta[chosen]?chosen:(fallback[chosen]||a.paw);
       };
-      const pawMetrics=front=>{const paw=pawKind(front),pm=meta[paw],size=paw==='paw-runner'?30:paw==='paw-paddle'?42:paw==='paw-feline'?35:34,ps=size*(.83+.17*age[1])/pm.w,pivot=pm.p44||pm.p18;return {paw,pm,ps,pivot,footH:(pm.h-pivot[1])*ps}};
+      const pawMetrics=front=>{const paw=pawKind(front),pm=meta[paw],size=paw==='paw-runner'?30:paw==='paw-paddle'?42:paw==='paw-feline'?35:34,ps=size*(.83+.17*age[1])/pm.w*(features.details?.includes('softpaws')?1.13:1),pivot=pm.p44||pm.p18;return {paw,pm,ps,pivot,footH:(pm.h-pivot[1])*ps}};
       const footH=(pawMetrics(true).footH+pawMetrics(false).footH)/2;
       const featureGrowth=opts.stage==='ascended'?1.10:opts.stage==='evolved'?1.05:1;
       // One silhouette. Both gait and proportion variants reference these fixed coordinates.
@@ -192,10 +241,11 @@
       // A single tail root, including the combined climber-swimmer shape.
       const tm=meta[a.tail],tailScale=(a.tail==='tail-mixed'?145:a.tail==='tail-climber'?135:a.tail==='tail-swimmer'?138:122)/tm.w*(.68+.32*age[2])*featureGrowth*(features.tail==='horsehair'?1.14:1);
       const tailPivot=tm.p94x;
-      drawPart(ctx,a.tail,tailRoot,tailPivot,tailScale,tailScale*a.tailY,swimming?.17*Math.sin(t-.9):moving?.065*Math.sin(t-.9):-.11+.033*Math.sin(phase),hue,neutral);
+      const tailLength=features.details?.includes('bobtail')?.58:features.details?.includes('longtail')?1.23:1,tailFluff=features.details?.includes('plumetail')?1.36:1;
+      drawPart(ctx,a.tail,tailRoot,tailPivot,tailScale*tailLength,tailScale*a.tailY*tailFluff*(tailLength<1?.82:1),swimming?.17*Math.sin(t-.9):moving?.065*Math.sin(t-.9):-.11+.033*Math.sin(phase),hue,neutral);
       function wing(far){
         if(!a.wing)return;
-        const wm=meta.wing,wingFactor=features.back==='greatwing'?1.23:features.back==='downforce'?.53:1,root=[wingRoot[0]+(far?-1:3),wingRoot[1]-(far?7:0)],sc=(far?.50:.55)*age[2]*(relax?.90:1)*wingFactor*featureGrowth;
+        const wm=meta.wing,wingFactor=features.back==='greatwing'?1.23:features.back==='downforce'?.53:features.back==='ornamental'?.36:1,root=[wingRoot[0]+(far?-1:3),wingRoot[1]-(far?7:0)],sc=(far?.50:.55)*age[2]*(relax?.90:1)*wingFactor*featureGrowth;
         const angle=(far?.22:-.08)+(flying?.32*Math.sin(t):moving?.045*Math.sin(t):-.37+.022*Math.sin(phase));
         drawPart(ctx,'wing',root,[wm.p94x[0]-6,wm.p94x[1]+9],sc,sc*(relax?.88:1),angle,hue,neutral,far);
         diagnostic.push({n:far?'far wing':'near wing',p:root});

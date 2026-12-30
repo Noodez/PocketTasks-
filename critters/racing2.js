@@ -1,6 +1,6 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023023';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023025';
 export const SECTION=320;
-const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style});
+const mk=(label,domain,stat,family,types,style)=>({label,domain,stat,family,types,style,groundedByWind:family==='climber'});
 export const TERRAINS={
  meadow:mk('Meadow','Land','speed','runner',['runner','jumper','climber'],'meadow'),
  dunes:mk('Sand flats','Land','speed','runner',['runner','jumper'],'dunes'),
@@ -72,7 +72,7 @@ export function obstacleAt(plan,i){
  }
  const terrain=terrainAt(plan,Math.floor(position/SECTION)),h=TERRAINS[terrain],roll=hash(plan.seed+57,i);
  const types=['hurdle','combination','covered-hurdle','covered-ditch'];
- const type=jumpCourse||plan.kind==='obstacles'?types[(jumpCourse?Math.floor(i/2):i)%4]:h.domain==='Sea'?'current':h.domain==='Sky'?'air':roll<.12?'air':h.family==='climber'?'climb':types[Math.floor(hash(plan.seed+73,i)*types.length)];
+ const type=jumpCourse||plan.kind==='obstacles'?types[(jumpCourse?Math.floor(i/2):i)%4]:h.domain==='Sea'?'current':h.domain==='Sky'?'air':h.groundedByWind?'climb':roll<.12?'air':types[Math.floor(hash(plan.seed+73,i)*types.length)];
  const height=Math.round(34+Math.min(20,courseDifficulty(plan)*.20)+roll*9);
  return {position,type,terrain,height:type==='covered-ditch'?0:height,width:type==='covered-ditch'?26:type==='combination'?36:12,
    slotHalf,jumpHalf:Math.min(type==='combination'?73:48,slotHalf)};
@@ -173,7 +173,10 @@ const timePenalty=(o,mode,s,tags)=>{
  return Math.max(.20,1.35-s.jump*.010)*(tags.includes('jumper')?.72:1.20)*(1+(o.height||0)/65+(o.width||0)/90)*(o.type==='combination'?2:1);
 };
 const transitions=(a,b,s)=>a===b?0:(a==='swim'||b==='swim')?.65+(100-Math.min(100,s.acceleration))*.004:(a==='fly'||b==='fly')?.65:.22;
-const energyCost=mode=>({run:.85,fly:1.65,swim:1.0,climb:1.25})[mode]||.85;
+export const STAMINA_LOW=.25;
+export const restartThreshold=s=>.75-.25*clamp(((s.endurance??50)-25)/125,0,1);
+export const recoveryRate=s=>.22+.20*clamp(((s.recovery??50)-25)/125,0,1);
+const energyCost=(mode,intensity='fast')=>mode==='fly'?(intensity==='slow'?.70:1.65):mode==='swim'?(intensity==='slow'?.45:1):mode==='climb'?1.25:.85;
 const staminaCapacity=s=>3.0+Math.max(0,s.endurance||50)/23;
 export const staminaPace=remaining=>clamp(.62+.50*remaining,.62,1);
 export function jumpFailureChance(p,s,o,quality=1,stamina=1,difficulty=1){
@@ -184,7 +187,8 @@ export function jumpFailureChance(p,s,o,quality=1,stamina=1,difficulty=1){
 }
 export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill,challenge){
  const h=TERRAINS[terrain],tags=activeTraits(p),valid=h.domain==='Sea'?['swim']:h.family==='climber'?['run','climb']:['run'];
- if(tags.includes('flier')&&!obstacles.some(isCovered))valid.push('fly');
+ if(tags.includes('flier')&&!h.groundedByWind&&!obstacles.some(isCovered)&&!challenge?.recovering&&!challenge?.noFlight&&(challenge?.stamina??1)>STAMINA_LOW)valid.push('fly');
+ if(challenge?.plan?.smartTraining&&skill==='fly'&&valid.includes('fly'))valid.splice(0,valid.length,'fly');
  if(skill==='swim'&&h.domain==='Sea'){} // swimming is still optional for winged hybrids
  const eff=homelandEffect(p,terrain,h.family);
  const options=valid.map(mode=>{
@@ -200,15 +204,19 @@ export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill,ch
 export function buildTimeline(p,s,plan,quality=1,lane=0,skill,creatureLevel=1){
  // Segmented, deterministic timeline. Exact in ordinary play, grouped at
  // extreme late-round counts so arrays do not grow with 2^round.
- const parts=[],tags=activeTraits(p);let elapsed=0,previous='run',weightedPace=0,energy=1,failedJumps=0,clearedJumps=0;
- const grouping=Math.max(1,Math.ceil(plan.sections/4096));
- const slowdownAt=.20+(lane%3)*.06,slowEnd=slowdownAt+(1-quality);
- const add=(from,to,dt,mode,terrain,kind='move',obstacle)=>{if(dt<=0&&to<=from)return;const end=elapsed+Math.max(0,dt);const drain=(to-from)/SECTION*energyCost(mode)/staminaCapacity(s)+(isJump(kind)?.028:kind==='stumble'?.020:0),next=clamp(energy-drain,0,1);parts.push({from,to,start:elapsed,end,mode,terrain,kind,staminaFrom:energy,staminaTo:next,...(obstacle?{obstacle}:{})});energy=next;elapsed=end;};
+ const parts=[],tags=activeTraits(p);let elapsed=0,previous='run',weightedPace=0,energy=1,recovering=false,failedJumps=0,clearedJumps=0;
+ const grouping=Math.max(1,Math.ceil(plan.sections/4096)),capacity=staminaCapacity(s),threshold=restartThreshold(s),unit=SECTION*grouping;
+ const slowdownAt=.20+(lane%3)*.06,slowEnd=slowdownAt+(1-quality),beginSlow=plan.distance*slowdownAt,endSlow=plan.distance*slowEnd;
+ const updateLock=()=>{if(energy<=STAMINA_LOW+1e-9)recovering=true;else if(energy>=threshold-1e-9)recovering=false;};
+ const add=(from,to,dt,mode,terrain,kind='move',obstacle,intensity='fast',delta=0)=>{
+   if(dt<=0&&to<=from)return;
+   const end=elapsed+Math.max(0,dt),next=clamp(energy+delta,0,1);
+   parts.push({from,to,start:elapsed,end,mode,terrain,kind,intensity,staminaFrom:energy,staminaTo:next,recovering,...(obstacle?{obstacle}:{})});
+   energy=next;elapsed=end;updateLock();
+ };
  for(let i=0;i<plan.sections;i+=grouping){
- const from=i*SECTION,to=Math.min(plan.distance,(i+grouping)*SECTION),dist=to-from,k=terrainAt(plan,i);
- const obs=visibleObstacles(plan,from,to,96).filter(o=>o.position>=from&&(o.position<to||to===plan.distance)),beginSlow=plan.distance*slowdownAt,endSlow=plan.distance*slowEnd;
- // Decide movement mode independently on open stretches and under roofed
- // obstacles. A flying creature can land, jump, and take off again.
+ const from=i*SECTION,to=Math.min(plan.distance,(i+grouping)*SECTION),k=terrainAt(plan,i),h=TERRAINS[k];
+ const obs=visibleObstacles(plan,from,to,96).filter(o=>o.position>=from&&(o.position<to||to===plan.distance));
  const regions=[];let regionStart=from,open=[];
  const push=(a,b,obstacles)=>{if(b>a||obstacles.length)regions.push({a,b,obstacles});};
  for(const o of obs){
@@ -219,41 +227,68 @@ export function buildTimeline(p,s,plan,quality=1,lane=0,skill,creatureLevel=1){
  }
  push(regionStart,to,open);
  for(const region of regions){
- const choice=chooseMode(p,s,k,region.b-region.a,region.obstacles,previous,skill,{plan,level:creatureLevel,stamina:energy});
- const mode=choice.mode,change=transitions(previous,mode,s)*choice.obstacleFactor;
- weightedPace+=(region.b-region.a)*choice.difficultyPace;
- if(change>0)add(region.a,region.a,change,mode,k,'transition',{fromMode:previous});
- // Acceleration training uses marked stop-and-start sections.
- if(skill==='acceleration'&&mode==='run'&&region.a===from&&i>0)add(from,from,Math.max(.25,1.4-s.acceleration*.008),mode,k,'restart');
- const move=(a,b)=>{
- if(b<=a)return;
- const splits=[a,...[beginSlow,endSlow].filter(x=>x>a&&x<b),b];
- for(let n=0;n<splits.length-1;n++){let u=splits[n],v=splits[n+1],slow=(u+v)/2>=beginSlow&&(u+v)/2<endSlow;
- const endEnergy=Math.max(0,energy-(v-u)/SECTION*energyCost(mode)/staminaCapacity(s));
- add(u,v,(v-u)/choice.pace/staminaPace((energy+endEnergy)/2)/(slow?.40:1),mode,k,slow?'distracted':energy<.28?'tired':'move');}
+ const covered=region.obstacles.some(isCovered),smartGround=plan.smartTraining&&['speed','acceleration','swim'].includes(skill),drill=skill==='recovery';
+ const noFlight=covered||drill||smartGround;
+ const options=(a,b,forceGround=false)=>chooseMode(p,s,k,b-a,region.obstacles,previous,skill,{plan,level:creatureLevel,stamina:energy,recovering,noFlight:noFlight||forceGround});
+ const paceFor=mode=>{
+   const base=mode==='walk'?'run':mode,factors=challengeFactors(p,s,plan,creatureLevel,base,h,skill);
+   return {pace:2*modeSpeed(p,s,base,h,skill)*homelandEffect(p,k,h.family).pace*factors.pace,difficultyPace:factors.pace,obstacleFactor:factors.obstacles};
+ };
+ const switchMode=(at,mode,intensity='fast')=>{
+   // Walking/running are gaits, not terrain transitions.
+   const a=previous==='walk'?'run':previous,b=mode==='walk'?'run':mode;
+   const change=transitions(a,b,s)*paceFor(mode).obstacleFactor;
+   if(change>0)add(at,at,change,mode,k,a==='fly'&&recovering?'landing':'transition',{fromMode:previous},intensity);
+   previous=mode;
+ };
+ const move=(a,b,forceGround=false,forceFly=false)=>{
+   for(let u=a;u<b-1e-7;){
+     const focusSlow=u>=beginSlow-1e-7&&u<endSlow-1e-7;
+     const drillWalk=drill&&Math.floor((u+1e-6)/(unit/2))%2===1;
+     let v=Math.min(b,...[beginSlow,endSlow].filter(x=>x>u+1e-7));
+     if(drill)v=Math.min(v,(Math.floor((u+1e-6)/(unit/2))+1)*unit/2);
+     let mode=forceFly&&!recovering?'fly':options(u,v,forceGround).mode;
+     if(recovering||drillWalk)mode=h.domain==='Sea'?'swim':'walk';
+     else if(focusSlow&&mode!=='fly'&&mode!=='swim')mode='walk';
+     const intensity=(mode==='walk'||(mode==='fly'||mode==='swim')&&(focusSlow||recovering))?'slow':'fast';
+     const rate=mode==='walk'?recoveryRate(s)/unit:-energyCost(mode,intensity)/(unit*capacity);
+     if(mode==='walk'&&recovering&&energy<threshold)v=Math.min(v,u+(threshold-energy)/rate);
+     if(rate<0&&!recovering&&energy>STAMINA_LOW)v=Math.min(v,u+(energy-STAMINA_LOW)/-rate);
+     if(v<=u+1e-8){updateLock();v=Math.min(b,u+1e-6);}
+     switchMode(u,mode,intensity);
+     if(skill==='acceleration'&&mode==='run'&&u===from&&i>0)add(u,u,Math.max(.25,1.4-s.acceleration*.008),mode,k,'restart');
+     const choice=paceFor(mode),delta=(v-u)*rate,endEnergy=clamp(energy+delta,0,1);
+     const kind=mode==='walk'?(recovering?'recovering':focusSlow?'distracted':drillWalk?'recovery-drill':'walk'):recovering?'slow-swim':focusSlow?'distracted':'move';
+     weightedPace+=(v-u)*choice.difficultyPace;
+     add(u,v,(v-u)/choice.pace/(intensity==='slow'?.40:staminaPace((energy+endEnergy)/2)),mode,k,kind,undefined,intensity,delta);
+     u=v;
+   }
  };
  let cursor=region.a;
  for(const o of region.obstacles){
-   if(isJump(o)&&mode!=='fly'){
-     const half=jumpHalf(o);
-     const a=Math.max(cursor,Math.min(region.b,o.position-half)),b=Math.max(a,Math.min(region.b,o.position+half));
+   if(isJump(o)){
+     const half=jumpHalf(o),a=Math.max(cursor,Math.min(region.b,o.position-half)),b=Math.max(a,Math.min(region.b,o.position+half));
      move(cursor,a);
-     const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
-     const attempts=o.type==='combination'?2:1,fail=jumpFailureChance(p,s,o,quality,energy,courseDifficulty(plan));
-     // Seeded checks are stable on pause/fullscreen and cannot stall forever.
-     if(hash(plan.seed+Math.floor(o.position*53),lane+301)<fail){
-       failedJumps++;const recovery=clamp(1.8-(s.acceleration||0)*.009-(s.focus||0)*.003,.45,1.8);
-       add(a,a,recovery+delay*.35,mode,k,'stumble',o);
+     const candidate=options(a,b),canFly=candidate.mode==='fly'&&!recovering&&energy-(b-a)*energyCost('fly')/(unit*capacity)>STAMINA_LOW+1e-8;
+     if(canFly)move(a,b,false,true);
+     else{
+       const mode='run',choice=paceFor(mode);switchMode(a,mode);
+       const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor,attempts=o.type==='combination'?2:1;
+       if(hash(plan.seed+Math.floor(o.position*53),lane+301)<jumpFailureChance(p,s,o,quality,energy,courseDifficulty(plan))){
+         failedJumps++;const retry=clamp(1.8-(s.acceleration||0)*.009-(s.focus||0)*.003,.45,1.8);
+         add(a,a,retry+delay*.35,mode,k,'stumble',o,'slow',-.020);
+       }
+       clearedJumps+=attempts*(o.cluster||1);weightedPace+=(b-a)*choice.difficultyPace;
+       add(a,b,(b-a)/choice.pace/staminaPace(energy)+delay,mode,k,o.type,{...o,takeoff:a,landing:b},'fast',-(b-a)*energyCost(mode)/(unit*capacity)-.028);
      }
-     clearedJumps+=attempts*(o.cluster||1);
-     add(a,b,(b-a)/choice.pace/staminaPace(energy)+delay,mode,k,o.type,{...o,takeoff:a,landing:b});cursor=b;
+     cursor=b;
    }else{
-     const position=Math.max(cursor,Math.min(region.b,o.position));
-     move(cursor,position);const delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*choice.obstacleFactor;
-     if(delay>0)add(position,position,delay,mode,k,o.type,o);cursor=position;
+     const position=Math.max(cursor,Math.min(region.b,o.position));move(cursor,position);
+     const mode=previous,delay=timePenalty(o,mode,s,tags)*(o.cluster||1)*paceFor(mode).obstacleFactor;
+     if(delay>0)add(position,position,delay,mode,k,o.type,o,mode==='walk'||recovering?'slow':'fast');cursor=position;
    }
  }
- move(cursor,region.b);previous=mode;
+ move(cursor,region.b);
  }
  }
  return {parts,duration:Math.max(1,elapsed*1000),difficultyPace:clamp(weightedPace/Math.max(1,plan.distance),.30,1),difficulty:courseDifficulty(plan),failedJumps,clearedJumps,stamina:energy};
@@ -263,7 +298,7 @@ export function sampleTimeline(entry,ms){
  if(!p?.length)return {distance:0,mode:'run',kind:'move',terrain:'meadow',phase:0};
  const sec=ms/1000;let lo=0,hi=p.length-1;while(lo<hi){const m=(lo+hi)>>1;if(p[m].end<sec)lo=m+1;else hi=m}
  const t=p[lo],u=clamp((sec-t.start)/Math.max(.00001,t.end-t.start),0,1);
- return {distance:t.from+(t.to-t.from)*u,mode:t.mode,terrain:t.terrain,kind:t.kind,phase:u,obstacle:t.obstacle,stamina:(t.staminaFrom??1)+((t.staminaTo??1)-(t.staminaFrom??1))*u};
+ return {distance:t.from+(t.to-t.from)*u,mode:t.mode,terrain:t.terrain,kind:t.kind,intensity:t.intensity,recovering:t.recovering,phase:u,obstacle:t.obstacle,stamina:(t.staminaFrom??1)+((t.staminaTo??1)-(t.staminaFrom??1))*u};
 }
 
 
@@ -273,8 +308,9 @@ export function activityCounts(timeline,crowd=1){
  for(const part of timeline.parts){
    const n=Math.max(0,part.to-part.from)/SECTION,mode=part.mode;
    if(n>0){
-     add(({run:'speed',fly:'fly',swim:'swim',climb:'climb'})[mode]||'speed',n*(part.kind==='distracted'&&mode==='run'?.25:1));
-     add('endurance',n);
+     add(({run:'speed',fly:'fly',swim:'swim',climb:'climb'})[mode]||'speed',n*(mode==='walk'?.25:part.intensity==='slow'?.5:1));
+     if(mode!=='walk')add('endurance',n);
+     if(mode==='walk')add('recovery',Math.max(0,(part.staminaTo??0)-(part.staminaFrom??0))*4);
      if(part.kind!=='distracted')add('focus',n*(crowd>1?1:.5));
      if(mode==='run'&&(lastMode!==mode||wasDistracted&&part.kind!=='distracted'))add('acceleration',1);
      lastMode=mode;wasDistracted=part.kind==='distracted';

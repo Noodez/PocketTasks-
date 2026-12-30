@@ -10,9 +10,10 @@ export const ANATOMY_CATALOG={
  legs:{standard:'Standard hindlegs',runner:'Running hocks',jumper:'Spring hindlegs',springhoof:'Spring hooves',climber:'Climbing hindlegs',swimmer:'Paddle hindlegs'},
  paws:{standard:'Standard paws',claws:'Clawed paws',webbed:'Webbed paws',mixed:'Webbed claws',hooves:'Hooves'},
  tail:{standard:'Standard tail',horsehair:'Horsehair tail',balance:'Balance tail',paddle:'Paddle tail',mixed:'Balance paddle tail'},
- back:{none:'No back feature',wing:'Flight wings',downforce:'Downforce wings',fins:'Streamlined fins',greatwing:'Great hybrid wings'},
- details:{mane:'Mane',armfins:'Forearm fins',tuft:'Chest tuft',eartips:'Ear tufts'}
+ back:{none:'No back feature',wing:'Flight wings',downforce:'Downforce wings',fins:'Streamlined fins',greatwing:'Great hybrid wings',ornamental:'Ornamental wings (no flight)'},
+ details:{mane:'Mane',armfins:'Forearm fins',tuft:'Chest tuft',eartips:'Ear tufts',plumetail:'Fluffy plume tail',bobtail:'Short bobtail',longtail:'Long sweeping tail (+1 Grip)',softpaws:'Fluffy paws (+1 Recovery)'}
 };
+export const TAIL_DETAILS=['plumetail','bobtail','longtail'];
 export const BREED_ONLY=new Set(['legs:springhoof','paws:mixed','tail:mixed','back:greatwing']);
 const pick=(xs,rng)=>xs[Math.min(xs.length-1,Math.floor(rng()*xs.length))];
 const unique=(a)=>[...new Set(a)];
@@ -26,7 +27,8 @@ export function defaultAnatomy(traits=[]){
 }
 export function normalizeAnatomy(p){
  const defaults=defaultAnatomy(p?.traits),a=p?.anatomy||{};
- return Object.fromEntries(Object.entries(ANATOMY_CATALOG).map(([k,v])=>[k,k==='details'?(Array.isArray(a[k])?unique(a[k].filter(x=>Object.hasOwn(v,x))):defaults[k]):Object.hasOwn(v,a[k])?a[k]:defaults[k]]));
+ const normalized=Object.fromEntries(Object.entries(ANATOMY_CATALOG).map(([k,v])=>[k,k==='details'?(Array.isArray(a[k])?unique(a[k].filter(x=>Object.hasOwn(v,x))):defaults[k]):Object.hasOwn(v,a[k])?a[k]:defaults[k]]));
+ const selected=normalized.details.find(x=>TAIL_DETAILS.includes(x));normalized.details=normalized.details.filter(x=>!TAIL_DETAILS.includes(x)||(x===selected&&normalized.tail!=='paddle'&&normalized.tail!=='mixed'));return normalized;
 }
 export function activeTraits(p){
  const a=normalizeAnatomy(p),has=new Set(p.traits||[]);
@@ -39,6 +41,10 @@ export function founderAnatomy(t,rng=Math.random){
  if(t==='swimmer'&&rng()<.12)a.back='fins';
  if(rng()<.18)a.details.push('tuft');
  if(rng()<.12)a.details.push('eartips');
+ const decorative=rng();
+ if(a.tail!=='paddle'&&a.tail!=='mixed'){if(decorative<.11)a.details.push('plumetail');else if(decorative<.19)a.details.push('bobtail');else if(decorative<.27)a.details.push('longtail');}
+ if(rng()<.15)a.details.push('softpaws');
+ if(a.back==='none'&&rng()<.07)a.back='ornamental';
  return a;
 }
 export function childAnatomy(a,b,traits,rng=Math.random){
@@ -57,7 +63,12 @@ export function childAnatomy(a,b,traits,rng=Math.random){
  if(t.has('flier')){
    if([aa.back,bb.back].includes('greatwing')&&rng()<.55)x.back='greatwing';
    else if([aa.back,bb.back].some(k=>['downforce','fins'].includes(k))&&rng()<.015)x.back='greatwing';
- } else {const inherit=[aa.back,bb.back].filter(k=>['downforce','fins'].includes(k));if(inherit.length&&rng()<.50)x.back=pick(inherit,rng);}
+ } else {const inherit=[aa.back,bb.back].filter(k=>['downforce','fins','ornamental'].includes(k));if(inherit.length&&rng()<.50)x.back=pick(inherit,rng);}
+ // A pup cannot inherit conflicting tail silhouettes. Retain only a
+ // compatible variant that was expressed by one of its parents.
+ const tailOptions=x.details.filter(k=>TAIL_DETAILS.includes(k));
+ const tailDetail=x.tail==='paddle'||x.tail==='mixed'?null:tailOptions.length>1?pick(tailOptions,rng):tailOptions[0];
+ x.details=x.details.filter(k=>!TAIL_DETAILS.includes(k)||k===tailDetail);
  return x;
 }
 export function homesFor(p){
@@ -111,7 +122,7 @@ export function familyCross(a,b){
 }
 export function inheritedGene(a,b,k,rng=Math.random){
  const relation=familyCross(a,b),spread=relation==='Half siblings'?1.5:relation?1:2;
- const av=normalizeGene(a.potential?.[k],a.geneCap),bv=normalizeGene(b.potential?.[k],b.geneCap),mixed=(a.traits||[]).join('+')!==(b.traits||[]).join('+');
+ const av=normalizeGene(a.potential?.[k]??(k==='recovery'?a.potential?.endurance:undefined),a.geneCap),bv=normalizeGene(b.potential?.[k]??(k==='recovery'?b.potential?.endurance:undefined),b.geneCap),mixed=(a.traits||[]).join('+')!==(b.traits||[]).join('+');
  const value=Math.max(20,Math.min(GENE_CAP,Math.round(Math.min(av,bv)-spread+(Math.abs(av-bv)+2*spread)*rng())));
  if(value===GENE_CAP&&mixed&&rng()>(av===GENE_CAP&&bv===GENE_CAP?.60:.02))return GENE_CAP-1;
  return value;

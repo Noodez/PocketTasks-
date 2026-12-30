@@ -238,13 +238,19 @@
 
 .keeper-race-reward{margin:.55rem 0 0;padding:.45rem .65rem;background:#e0ecdb;border-radius:.55rem;color:var(--accent);font-size:.9rem}
 
-/* Race view: the track and controls remain in the viewport; only the lineup
-   scrolls. Preserve the portrait lane scale and reserve room for rewards. */
+/* The whole race page is one vertical scroll area; the live watch panel
+   stays at the top and compacts as the player reads the stats. */
 body.race-view:has(.compact-race){overflow:hidden;height:100dvh}
-body.race-view:has(.compact-race)>#app{height:calc(100dvh - 3.6rem - max(.35rem,env(safe-area-inset-bottom,0px)));min-height:0;padding:max(.25rem,env(safe-area-inset-top,0px)) .5rem .2rem;overflow:hidden}
-body.race-view .compact-race{height:100%;min-height:0;display:flex;flex-direction:column;gap:.22rem;margin:0;padding:.45rem;overflow:hidden}
-.compact-race>:not(.race-detail-scroll){flex-shrink:0}
-body.race-view .compact-race .race-stage{width:min(100%,max(1px,calc((100dvh - 18.5rem - env(safe-area-inset-bottom,0px))*var(--track-ratio))));margin:0 auto}
+body.race-view:has(.compact-race)>#app{box-sizing:border-box;height:calc(100dvh - 3.6rem - max(.35rem,env(safe-area-inset-bottom,0px)));min-height:0;max-height:none;padding:max(.25rem,env(safe-area-inset-top,0px)) .5rem .2rem;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;overscroll-behavior-y:contain;touch-action:pan-y}
+body.race-view .compact-race{height:auto;min-height:calc(100% + 2rem);display:flex;flex-direction:column;gap:.22rem;margin:0;padding:.45rem;overflow:visible}
+.compact-race>*{flex-shrink:0}
+.compact-race .race-watch{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:.22rem;background:var(--paper,#fffcf5);padding:.2rem 0 .35rem;isolation:isolate;flex-shrink:0;border-radius:.45rem}
+body.immersive-race .compact-race .race-watch{background:var(--page,#f2f5e9)}
+body.race-view .compact-race .race-stage{--race-max-height:max(4.5rem,calc(100dvh - 18.5rem - env(safe-area-inset-bottom,0px)));width:min(100%,calc(var(--race-max-height)*var(--track-ratio)));margin:0 auto;transition:width .16s ease-out}
+body.race-view .compact-race.race-scrolled .race-stage{width:min(50%,calc(var(--race-max-height)*var(--track-ratio)*.5))}
+.compact-race.race-scrolled .race-watch{box-shadow:0 3px 5px #23483e18;border-bottom:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){body.race-view .compact-race .race-stage{transition:none}}
+body.reduce-motion.race-view .compact-race .race-stage{transition:none}
 .compact-race .race-stage .critter-race{width:100%;height:auto;max-height:none;display:block}
 .compact-race .race-minimap{padding:0 .3rem .16rem;margin:0 .15rem}
 .compact-race .minimap-label{font-size:.68rem;line-height:1.1}
@@ -273,9 +279,9 @@ body.race-view .compact-race .fullscreen-exit{position:static;transform:none;box
 .compact-race .race-intermission-card strong,.compact-race .race-intermission-card small{font-size:.69rem}
 .compact-race .race-intermission-card b{font-size:1.05rem;line-height:1}
 .compact-race .race-intermission-card button{width:auto;min-height:30px;margin:0;padding:.12rem .35rem;font-size:.69rem}
-.compact-race .race-detail-scroll{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:0 .1rem}
+.compact-race .race-detail-scroll{flex:1 0 auto;min-height:0;overflow:visible;padding:0 .1rem}
 .compact-race .race-lineup{margin:0 0 .3rem}
-.compact-race .lineup-heading{position:sticky;top:0;background:var(--paper);z-index:2;gap:.25rem;padding:.12rem 0}
+.compact-race .lineup-heading{position:static;background:transparent;gap:.25rem;padding:.12rem 0}
 .compact-race .lineup-heading h3{font-size:.81rem;margin:0}
 .compact-race .lineup-heading button{min-height:30px;padding:.2rem .38rem;font-size:.71rem;margin:0}
 .compact-race .race-entry{padding:.2rem 0;gap:.18rem .3rem;font-size:.76rem;line-height:1.25}
@@ -289,14 +295,13 @@ body.race-view .compact-race .fullscreen-exit{position:static;transform:none;box
 .compact-race .trainee-stats .critter-stats strong{font-size:.69rem;white-space:nowrap}
 .compact-race .trainee-stats .critter-stats small{font-size:.59rem}
 .compact-race .trainee-stats .stat-track{height:3px}
-.compact-race .race-actionbar{display:flex;gap:.3rem}
+.compact-race .race-actionbar{display:flex;gap:.3rem;position:sticky;bottom:0;z-index:6;background:var(--paper,#fffcf5);padding:.28rem 0 .05rem}
+body.immersive-race .compact-race .race-actionbar{background:var(--page,#f2f5e9)}
 .compact-race .race-actionbar .race-start{flex:1;width:auto;min-height:34px;margin:0;padding:.22rem .3rem;font-size:.74rem;align-items:center;text-align:center}
 @media(max-height:450px) and (orientation:landscape){
- body.race-view:has(.compact-race){height:auto;overflow:auto}
- body.race-view:has(.compact-race)>#app{height:auto;min-height:0;max-height:none;overflow:visible;padding-bottom:4.2rem}
- body.race-view .compact-race{height:auto}
- body.race-view .compact-race .race-stage{width:min(100%,calc(70dvh*var(--track-ratio)))}
- .compact-race .race-detail-scroll{flex:auto;max-height:50dvh}
+ body.race-view .compact-race .race-stage{--race-max-height:max(3rem,calc(100dvh - 10rem - env(safe-area-inset-bottom,0px)))}
+ .compact-race .race-watch{gap:.1rem;padding:.1rem 0}
+ .compact-race .race-controls button{min-height:28px}
 }
 
 
@@ -304,3 +309,19 @@ body.race-view .compact-race .fullscreen-exit{position:static;transform:none;box
 
 .herd-filters,.compare-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}.herd-filters label,.compare-picker label{font-size:.8rem;margin:0}.compare-sprites{display:flex;gap:.5rem;overflow-x:auto;margin-top:.8rem}.compare-sprites>div{flex:1 0 100px;min-width:0;text-align:center}.compare-sprites canvas{width:100%;height:auto}.compare-sprites .trait-chips{justify-content:center}.compare-scroll{max-width:100%;overflow:auto}.compare-table{width:100%;border-collapse:collapse;font-size:.8rem;text-align:center}.compare-table td,.compare-table th{padding:.5rem .4rem;border-bottom:1px solid var(--line);min-width:68px;white-space:normal;overflow-wrap:anywhere}.compare-table th:first-child{position:sticky;left:0;background:#f6f8f1;text-align:left;min-width:95px;z-index:1}.compare-table thead th{font-size:.78rem}.compare-table .compare-best{background:#d8ead4;color:#245b42;font-weight:700}.compare-genetics{margin-top:.75rem}.compare-genetics summary{cursor:pointer;font-weight:600}.gear-grid,.habitat-journal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.gear-grid>div,.habitat-journal>div,.tournament-standings>div{padding:.55rem;background:#edf3e8;border:1px solid var(--line);border-radius:.55rem}.gear-grid small,.habitat-journal small,.tournament-standings small{display:block;color:var(--muted);font-size:.72rem;margin:.2rem 0}.gear-grid button{width:100%;margin-top:.3rem}.achievement-list{display:flex;flex-wrap:wrap;gap:.35rem}.achievement-list span{border:1px solid #c1aa70;border-radius:1rem;padding:.3rem .55rem;background:#f4edcf;color:#785f2d;font-size:.76rem}.tournament-standings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin:.5rem 0}.tournament-standings strong{font-size:.8rem}.race-splits{font-size:.68rem;grid-column:1/-1}
 .gene-tag-key{margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}.gene-tag-key h4{font-size:.86rem;color:var(--muted);margin:.7rem 0 .25rem}.gene-tag-key>div{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem;padding:.35rem 0;border-bottom:1px solid var(--line)}.gene-tag-key>div small{flex:1 1 135px;font-size:.76rem;line-height:1.35;color:var(--muted)}.gene-tag-key .trait-chips{margin:0}.gene-report small{line-height:1.35}
+
+/* Lifetime race achievements: compact badges and a scrollable profile page. */
+.win-badge{display:inline-flex;align-items:center;gap:.25rem;width:max-content;max-width:100%;border:1px solid #d5c083;border-radius:99px;background:#f7efcf;color:#74551d;padding:.14rem .46rem;font-size:.72rem;font-weight:700;line-height:1.25;white-space:nowrap;text-decoration:none}.win-badge:focus-visible{outline:2px solid var(--accent);outline-offset:2px}a.win-badge:hover{background:#efdfa4;text-decoration:underline}.win-profile-head{display:flex;align-items:center;gap:.8rem}.win-profile-head canvas{width:40%;max-width:150px;height:auto;flex-shrink:0}.win-profile-head h2{margin:.2rem 0}.win-total{font-size:1.3rem;font-weight:800;color:#74551d}.win-count-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.win-count-grid>div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.6rem;border:1px solid var(--line);border-radius:.65rem;background:#edf3e8}.win-count-grid strong{font-size:.82rem}.win-count-grid span{font-weight:750;color:var(--accent);font-variant-numeric:tabular-nums}.win-history article{padding:.65rem 0;border-bottom:1px solid var(--line)}.win-history article>div{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.win-history article p{margin:.2rem 0;font-size:.85rem}.win-history article small{color:var(--muted);font-size:.75rem}.compact-race .race-entry .win-badge{font-size:.62rem;padding:.08rem .25rem;flex-shrink:0}
+
+/* Friendship progress and bonding care. */
+.friendship-meter{background:#eaf0e5;border-radius:.65rem;padding:.55rem .65rem;display:grid;gap:.35rem;margin-bottom:.45rem;width:100%;box-sizing:border-box}
+.friendship-meter>div:first-child,.fullness-meter{display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap}
+.friendship-meter small,.fullness-meter small,.bonding-grid small{color:var(--muted,#53645a);font-size:.84rem}
+.friendship-meter .stat-track,.fullness-meter .stat-track{width:100%;background:#d2dfd0;height:.45rem;border-radius:1rem;overflow:hidden}
+.friendship-meter .stat-track i,.fullness-meter .stat-track i{display:block;height:100%;border-radius:1rem;background:#8b649b}
+.fullness-meter .stat-track i{background:#6a9c6a}
+.fullness-meter{margin-bottom:.65rem}
+.bonding-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.65rem 0}
+.bonding-grid>div{display:grid;align-content:start;gap:.35rem;padding:.6rem;border:1px solid #c8d8c8;border-radius:.65rem;background:#eaf0e5}
+.bonding-grid button{width:100%}
+.trainee-stats .friendship-meter{grid-column:1/-1}

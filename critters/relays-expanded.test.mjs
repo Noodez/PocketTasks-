@@ -39,7 +39,8 @@ assert(long.distance>normal.distance);
 const longRun=R.buildTimeline(runner,M.stats(runner),long.legs[0].plan,1,0,undefined,20);
 const tireless=R.buildTimeline(runner,{...M.stats(runner),endurance:135},long.legs[0].plan,1,0,undefined,20);
 assert(longRun.stamina<tireless.stamina);
-assert(longRun.parts.every(p=>p.staminaFrom>=p.staminaTo));
+assert(longRun.parts.some(p=>p.mode==='walk'&&p.staminaTo>p.staminaFrom));
+assert(longRun.parts.every(p=>p.staminaFrom>=p.staminaTo||p.mode==='walk'&&p.to>p.from));
 assert(tireless.duration<longRun.duration);
 let weakFailures=0,strongFailures=0;
 for(let seed=0;seed<30;seed++){
@@ -95,9 +96,9 @@ ui=createCritterUI({app:{querySelectorAll:()=>[]},getState:()=>s,save(){},render
 const click=(action,data={})=>handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:action,...data}})}});
 const change=(field,value,checked=false)=>handlers.change({target:{value,checked,dataset:{critterField:field}}});
 render();assert(html.includes('Compare creatures'));
-route='compare';render();assert(html.includes('Genetics lab · Compare inherited potential'));assert.match(html,/ · Runner · Adult · Lv \d+/);assert.match(html,/ · Flier · Adult · Lv \d+/);change('compare-2',flier.id);assert(html.includes('Creature 4'));
-const selectionHybrid=M.childOf(flier,swimmer,()=>.5,{mutate:false});selectionHybrid.name='Test Hybrid';selectionHybrid.stageEnd=Date.now()+M.HOUR;s.critters.pets.push(selectionHybrid);render();assert(html.includes('Test Hybrid · Flier + Swimmer · Baby · Lv 1'));s.critters.pets.pop();
-route='gene-lab';render();assert(html.includes('Tag key')&&html.indexOf('Tag key')>html.indexOf('Family')&&html.includes('Wild spectrum')&&html.includes('genetic maximum'));assert.match(html,/ · Jumper · Adult · Lv \d+/);
+route='compare';render();assert(html.includes('Genetics lab · Compare inherited potential'));assert.match(html,/ · Runner · Adult · Friendship Lv \d+/);assert.match(html,/ · Flier · Adult · Friendship Lv \d+/);change('compare-2',flier.id);assert(html.includes('Creature 4'));
+const selectionHybrid=M.childOf(flier,swimmer,()=>.5,{mutate:false});selectionHybrid.name='Test Hybrid';selectionHybrid.stageEnd=Date.now()+M.HOUR;s.critters.pets.push(selectionHybrid);render();assert(html.includes('Test Hybrid · Flier + Swimmer · Baby · Friendship Lv 1'));s.critters.pets.pop();
+route='gene-lab';render();assert(html.includes('Tag key')&&html.indexOf('Tag key')>html.indexOf('Family')&&html.includes('Wild spectrum')&&html.includes('genetic maximum'));assert.match(html,/ · Jumper · Adult · Friendship Lv \d+/);
 s.critters.eggs=[{id:'new-test-egg',child:M.childOf(runner,jumper,()=>.5),readyAt:0}];
 route='hatchery';render();assert(html.includes('Hatch all ready eggs (1)'));click('hatch-all');assert.equal(s.critters.eggs.length,0);assert.equal(route,'hatchery');assert(html.includes('Hatch all ready eggs (0)'));
 route='training';render();assert(html.includes('Championship')&&html.includes('Course type')&&html.includes('Stop automatically'));
@@ -131,4 +132,79 @@ console.log('PASS compare, lab tag legend, hatch-all UI, tournament and course c
  assert(M.commissionLitter(state,a,s1,5));
  for(const fn of [()=>M.purchaseEgg(state,s1,s1),()=>M.previewOffspring(s1,s1,1),()=>M.commissionLitter(state,s1,s1,5),()=>M.buyCustomPup(state,s1,s1,preview)])assert.throws(fn,/different adult/);
  console.log('PASS unrestricted distinct adult family breeding, tighter full-sibling genetics, purchase, exact preview, breeder, and self-pair rejection.');
+}
+
+// A single page scroll listener compacts the sticky watch, retains the scroll
+// position across rendered results and auto rounds, and expands at the top.
+{
+ const state=freshCreatureSave();state.player.completed=1000;
+ const d=state.critters,p=M.addPet(d,M.founder('flier',()=>.5));p.xp=M.xpForLevel(5);
+ let route='training',markup='',sceneOptions,scrollCb,compact=false;
+ const card={classList:{toggle:(key,on)=>{assert.equal(key,'race-scrolled');compact=on}}};
+ const app={scrollTop:0,querySelector:selector=>selector==='.compact-race'&&markup.includes('compact-race')?card:null,querySelectorAll:()=>[],addEventListener:(type,fn)=>{assert.equal(type,'scroll');scrollCb=fn},removeEventListener:(type,fn)=>{if(scrollCb===fn)scrollCb=null}};
+ globalThis.location={hash:'#training'};
+ const element={};document.getElementById=id=>id==='race'?element:null;
+ let ui;
+ const render=()=>{ui.stop(route);markup=ui.view(route);app.scrollTop=0;ui.mount(route)};
+ ui=createCritterUI({app,getState:()=>state,save(){},render,open:r=>{route=r;location.hash='#'+r;render()},tell:m=>{throw Error(m)},scene:(c,p,o)=>{sceneOptions=o;return()=>{}}});
+ render();handlers.change({target:{dataset:{critterField:'race-focus'},value:'climb'}});assert(markup.includes('Strong winds ground every flier'));
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'train'}})}});
+ assert(markup.includes('class="race-watch"')&&!compact&&scrollCb);
+ app.scrollTop=100;scrollCb();assert(compact);
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'full-stats'}})}});
+ assert(compact&&app.scrollTop===100&&markup.includes('race-scrolled'));
+ assert(markup.includes('aria-label="Friendship progress"')&&markup.includes('♡ Friendship Lv 5'));
+ sceneOptions.done();assert(compact&&app.scrollTop===100&&markup.includes('race-scrolled'));assert(markup.includes((p.xp-M.xpForLevel(M.level(p)))+' / '+M.xpRequired(M.level(p))+' XP'));
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'next-training'}})}});
+ assert(compact&&app.scrollTop===100&&markup.includes('Round 2'));
+ app.scrollTop=8;scrollCb();assert(compact);
+ app.scrollTop=0;scrollCb();assert(!compact);
+ route='training';location.hash='#training';render();assert(!scrollCb);
+ for(const k of M.STATS)p.training[k]=2;p.training.jump=0;
+ handlers.change({target:{dataset:{critterField:'race-focus'},value:M.TRAIN_ALL}});
+ assert(markup.includes('Train All · Lowest average')&&markup.includes('Next: Jump power'));
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'train'}})}});
+ assert.equal(sceneOptions.session.skill,'jump');assert(markup.includes('Train All · Jump power'));
+ sceneOptions.done();p.training.jump=2;p.training.recovery=0;
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'next-training'}})}});
+ assert.equal(sceneOptions.session.skill,'recovery');assert(markup.includes('Train All · Recovery'));
+ route='training';location.hash='#training';render();assert(markup.includes('Bonding activities'));
+ console.log('PASS single race-page scroll: compact at scroll, expand at top, retain scroll/full stats/results/next round, clean up on leaving.');
+}
+
+// Lifetime badges use the saved win count, with one credit per winning
+// participant, category totals, and a bounded detailed victory history.
+{
+ const state=freshCreatureSave();state.player.completed=10000;
+ const d=state.critters;
+ const [a,b,c,spare]=['runner','jumper','flier','swimmer'].map(t=>M.addPet(d,M.founder(t,()=>.5)));
+ a.records={wins:4,races:7}; // Older saves retain totals without invented categories.
+ const race=M.makeRace(d,[a.id,b.id,c.id],'woodland',()=>.5,100,15,'mixed');
+ race.outcome='win';race.placement=1;
+ assert(M.completeRace(state,race));assert(!M.completeRace(state,race));
+ assert.equal(M.recordsOf(a).wins,5);assert.equal(M.recordsOf(b).wins,1);assert.equal(M.recordsOf(c).wins,1);assert.equal(M.recordsOf(spare).wins,0);
+ for(const [i,p] of [a,b,c].entries()){
+   const r=M.recordsOf(p);assert.equal(r.winCounts.format[3],1);assert.equal(r.winCounts.course.mixed,1);
+   assert.equal(r.winCounts.terrain[race.plan.legs[i].habitat],1);assert.equal(r.winHistory[0].leg,i+1);
+ }
+ const lose=M.makeRace(d,[a.id],'meadow',()=>.5,100,14,'land');lose.outcome='loss';lose.placement=2;assert(M.completeRace(state,lose));
+ const draw=M.makeRace(d,[a.id],'meadow',()=>.5,100,14,'land');draw.outcome='draw';draw.placement=1;assert(M.completeRace(state,draw));
+ const training=M.makeTraining(d,[a.id],'climb',100,1,()=>.5);assert(M.completeTraining(state,training));assert.equal(a.records.wins,5);
+ // More detailed records than the history window: counts remain lifetime totals.
+ const solo=M.makeRace(d,[a.id],'meadow',()=>.5,100,33,'land');solo.outcome='win';solo.placement=1;
+ for(let i=0;i<105;i++){const session=structuredClone(solo);session.id='sim-win-'+i;assert(M.completeRace(state,session));}
+ const saved=loadCreatureSave(JSON.parse(JSON.stringify(state)));
+ const pet=saved.critters.pets.find(p=>p.id===a.id),r=M.recordsOf(pet);
+ assert.equal(r.wins,110);assert.equal(r.winCounts.format[1],105);assert.equal(r.winCounts.format[3],1);
+ assert.equal(r.winCounts.course.land,105);assert.equal(r.winCounts.terrain.meadow,105);assert.equal(r.winHistory.length,M.WIN_HISTORY_LIMIT);
+ assert.equal(r.wins-Object.values(r.winCounts.format).reduce((a,b)=>a+b,0),4);
+ let route='herd',arg='',html='',ui;
+ const render=()=>html=ui.view(route,arg);
+ ui=createCritterUI({app:{querySelectorAll:()=>[]},getState:()=>saved,save(){},render,open:r=>{[route,arg]=r.split('/');render()},tell:m=>{throw Error(m)}});
+ render();assert(html.includes('110 wins')&&html.includes('Most race wins'));
+ route='critter';arg=a.id;render();assert(html.includes('href="#wins/'+a.id+'"')&&html.includes('View win profile'));
+ route='wins';render();assert(html.includes('Badge case')&&html.includes('4 earlier wins')&&html.includes('Most recent 100 wins')&&html.includes('Terrain of winning leg'));
+ handlers.change({target:{dataset:{critterField:'win-filter'},value:'3'}});assert(html.includes('No detailed wins match this view yet.'));
+ handlers.change({target:{dataset:{critterField:'win-filter'},value:'1'}});assert.equal((html.match(/<article>/g)||[]).length,M.WIN_HISTORY_LIMIT);
+ console.log('PASS lifetime race badges: older totals preserved, separate categories and relay teammates, no loss/draw/training credit, bounded history, save/reload and win-profile filters.');
 }

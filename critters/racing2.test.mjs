@@ -130,3 +130,30 @@ assert(mixedJump.entries[0].earned.skills.jump>0);assert(mixedJump.entries[0].ea
 assert(!mixedJump.entries[0].earned.skills.fly);
 assert(mixedJump.entries.every(e=>Object.values(e.earned.skills).every(n=>n>0)));
 console.log('PASS four obstacle types, larger heights, jump distance, ground-only covered jumps, flying over open hurdles, actual skill XP, and single payout.');
+
+// Windy climbing terrain is always grounded, irrespective of flight power.
+// There are mandatory climbing obstacles even when the old air-obstacle roll
+// would have selected an obstacle that only affected fliers.
+const wingedClimber=M.founder('flier',()=>.5);
+const wingPower={...M.stats(wingedClimber),fly:240,climb:50,speed:70};
+for(const h of ['woodland','crags','mountains']){
+ assert.equal(R.TERRAINS[h].groundedByWind,true);
+ assert.notEqual(R.chooseMode(wingedClimber,wingPower,h,R.SECTION,[],'fly').mode,'fly');
+ for(let seed=0;seed<24;seed++){
+   const plan=R.coursePlan(h,{training:true,round:1+seed,raceLevel:7,skill:'climb',rng:()=>seed/24});
+   const obstacles=R.visibleObstacles(plan,0,plan.distance,4096);
+   assert(obstacles.length&&obstacles.every(o=>o.type==='climb'));
+   const timeline=R.buildTimeline(wingedClimber,wingPower,plan,.7,0,'climb',7);
+   assert(timeline.parts.every(p=>p.mode!=='fly'));
+   const counts=R.activityCounts(timeline,6);assert(counts.climb>0);assert(!counts.fly);
+ }
+}
+for(const h of ['meadow','lake','sky']){
+ assert.equal(R.TERRAINS[h].groundedByWind,false);
+ assert.equal(R.chooseMode(wingedClimber,wingPower,h,R.SECTION,[],'run').mode,'fly');
+}
+const windyState=freshCreatureSave();windyState.player.completed=5000;
+const windyPet=M.addPet(windyState.critters,wingedClimber);windyPet.xp=M.xpForLevel(7);
+const gripSession=M.makeTraining(windyState.critters,[windyPet.id],'climb',100,1,()=>.13);
+assert(M.completeTraining(windyState,gripSession));assert(gripSession.entries[0].earned.skills.climb>0);assert(!gripSession.entries[0].earned.skills.fly);assert.equal(windyPet.training.fly,0);
+console.log('PASS 72 windy courses: no flight, mandatory Grip obstacles, actual capped award path and flight restored on open terrain.');

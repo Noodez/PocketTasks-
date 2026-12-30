@@ -1,6 +1,6 @@
-import './rig.js?v=023023';
-import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023023';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty} from './racing2.js?v=023023';
+import './rig.js?v=023025';
+import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023025';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty} from './racing2.js?v=023025';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -116,6 +116,18 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
      else if(id==='tundra'||id==='dunes'){ellipse(ctx,x,yy,7,1.5,c[4]);}
      else{ctx.strokeStyle=c[2];ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+3,yy-5);ctx.stroke();}
    }
+   if(h.groundedByWind){
+     // Gusts live in the terrain, not on the camera or the animal. Clip at
+     // terrain boundaries, and keep them behind creatures and obstacle art.
+     ctx.save();ctx.beginPath();ctx.rect(a,y,b-a+1,lane);ctx.clip();
+     const travel=motion&&started&&!waiting?elapsed*.10:0,extent=Math.max(1,b-a+80);
+     ctx.strokeStyle='#f8fbef';ctx.globalAlpha=.65;ctx.lineWidth=2;ctx.lineCap='round';
+     for(let z=0;z<8;z++){
+       const x=a+((z*97+travel)%extent)-40,yy=y+35+(z*29)%Math.max(20,lane-70),len=26+(z%3)*13;
+       ctx.beginPath();ctx.moveTo(x,yy);ctx.quadraticCurveTo(x+len*.55,yy-9,x+len,yy-4);ctx.stroke();
+     }
+     ctx.restore();
+   }
    if(j>0){ctx.strokeStyle='#ffffff77';ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x1,y+lane);ctx.stroke();ctx.setLineDash([]);}
  }
  const start=wx(0),finish=wx(plan.distance);
@@ -157,11 +169,11 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
    lift=jumpLift(sample.obstacle,sample.phase);mode='jump';
  }
  if(!waiting&&started&&sample.kind==='transition'&&mode==='fly')lift*=sample.phase;
- if(!waiting&&started&&sample.kind==='transition'&&sample.obstacle?.fromMode==='fly'&&mode!=='fly'){lift=65*(1-sample.phase);if(sample.phase<.8)mode='fly';}
+ if(!waiting&&started&&['transition','landing'].includes(sample.kind)&&sample.obstacle?.fromMode==='fly'&&mode!=='fly'){lift=65*(1-sample.phase);if(sample.phase<.8)mode='fly';}
  if(mode==='swim')lift=-8;
  const glow=homelandEffect(entry.p,sample.terrain,TERRAINS[sample.terrain]?.family).glow;
  if(glow){ctx.save();ctx.shadowColor='rgba(255,245,177,'+(.35*glow)+')';ctx.shadowBlur=12*glow;ctx.fillStyle='rgba(255,244,170,'+(.08*glow)+')';ctx.beginPath();ctx.ellipse(x,baseline-42-lift,63,35,0,0,2*Math.PI);ctx.fill();ctx.restore();}
- const phase=mode==='jump'?(sample.phase*(sample.kind==='combination'?2:1))%1:motion&&!waiting&&started?elapsed/(cycles[mode]||cycles.walk):0;
+ const phase=mode==='jump'?(sample.phase*(sample.kind==='combination'?2:1))%1:motion&&!waiting&&started?elapsed/(cycles[mode]||cycles.walk)*(sample.intensity==='slow'&&(mode==='fly'||mode==='swim')?.55:1):0;
  if(relay?.next){
    const nx=wx(relay.next.legFrom);
    // A waiting teammate is parked to the side of the exchange zone, not running.
@@ -177,8 +189,8 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
  ctx.fillStyle=entry.team==='rival'?'#8a6544':entry.team==='rival2'?'#7866a2':'#448368';ctx.fillRect(0,y,5,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
  ctx.fillStyle='#305344';ctx.font='bold 17px system-ui';ctx.textAlign='left';ctx.fillText((relay?(entry.team==='you'?'You':entry.team==='rival'?'Rival 1':'Rival 2')+' · ':'')+entry.p.name.slice(0,23),12,y+18);
  const statusLeft=x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36:y+18;
- ctx.textAlign=statusLeft?'left':'right';ctx.font='13px system-ui';ctx.fillText(waiting?((relay?relay.teamFinishMs:entry.finishMs)/1000).toFixed(1)+'s':!started?'Ready':relay?.handoff?'Handoff → '+relay.next.p.name:sample.kind==='distracted'?'Distracted':sample.kind==='stumble'?'Stumbled · retrying':sample.kind==='tired'?'Tiring':isJump(sample.kind)?(sample.kind==='combination'?'Combo jumps':sample.kind==='covered-ditch'?'Ditch jump':sample.kind==='covered-hurdle'?'Covered jump':'Jump'):sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font='11px system-ui';ctx.fillText((relay?'Leg '+(entry.leg+1)+' / '+plan.legs.length+' · ':'')+(TERRAINS[sample.terrain]?.label||''),statusX,statusY+14);
- const stamina=Math.max(0,Math.min(1,sample.stamina??1)),barX=statusLeft?statusX:statusX-68;ctx.fillStyle='#e6ebe0c0';ctx.fillRect(barX,statusY+20,68,5);ctx.fillStyle=stamina<.25?'#b27a58':'#55846a';ctx.fillRect(barX,statusY+20,68*stamina,5);ctx.textAlign='left';
+ ctx.textAlign=statusLeft?'left':'right';ctx.font='13px system-ui';ctx.fillText(waiting?((relay?relay.teamFinishMs:entry.finishMs)/1000).toFixed(1)+'s':!started?'Ready':relay?.handoff?'Handoff → '+relay.next.p.name:sample.kind==='transition'&&sample.obstacle?.fromMode==='fly'&&TERRAINS[sample.terrain]?.groundedByWind?'Landing · wind':sample.kind==='landing'?'Landing · tired':sample.kind==='recovering'?'Walking · recovering':sample.kind==='recovery-drill'?'Recovery walk':sample.kind==='slow-swim'?'Slow swim · tired':sample.kind==='distracted'?(sample.mode==='fly'?'Slow flight · distracted':sample.mode==='swim'?'Slow swim · distracted':'Walk · distracted'):sample.kind==='stumble'?'Stumbled · retrying':sample.kind==='tired'?'Tiring':isJump(sample.kind)?(sample.kind==='combination'?'Combo jumps':sample.kind==='covered-ditch'?'Ditch jump':sample.kind==='covered-hurdle'?'Covered jump':'Jump'):sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font='11px system-ui';ctx.fillText((relay?'Leg '+(entry.leg+1)+' / '+plan.legs.length+' · ':'')+(TERRAINS[sample.terrain]?.label||'')+(TERRAINS[sample.terrain]?.groundedByWind?' · no flight':''),statusX,statusY+14);
+ const stamina=Math.max(0,Math.min(1,sample.stamina??1)),barX=statusLeft?statusX:statusX-68;ctx.fillStyle='#e6ebe0c0';ctx.fillRect(barX,statusY+20,68,5);ctx.fillStyle=sample.recovering||stamina<=.25?'#b27a58':'#55846a';ctx.fillRect(barX,statusY+20,68*stamina,5);ctx.textAlign='left';
  ctx.restore();
 }
 // A creature loses concentration briefly, moving at forty percent of running
