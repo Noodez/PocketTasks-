@@ -66,12 +66,12 @@ open('training');change('training-slot-1',b.id);assert.deepEqual(d.trainingRoste
 const groupKey=trainingKeyFor(d,d.trainingRoster);setTrainingRound(d,groupKey,4);saveTrainingPreferences(d,groupKey,{skill:'speed',auto:false,stopAtCap:true});
 click('training-move-up',{slot:'1'});assert.deepEqual(d.trainingRoster,[b.id,a.id]);assert.equal(trainingKeyFor(d,d.trainingRoster),groupKey);assert.equal(trainingRound(d,groupKey),4);
 click('train');assert.equal(route,'race',notice);assert.deepEqual(d.raceSession.entries.map(e=>e.p.id),[b.id,a.id]);assert.equal(d.raceSession.round,4);
-const duoRatio=Number(html.match(/--track-ratio:([0-9.]+)/)[1]);assert.equal(soloRatio,duoRatio);
+const duoRatio=Number(html.match(/--track-ratio:([0-9.]+)/)[1]);assert(duoRatio<soloRatio);assert.equal(720/duoRatio,2*(720/soloRatio)-8);
 ui.mount('race');sceneOpts.done();assert.equal(trainingRound(d,groupKey),5);assert.match(html,/SPD|END|FOC/);
 open('training');change('training-slot-2',friends[0].id);assert.equal(d.trainingRoster.length,3);assert.match(html,/training-slot-3/);
-click('train');assert.equal(d.raceSession.entries.length,3);assert(Number(html.match(/--track-ratio:([0-9.]+)/)[1])<duoRatio);ui.mount('race');sceneOpts.done();
+click('train');assert.equal(d.raceSession.entries.length,3);assert(Number(html.match(/--track-ratio:([0-9.]+)/)[1])>duoRatio);ui.mount('race');sceneOpts.done();
 open('training');for(let i=3;i<6;i++)change('training-slot-'+i,friends[i-2].id);
 assert.equal(d.trainingRoster.length,6);assert(!html.includes('training-slot-6'));assert.equal(trainingKeyFor(d,d.trainingRoster),'all');
 const restored=loadCreatureSave(JSON.parse(JSON.stringify(state)));assert.deepEqual(restored.critters.trainingRoster,d.trainingRoster);assert.equal(trainingRound(restored.critters,groupKey),5);
 change('training-slot-0','');assert.equal(d.trainingRoster.length,5);assert.match(html,/training-slot-5/);
-console.log('Progressive six slots, ordered lanes, saved cohort rounds and solo/duo zoom passed.');
+console.log('Progressive six slots, ordered lanes, saved cohort rounds and double-height solo/duo lanes passed.');
