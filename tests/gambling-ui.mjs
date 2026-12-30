@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
-import {founder,addPet} from '../critters/model.js';
+import {founder,addPet,trainingKeyFor,trainingRound,setTrainingRound,saveTrainingPreferences,trainingPreferences} from '../critters/model.js';
 import {racePlaybackRate} from '../critters/racing2.js';
 globalThis.window={};globalThis.location={hash:'#training'};
 globalThis.confirm=()=>true;
@@ -53,3 +53,25 @@ console.log('Baby care growth boosts, full snack meter, purchases, and instant m
 for(const [sections,rate] of [[0,2],[1,2],[4,2],[5,3],[9,3],[10,4],[14,4],[15,5],[50,12]]){assert.equal(racePlaybackRate({playback:2,plan:{sections}}),rate);assert.equal(racePlaybackRate({playback:1,plan:{sections}}),1);}
 assert.equal(racePlaybackRate(),1);
 console.log('Course-length playback multiplier boundaries and normal-speed toggle passed.');
+
+// Ordered training slots progressively reveal the next available place.
+const d=state.critters;
+const friends=Array.from({length:4},()=>addPet(d,founder('runner')));
+d.trainingRoster=[a.id];open('training');assert.match(html,/training-slot-0/);assert.match(html,/training-slot-1/);assert(!html.includes('training-slot-2'));
+setTrainingRound(d,a.id,8);render();assert.match(html,/Training round 8/);
+click('train');assert.equal(route,'race',notice);assert.equal(d.raceSession.entries.length,1);
+const soloRatio=Number(html.match(/--track-ratio:([0-9.]+)/)[1]);
+ui.mount('race');sceneOpts.done();assert.equal(trainingRound(d,a.id),9);
+open('training');change('training-slot-1',b.id);assert.deepEqual(d.trainingRoster,[a.id,b.id]);assert.match(html,/training-slot-2/);
+const groupKey=trainingKeyFor(d,d.trainingRoster);setTrainingRound(d,groupKey,4);saveTrainingPreferences(d,groupKey,{skill:'speed',auto:false,stopAtCap:true});
+click('training-move-up',{slot:'1'});assert.deepEqual(d.trainingRoster,[b.id,a.id]);assert.equal(trainingKeyFor(d,d.trainingRoster),groupKey);assert.equal(trainingRound(d,groupKey),4);
+click('train');assert.equal(route,'race',notice);assert.deepEqual(d.raceSession.entries.map(e=>e.p.id),[b.id,a.id]);assert.equal(d.raceSession.round,4);
+const duoRatio=Number(html.match(/--track-ratio:([0-9.]+)/)[1]);assert.equal(soloRatio,duoRatio);
+ui.mount('race');sceneOpts.done();assert.equal(trainingRound(d,groupKey),5);assert.match(html,/SPD|END|FOC/);
+open('training');change('training-slot-2',friends[0].id);assert.equal(d.trainingRoster.length,3);assert.match(html,/training-slot-3/);
+click('train');assert.equal(d.raceSession.entries.length,3);assert(Number(html.match(/--track-ratio:([0-9.]+)/)[1])<duoRatio);ui.mount('race');sceneOpts.done();
+open('training');for(let i=3;i<6;i++)change('training-slot-'+i,friends[i-2].id);
+assert.equal(d.trainingRoster.length,6);assert(!html.includes('training-slot-6'));assert.equal(trainingKeyFor(d,d.trainingRoster),'all');
+const restored=loadCreatureSave(JSON.parse(JSON.stringify(state)));assert.deepEqual(restored.critters.trainingRoster,d.trainingRoster);assert.equal(trainingRound(restored.critters,groupKey),5);
+change('training-slot-0','');assert.equal(d.trainingRoster.length,5);assert.match(html,/training-slot-5/);
+console.log('Progressive six slots, ordered lanes, saved cohort rounds and solo/duo zoom passed.');

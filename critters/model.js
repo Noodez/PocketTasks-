@@ -123,13 +123,24 @@ export function equipGear(state,p,key){
  p.gear=key;return cost;
 }
 export const TRAIN_ALL='all-skills';
+export const normalizeTrainingRoster=(d,ids)=>[...new Set((Array.isArray(ids)?ids:[]).filter(id=>d.party.includes(id)&&d.pets.some(p=>p.id===id&&isMature(p))))].slice(0,PARTY);
+export function trainingKeyFor(d,ids){
+ const list=normalizeTrainingRoster(d,ids);
+ if(list.length<=1)return list[0]||'all';
+ if(list.length===d.party.filter(id=>d.pets.some(p=>p.id===id&&isMature(p))).length)return 'all';
+ return 'group:'+JSON.stringify([...list].sort());
+}
+const validTrainingKey=(d,key)=>{
+ if(key==='all'||d.pets.some(p=>p.id===key))return true;
+ if(typeof key!=='string'||!key.startsWith('group:'))return false;
+ try{const ids=JSON.parse(key.slice(6));return Array.isArray(ids)&&ids.length>=2&&ids.length<=PARTY&&new Set(ids).size===ids.length&&ids.every(id=>typeof id==='string'&&d.pets.some(p=>p.id===id))&&key==='group:'+JSON.stringify([...ids].sort());}catch{return false;}
+};
 export const trainingPreferences=(d,key)=>{const q=d.trainingPrefs?.[key];return {skill:(STATS.includes(q?.skill)||q?.skill===TRAIN_ALL)?q.skill:'speed',auto:q?.auto!==false,stopAtCap:q?.stopAtCap!==false};};
-export function saveTrainingPreferences(d,key,prefs){if(key!=='all'&&!d.pets.some(p=>p.id===key))return;d.trainingPrefs??={};d.trainingPrefs[key]=trainingPreferences({trainingPrefs:{[key]:prefs}},key);}
-const validTrainingKey=(d,key)=>key==='all'||d.pets.some(p=>p.id===key);
+export function saveTrainingPreferences(d,key,prefs){if(!validTrainingKey(d,key))return;d.trainingPrefs??={};d.trainingPrefs[key]=trainingPreferences({trainingPrefs:{[key]:prefs}},key);}
 export const trainingRound=(d,key)=>Math.floor(num(d.trainingRounds?.[key],1,1,100000));
 export function setTrainingRound(d,key,round){if(!validTrainingKey(d,key))return;d.trainingRounds??={};d.trainingRounds[key]=trainingRound({trainingRounds:{[key]:round}},key);}
 const expeditionData=()=>({visits:{},catches:{},habitat:null,encounters:[],deep:false});
-export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null,trainingPrefs:{},trainingRounds:{all:1},exploration:expeditionData(),tournamentHistory:[],raceSession:null,raceBatch:null,raceHistory:[],raceLedger:{fees:0,payouts:0,refunds:0},raceSettings:null,breedingPreview:null}}
+export function defaultCritterData(){return {version:SCHEMA,pets:[],eggs:[],hatchSupplies:Object.fromEntries(Object.keys(HATCH_SUPPLIES).map(k=>[k,0])),discovered:[],party:[],active:null,adopted:false,habitat:'meadow',raceWins:0,best:{},flags:[],npcPool:[],breeder:null,trainingRoster:null,trainingPrefs:{},trainingRounds:{all:1},exploration:expeditionData(),tournamentHistory:[],raceSession:null,raceBatch:null,raceHistory:[],raceLedger:{fees:0,payouts:0,refunds:0},raceSettings:null,breedingPreview:null}}
 // Convert old XP units once per creature, preserving the old level and its
 // progress. An exact old ceiling remains an exact ceiling in the new units.
 function normalizeCreatureXP(p){
@@ -161,13 +172,15 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
  d.npcPool=(Array.isArray(raw.npcPool)?raw.npcPool:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(-64);
  if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(1,Math.floor(raw.breeder.buybackPrice)):1};
- d.trainingPrefs=Object.fromEntries(['all',...d.pets.map(p=>p.id)].filter(key=>raw.trainingPrefs?.[key]).map(key=>[key,trainingPreferences(raw,key)]));
+ d.trainingRoster=normalizeTrainingRoster(d,Array.isArray(raw.trainingRoster)?raw.trainingRoster:raw.raceSession?.training&&Array.isArray(raw.raceSession.entries)?raw.raceSession.entries.map(e=>e.p?.id):[d.active]);
+ d.trainingPrefs=Object.fromEntries(Object.keys(raw.trainingPrefs||{}).filter(key=>validTrainingKey(d,key)).map(key=>[key,trainingPreferences(raw,key)]));
  // Recover old completed-round records where available. Explicit stored
  // counters, including an intentional reset to round 1, always win.
  const partyRecords=d.party.map(key=>d.pets.find(p=>p.id===key)?.lastTraining);
  const shared=partyRecords.length>1&&partyRecords.every(r=>Number.isFinite(r?.round)&&r.round===partyRecords[0].round&&r.skill===partyRecords[0].skill);
  setTrainingRound(d,'all',raw.trainingRounds?.all??(shared?partyRecords[0].round+1:1));
  for(const p of d.pets)setTrainingRound(d,p.id,raw.trainingRounds?.[p.id]??((p.lastTraining?.round||0)+1));
+ for(const key of Object.keys(raw.trainingRounds||{}).filter(k=>k.startsWith('group:')&&validTrainingKey(d,k)))setTrainingRound(d,key,raw.trainingRounds[key]);
 
  const x=raw.exploration;if(x&&typeof x==='object'){
    d.exploration={visits:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.visits?.[k],0,0,1e9))])),catches:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.catches?.[k],0,0,1e9))])),habitat:Object.hasOwn(HABITATS,x.habitat)?x.habitat:null,encounters:(Array.isArray(x.encounters)?x.encounters:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(0,3),deep:!!x.deep};
