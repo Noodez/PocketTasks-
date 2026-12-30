@@ -100,9 +100,20 @@ export function inheritPerfectLine(child,a,b,stats){
  return active.every(t=>union.has(t))?active:[];
 }
 export const perfectUltimate=(p,stats)=>perfectedLine(p,stats).length===5;
+// Family crosses are permitted in this fictional breeding system. A known
+// close relative has a smaller normal inheritance spread, not a stat bonus.
+export function familyCross(a,b){
+ if(!a||!b||a.id===b.id)return '';
+ const ap=a.parents||[],bp=b.parents||[];
+ if(ap.includes(b.id)||bp.includes(a.id))return 'Parent & offspring';
+ const shared=new Set(ap.filter(id=>bp.includes(id))).size;
+ return shared>=2?'Full siblings':shared===1?'Half siblings':'';
+}
 export function inheritedGene(a,b,k,rng=Math.random){
+ const relation=familyCross(a,b),spread=relation==='Half siblings'?1.5:relation?1:2;
  const av=normalizeGene(a.potential?.[k],a.geneCap),bv=normalizeGene(b.potential?.[k],b.geneCap),mixed=(a.traits||[]).join('+')!==(b.traits||[]).join('+');
- const value=Math.max(20,Math.min(GENE_CAP,Math.round(Math.min(av,bv)-2+(Math.abs(av-bv)+4)*rng())));
+ const value=Math.max(20,Math.min(GENE_CAP,Math.round(Math.min(av,bv)-spread+(Math.abs(av-bv)+2*spread)*rng())));
  if(value===GENE_CAP&&mixed&&rng()>(av===GENE_CAP&&bv===GENE_CAP?.60:.02))return GENE_CAP-1;
  return value;
 }
+
