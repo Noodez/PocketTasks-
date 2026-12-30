@@ -95,8 +95,9 @@ ui=createCritterUI({app:{querySelectorAll:()=>[]},getState:()=>s,save(){},render
 const click=(action,data={})=>handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:action,...data}})}});
 const change=(field,value,checked=false)=>handlers.change({target:{value,checked,dataset:{critterField:field}}});
 render();assert(html.includes('Compare creatures'));
-route='compare';render();assert(html.includes('Genetics lab · Compare inherited potential'));change('compare-2',flier.id);assert(html.includes('Creature 4'));
-route='gene-lab';render();assert(html.includes('Tag key')&&html.indexOf('Tag key')>html.indexOf('Family')&&html.includes('Wild spectrum')&&html.includes('genetic maximum'));
+route='compare';render();assert(html.includes('Genetics lab · Compare inherited potential'));assert.match(html,/ · Runner · Adult · Lv \d+/);assert.match(html,/ · Flier · Adult · Lv \d+/);change('compare-2',flier.id);assert(html.includes('Creature 4'));
+const selectionHybrid=M.childOf(flier,swimmer,()=>.5,{mutate:false});selectionHybrid.name='Test Hybrid';selectionHybrid.stageEnd=Date.now()+M.HOUR;s.critters.pets.push(selectionHybrid);render();assert(html.includes('Test Hybrid · Flier + Swimmer · Baby · Lv 1'));s.critters.pets.pop();
+route='gene-lab';render();assert(html.includes('Tag key')&&html.indexOf('Tag key')>html.indexOf('Family')&&html.includes('Wild spectrum')&&html.includes('genetic maximum'));assert.match(html,/ · Jumper · Adult · Lv \d+/);
 s.critters.eggs=[{id:'new-test-egg',child:M.childOf(runner,jumper,()=>.5),readyAt:0}];
 route='hatchery';render();assert(html.includes('Hatch all ready eggs (1)'));click('hatch-all');assert.equal(s.critters.eggs.length,0);assert.equal(route,'hatchery');assert(html.includes('Hatch all ready eggs (0)'));
 route='training';render();assert(html.includes('Championship')&&html.includes('Course type')&&html.includes('Stop automatically'));
