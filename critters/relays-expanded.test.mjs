@@ -150,6 +150,8 @@ console.log('PASS compare, lab tag legend, hatch-all UI, tournament and course c
  render();handlers.change({target:{dataset:{critterField:'race-focus'},value:'climb'}});assert(markup.includes('Strong winds ground every flier'));
  handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'train'}})}});
  assert(markup.includes('class="race-watch"')&&!compact&&scrollCb);
+ app.scrollTop=30;scrollCb();assert(!compact);
+ app.scrollTop=64;scrollCb();assert(compact);
  app.scrollTop=100;scrollCb();assert(compact);
  handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'full-stats'}})}});
  assert(compact&&app.scrollTop===100&&markup.includes('race-scrolled'));
@@ -157,18 +159,22 @@ console.log('PASS compare, lab tag legend, hatch-all UI, tournament and course c
  sceneOptions.done();assert(compact&&app.scrollTop===100&&markup.includes('race-scrolled'));assert(markup.includes((p.xp-M.xpForLevel(M.level(p)))+' / '+M.xpRequired(M.level(p))+' XP'));
  handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'next-training'}})}});
  assert(compact&&app.scrollTop===100&&markup.includes('Round 2'));
- app.scrollTop=8;scrollCb();assert(compact);
+ app.scrollTop=30;scrollCb();assert(compact);
  app.scrollTop=0;scrollCb();assert(!compact);
  route='training';location.hash='#training';render();assert(!scrollCb);
  for(const k of M.STATS)p.training[k]=2;p.training.jump=0;
  handlers.change({target:{dataset:{critterField:'race-focus'},value:M.TRAIN_ALL}});
  assert(markup.includes('Train All · Lowest average')&&markup.includes('Next: Jump power'));
  handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'train'}})}});
- assert.equal(sceneOptions.session.skill,'jump');assert(markup.includes('Train All · Jump power'));
+ assert.equal(sceneOptions.session.skill,'jump');assert.equal(sceneOptions.session.round,2);assert(markup.includes('Train All · Jump power'));
  sceneOptions.done();p.training.jump=2;p.training.recovery=0;
  handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'next-training'}})}});
  assert.equal(sceneOptions.session.skill,'recovery');assert(markup.includes('Train All · Recovery'));
- route='training';location.hash='#training';render();assert(markup.includes('Bonding activities'));
+ route='training';location.hash='#training';render();assert(markup.includes('Bonding activities'));assert(markup.includes('Training round 3'));
+ const restored=M.normalizeData(JSON.parse(JSON.stringify(d)),Date.now(),100);
+ assert.equal(M.trainingRound(restored,p.id),3);
+ handlers.click({target:{closest:()=>({disabled:false,dataset:{critterAction:'reset-training-round'}})}});
+ assert(markup.includes('Training round 1'));assert.equal(M.trainingRound(d,p.id),1);
  console.log('PASS single race-page scroll: compact at scroll, expand at top, retain scroll/full stats/results/next round, clean up on leaving.');
 }
 

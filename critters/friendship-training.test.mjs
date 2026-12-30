@@ -9,7 +9,7 @@ const runner=M.addPet(d,M.founder('runner',()=>.5)),flier=M.addPet(d,M.founder('
 const now=100*M.HOUR;
 for(const p of [runner,flier,swimmer])p.xp=M.xpForLevel(10);
 assert.equal(M.friendshipLevel(runner),10);
-assert.equal(M.skillCap(runner),10);
+assert.equal(M.skillCap(runner),11);
 const before=runner.xp;for(let i=0;i<4;i++)assert.equal(M.feed(d,runner,now),5);
 assert.equal(runner.xp,before+20);assert.equal(M.fullness(runner,now),4);
 assert.throws(()=>M.feed(d,runner,now+1),/full/);
@@ -67,7 +67,7 @@ const next=M.makeTraining(d,[runner.id,flier.id],M.TRAIN_ALL,10,2,()=>.5);
 assert.equal(next.skill,'fly');assert(next.entries[1].timeline.parts.some(p=>p.mode==='fly'));
 assert(!next.entries[0].timeline.parts.some(p=>p.mode==='fly'));
 M.saveTrainingPreferences(d,'all',{skill:M.TRAIN_ALL,auto:true});assert.equal(M.trainingPreferences(d,'all').skill,M.TRAIN_ALL);
-for(const p of [runner,flier])for(const k of M.STATS)p.training[k]=9;
+for(const p of [runner,flier])for(const k of M.STATS)M.grantSkillXP(p,k,1e9,10);
 assert.equal(M.lowestTrainingSkill([runner,flier],10),null);
 const capped=M.makeTraining(d,[runner.id,flier.id],M.TRAIN_ALL,10,3,()=>.5);
 assert.equal(capped.skill,'speed');assert.equal(capped.trainingMode,M.TRAIN_ALL);
@@ -93,3 +93,25 @@ for(const mark of M.MARKINGS){
  const p={...base,marking:mark};assert.equal(M.normalizeData({pets:[p]}).pets[0].marking,mark);assert(M.MARKING_LABELS[mark]);
 }
 console.log('PASS 35 persisted coat types, exclusive compatible tail decorations, inherited ornamental wings, no invented flight, independently inherited minor stat bonuses.');
+
+{
+ const save=freshCreatureSave();save.player.completed=600;
+ const d=save.critters,a=M.addPet(d,M.founder('runner')),b=M.addPet(d,M.founder('jumper'));
+ M.setTrainingRound(d,'all',7);
+ const round=M.makeTraining(d,[a.id,b.id],'speed',10,M.trainingRound(d,'all'),()=>.5);
+ round.trainingKey='all';
+ assert.equal(M.trainingRound(d,'all'),7); // no payout before completion
+ assert(M.completeTraining(save,round));assert(!M.completeTraining(save,round));
+ assert.equal(M.trainingRound(d,'all'),8);
+ assert.equal(M.trainingRound(d,a.id),1);
+ const restored=loadCreatureSave(JSON.parse(JSON.stringify(save))).critters;
+ assert.equal(M.trainingRound(restored,'all'),8);assert.equal(M.trainingRound(restored,a.id),1);
+ const changed=M.makeTraining(restored,[a.id,b.id],'jump',10,M.trainingRound(restored,'all'),()=>.5);
+ assert.equal(changed.round,8);assert.equal(changed.skill,'jump');
+ delete restored.trainingRounds;
+ const legacy=M.normalizeData(restored,Date.now(),10);
+ assert.equal(M.trainingRound(legacy,'all'),8);
+ M.setTrainingRound(legacy,'all',1);
+ assert.equal(M.trainingRound(M.normalizeData(legacy,Date.now(),10),'all'),1);
+}
+console.log('PASS saved independent individual/party round counters, skill switches, one-time completion increments, migration and manual reset.');

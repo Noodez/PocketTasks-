@@ -29,7 +29,7 @@ for(const e of training.entries){
  assert.equal(Math.round(R.sampleTimeline(e,e.finishMs+1000).distance),Math.round(training.plan.distance));
 }
 assert(M.completeTraining(state,training));assert(!M.completeTraining(state,training));assert.equal(runner.xp,training.entries[0].xpReward);
-assert.equal(M.skillLevel(runner,'focus'),1);assert.equal(M.skillProgress(runner,'focus'),0);
+assert.equal(M.skillLevel(runner,'focus'),2);assert(M.skillProgress(runner,'focus')>0);
 runner.training.focus=99;assert.equal(M.skillLevel(runner,'focus'),100);
 const all={...M.founder('runner'),traits:G.SPECIALTIES,anatomy:G.defaultAnatomy(G.SPECIALTIES),potential:Object.fromEntries(M.STATS.map(k=>[k,120]))};
 assert(!M.ultimate(all));all.perfectLine=[...G.SPECIALTIES];assert(M.ultimate(all));all.anatomy.back='downforce';assert(!M.ultimate(all));assert.equal(M.stats(all).fly,0);

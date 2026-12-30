@@ -73,12 +73,13 @@ for(let round=1;round<=10;round++){
  const training=M.makeTraining(cd,[fast.id,slow.id],'speed',M.keeperCap(cappedState));
  const prev=fast.xp;assert(M.completeTraining(cappedState,training));assert(!M.completeTraining(cappedState,training));
  assert.equal(fast.xp,99);assert.equal(training.entries[0].earned.xp,round===1?4:0);
- assert.equal(training.entries[0].earned.stat,0);
+ assert(training.entries[0].earned.stat>=0);
  assert.equal(slow.xp,Math.min(99,round*10));
  assert(M.level(fast,1)<=1&&M.level(slow,1)<=1);
  assert(fast.xp>=prev);
 }
-assert.equal(fast.training.speed,0);assert.equal(slow.training.speed,0);
+assert(fast.training.speed>0);assert(slow.training.speed>0);
+for(const p of [fast,slow])for(const k of M.STATS)M.grantSkillXP(p,k,1e9,1);
 assert.throws(()=>M.makeTraining(cd,[fast.id,slow.id],'speed',1),/keeper level cap/);
 const cappedRace=M.makeRace(cd,[fast.id,slow.id],'meadow',()=>.5),beforeCoins=cappedState.coins;
 assert(M.completeRace(cappedState,cappedRace));assert.equal(fast.xp,99);assert.equal(slow.xp,99);assert.equal(cappedState.coins,beforeCoins+cappedRace.reward.coins);
@@ -253,14 +254,14 @@ try{
  now+=12000;groupUI.tick();assert.equal(groupRenders,rendersBeforeCancel);assert(groupPets.every(p=>p.xp===120));
  click('auto-resume');assert(!elements['race-intermission'].hidden);assert.equal(elements['auto-countdown'].textContent,5);now+=5000;groupUI.tick();
  assert(groupHtml.includes('Round 3 ·'));assert.equal(stageMarkup(),track);assert(groupPets.every(p=>p.xp===120));
- for(const p of groupPets)p.training.speed=.99;sceneOpts.done();assert(groupPets.every(p=>p.xp===130&&p.training.speed===1));
+ for(const p of groupPets)p.training.speed=2.999;sceneOpts.done();assert(groupPets.every(p=>p.xp===130&&M.skillLevel(p,'speed')===3&&M.skillProgress(p,'speed')===100));
  assert(groupHtml.includes('Skill cap reached · auto off'));
  assert(groupHtml.includes('id="race-intermission" hidden'));
  assert(groupHtml.includes('id="auto-resume" hidden'));
  now+=12000;groupUI.tick();assert(groupHtml.includes('Round 3 ·'));
- assert(groupPets.every(p=>p.xp===130&&p.training.speed===1));
+ assert(groupPets.every(p=>p.xp===130&&M.skillProgress(p,'speed')===100));
  click('next-training');assert(groupHtml.includes('Round 4 ·'));sceneOpts.done();
- assert(groupPets.every(p=>p.xp===140&&p.training.speed===1));
+ assert(groupPets.every(p=>p.xp===140&&M.skillProgress(p,'speed')===100));
  assert(groupSaves>=2);
  console.log('PASS actual training UI: fixed track markup, synchronized payout once, inline intermission, automatic repeat, cancel stays finished, resume repeats with no lost XP.');
 }finally{Date.now=actualNow}

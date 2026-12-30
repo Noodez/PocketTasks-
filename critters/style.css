@@ -242,16 +242,16 @@
    stays at the top and compacts as the player reads the stats. */
 body.race-view:has(.compact-race){overflow:hidden;height:100dvh}
 body.race-view:has(.compact-race)>#app{box-sizing:border-box;height:calc(100dvh - 3.6rem - max(.35rem,env(safe-area-inset-bottom,0px)));min-height:0;max-height:none;padding:max(.25rem,env(safe-area-inset-top,0px)) .5rem .2rem;overflow-x:hidden;overflow-y:auto;overflow-anchor:none;overscroll-behavior-y:contain;touch-action:pan-y}
-body.race-view .compact-race{height:auto;min-height:calc(100% + 2rem);display:flex;flex-direction:column;gap:.22rem;margin:0;padding:.45rem;overflow:visible}
+body.race-view .compact-race{height:auto;min-height:calc(100% + 5rem);display:flex;flex-direction:column;gap:.22rem;margin:0;padding:.45rem;overflow:visible}
 .compact-race>*{flex-shrink:0}
 .compact-race .race-watch{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:.22rem;background:var(--paper,#fffcf5);padding:.2rem 0 .35rem;isolation:isolate;flex-shrink:0;border-radius:.45rem}
 body.immersive-race .compact-race .race-watch{background:var(--page,#f2f5e9)}
-body.race-view .compact-race .race-stage{--race-max-height:max(4.5rem,calc(100dvh - 18.5rem - env(safe-area-inset-bottom,0px)));width:min(100%,calc(var(--race-max-height)*var(--track-ratio)));margin:0 auto;transition:width .16s ease-out}
-body.race-view .compact-race.race-scrolled .race-stage{width:min(50%,calc(var(--race-max-height)*var(--track-ratio)*.5))}
+body.race-view .compact-race .race-stage{--race-max-height:max(4.5rem,calc(100dvh - 18.5rem - env(safe-area-inset-bottom,0px)));width:100%;aspect-ratio:var(--track-ratio);max-height:var(--race-max-height);margin:0 auto;transition:aspect-ratio .16s ease-out,max-height .16s ease-out}
+body.race-view .compact-race.race-scrolled .race-stage{aspect-ratio:calc(var(--track-ratio)*2);max-height:calc(var(--race-max-height)*.5)}
 .compact-race.race-scrolled .race-watch{box-shadow:0 3px 5px #23483e18;border-bottom:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){body.race-view .compact-race .race-stage{transition:none}}
 body.reduce-motion.race-view .compact-race .race-stage{transition:none}
-.compact-race .race-stage .critter-race{width:100%;height:auto;max-height:none;display:block}
+.compact-race .race-stage .critter-race{position:absolute;inset:0;width:100%;height:100%;max-height:none;display:block}
 .compact-race .race-minimap{padding:0 .3rem .16rem;margin:0 .15rem}
 .compact-race .minimap-label{font-size:.68rem;line-height:1.1}
 .compact-race .minimap-track{height:8px;margin:5px 7px 4px}
@@ -325,3 +325,6 @@ body.immersive-race .compact-race .race-actionbar{background:var(--page,#f2f5e9)
 .bonding-grid>div{display:grid;align-content:start;gap:.35rem;padding:.6rem;border:1px solid #c8d8c8;border-radius:.65rem;background:#eaf0e5}
 .bonding-grid button{width:100%}
 .trainee-stats .friendship-meter{grid-column:1/-1}
+
+.training-round-setting{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 .2rem}
+.training-round-setting button{margin:0}
