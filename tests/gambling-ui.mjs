@@ -32,6 +32,11 @@ ui.mount('race');assert(sceneOpts?.done);sceneOpts.done();assert.match(html,/Rac
 click('race-again');assert.notEqual(state.critters.raceSession.id,first);assert.equal(state.critters.raceSession.stake,1);
 state.critters.raceSession.elapsed=4000;coins=state.coins;click('race-cancel');assert.equal(state.coins,coins);
 click('race-menu-open');click('race-size',{size:'all'});click('race-tier',{tier:'circuit3'});coins=state.coins;click('race-start');assert.equal(state.coins,coins-15);ui.mount('race');sceneOpts.done();assert.match(html,/Next creature/);click('batch-next');ui.mount('race');sceneOpts.done();assert.equal(state.critters.raceBatch.results.length,2);assert(state.critters.raceBatch.finished);
+a.raceQualifications=['1'];b.raceQualifications=['1'];
+open('training');click('race-menu-open');click('race-size',{size:'all'});click('race-tier',{tier:'championship1'});assert.match(html,/twice the normal course length/);
+coins=state.coins;click('race-start');assert.equal(state.coins,coins-15);const firstChamp=state.critters.raceSession;ui.mount('race');sceneOpts.done();
+assert.equal(state.coins,coins-15+firstChamp.reward.coins);assert(!html.includes('Next heat'));assert.match(html,/Next creature/);
+click('batch-next');ui.mount('race');sceneOpts.done();assert(state.critters.raceBatch.finished);assert.match(html,/Race again/);assert(!html.includes('Next heat'));
 open('breed');change('preview-mode','on',true);assert.match(html,/Select stats/);
 const pup=state.critters.breedingPreview.previews[0];click('inspect-pup',{source:'preview',id:pup.id});assert.match(html,/Take original stats/);
 click('close-pup');change('select-stats','on',true);click('inspect-pup',{source:'preview',id:pup.id});click('lock-look',{id:pup.id});assert.match(html,/Choose inherited stats/);click('choose-stat',{id:state.critters.breedingPreview.previews[1].id});click('buy-custom',{id:pup.id});assert.equal(state.critters.eggs.length,1,notice);

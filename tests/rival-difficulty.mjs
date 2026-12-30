@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {freshCreatureSave} from '../critters/save.js';
-import {founder,addPet,STATS,xpForLevel,makeTierRace,startTierTournament,tierTournamentHeat,completeRace,skillLevel,level} from '../critters/model.js';
+import {founder,addPet,STATS,xpForLevel,makeTierRace,completeRace,skillLevel,level} from '../critters/model.js';
 function seeded(seed){let n=seed>>>0;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
 const state=freshCreatureSave(),d=state.critters;
 const a=addPet(d,founder('runner',seeded(50))),b=addPet(d,founder('jumper',seeded(51)));
@@ -23,13 +23,9 @@ for(const own of [1,2,10,25,50,100]){
  }
 }
 a.xp=xpForLevel(10);a.raceQualifications=['1','2','3'];
-startTierTournament(d,[a.id],'championship3',1);
-const x=tierTournamentHeat(d,Infinity,seeded(7));completeRace(state,x);
-const y=tierTournamentHeat(d,Infinity,seeded(8));
-for(let i=1;i<3;i++){
- const p=x.teams[i].entries[0].p,q=y.teams[i].entries[0].p;
- assert.deepEqual(q.potential,p.potential,'Championship genetics drifted');
- assert.deepEqual(q.training,p.training,'Championship training drifted');
- assert.equal(level(q),level(p),'Championship friendship drifted');
+for(let i=1;i<=3;i++){
+ const circuit=makeTierRace(d,[a.id],'circuit'+i,Infinity,1,1,seeded(7)),champ=makeTierRace(d,[a.id],'championship'+i,Infinity,1,1,seeded(7));
+ assert(champ.teams[1].entries[0].level>circuit.teams[1].entries[0].level);
+ assert(champ.plan.distance>=2*circuit.plan.distance);
 }
-console.log('Six levels, solo and relay difficulty, skill caps, and stable championship rivals passed.');
+console.log('Six levels, solo and relay difficulty, skill caps, and stronger championships passed.');

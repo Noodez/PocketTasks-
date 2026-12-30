@@ -1,4 +1,4 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023029';
+import {STORE,SCHEMA,defaultCritterData,normalizeData,migrateChampionship} from './model.js?v=023030';
 import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=023023';
 export {STORE};
 export function freshCreatureSave(){
@@ -9,6 +9,6 @@ export function loadCreatureSave(raw){
  if(!Array.isArray(raw.tasks)||!raw.tasks.every(t=>t&&typeof t.id==='string'&&typeof t.title==='string'&&['work','personal'].includes(t.group)&&Array.isArray(t.steps)&&Array.isArray(t.weekdays)&&t.progress&&typeof t.progress==='object')||!Array.isArray(raw.lists?.work)||!Array.isArray(raw.lists?.personal)||!raw.games||!raw.settings||![raw.treats,raw.coins].every(x=>Number.isFinite(x)&&x>=0))throw Error('This backup has incomplete progress records.');
  const resetBrainProgress=raw.player?.progressEpoch!==PROGRESS_EPOCH;
  const player=normalizePlayer(raw.player);
- return {...freshCreatureSave(),...raw,settings:{...freshCreatureSave().settings,...raw.settings},games:resetBrainProgress?{}:raw.games,critters:normalizeData(raw.critters,Date.now(),brainLevel(player)),player};
+ return migrateChampionship({...freshCreatureSave(),...raw,settings:{...freshCreatureSave().settings,...raw.settings},games:resetBrainProgress?{}:raw.games,critters:normalizeData(raw.critters,Date.now(),brainLevel(player)),player});
 }
 

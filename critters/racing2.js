@@ -103,10 +103,10 @@ export function relayTerrains(habitat,count,seed=0,kind='mixed'){
  }
  return terrains;
 }
-export function relayPlan(habitat,count,seed,raceLevel,kind='mixed',tier=null){
+export function relayPlan(habitat,count,seed,raceLevel,kind='mixed',tier=null,lengthMultiplier=1){
  const terrains=relayTerrains(habitat,count,seed,kind),legs=[];let distance=0,sections=0,obstacles=0;
  for(const [i,terrain] of terrains.entries()){
-   const base=(count===1?3:2)+Math.min(9,Math.floor((raceLevel-1)/16)),n=kind==='endurance'?Math.ceil(base*1.8):kind==='obstacles'?Math.max(2,base):base;
+   const base=(count===1?3:2)+Math.min(9,Math.floor((raceLevel-1)/16)),normal=kind==='endurance'?Math.ceil(base*1.8):kind==='obstacles'?Math.max(2,base):base,n=Math.ceil(normal*lengthMultiplier);
    const plan={seed:Math.floor(hash(seed,91+i)*2**31),habitat:terrain,fixedTerrain:true,training:false,raceLevel,kind,
      sections:n,distance:n*SECTION,obstacles:tier===1?Math.max(1,Math.floor(n/3)):tier===3?Math.max(3,n*2):kind==='obstacles'?n*2:kind==='endurance'?Math.max(1,Math.floor(n/3)):Math.max(2,Math.ceil(n/2)+1)};
    legs.push({index:i,habitat:terrain,from:distance,to:distance+plan.distance,firstSection:sections,firstObstacle:obstacles,plan});

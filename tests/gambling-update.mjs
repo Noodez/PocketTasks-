@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {freshCreatureSave,loadCreatureSave} from '../critters/save.js';
-import {founder,addPet,previewOffspring,buyCustomPup,breedingQuote,RACE_TIERS,raceFee,racePayout,raceConfigReady,makeTierRace,completeRace,startTierTournament,tierTournamentHeat,STATS,makeTraining,completeTraining} from '../critters/model.js';
+import {founder,addPet,previewOffspring,buyCustomPup,breedingQuote,RACE_TIERS,raceFee,racePayout,raceConfigReady,makeTierRace,completeRace,STATS,makeTraining,completeTraining} from '../critters/model.js';
 const s=freshCreatureSave();s.coins=10000;
 const a=addPet(s.critters,founder('runner')),b=addPet(s.critters,founder('jumper'));
 a.stage=b.stage='adult';a.stageEnd=b.stageEnd=0;
@@ -39,12 +39,11 @@ assert.deepEqual(egg.child.anatomy,p[1].anatomy);
 assert.deepEqual(egg.child.traits,p[1].traits);
 assert.equal(egg.child.hue,p[1].hue);
 assert.throws(()=>buyCustomPup(s,a,b,p[1],Date.now(),{statDonor:p[2],pool:p}));
-startTierTournament(s.critters,[a.id],'championship1',2,1,20);
+const championship=makeTierRace(s.critters,[a.id],'championship1',1,2);
 let before=s.coins;
-for(let i=0;i<3;i++){
- const heat=tierTournamentHeat(s.critters,1);assert.equal(heat.reward.coins,0);assert.equal(heat.heatIndex,i);
- assert(completeRace(s,heat));
-}
-assert(s.critters.tournament.finished);
-assert.equal(s.coins-before,racePayout('championship1',s.critters.tournament.placement,2));
-console.log('Gambling economy, course tiers, qualification, save/reload idempotence, breeding choices, and 3-heat payout passed.');
+assert.equal(championship.reward.coins,racePayout('championship1',championship.placement,2));
+assert(completeRace(s,championship));
+assert.equal(s.coins-before,championship.reward.coins);
+assert(!completeRace(s,championship));
+assert.equal(s.critters.tournament,null);
+console.log('Gambling economy, course tiers, qualification, save/reload idempotence, breeding choices, and immediate championship payout passed.');
