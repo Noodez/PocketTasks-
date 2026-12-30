@@ -17,7 +17,7 @@ for(const own of [1,2,10,25,50,100]){
    for(const k of STATS){
     const l=e.map(x=>skillLevel(x.p,k));
     assert(l[0]<=l[1]&&l[1]<=l[2],`Skill ${k} not increasing at Lv ${own}: ${l}`);
-    for(const x of e)assert(skillLevel(x.p,k)<=Math.min(100,x.level+1),'Rival skill cap exceeded');
+    for(const x of e)assert(skillLevel(x.p,k)<=Math.min(100,x.level),'Rival skill cap exceeded');
    }
   }
  }

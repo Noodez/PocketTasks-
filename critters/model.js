@@ -421,9 +421,9 @@ export function grantXP(p,amount,maxLevel=Infinity){
  const earned=Math.min(Math.max(0,amount),xpRoom(p,maxLevel));
  p.xp=(p.xp||0)+earned;if(isMature(p))advancePet(p,Date.now(),maxLevel);return earned;
 }
-// Allow one skill level above friendship, and fill that level before
-// stopping. Keep legacy over-cap stats; never bank XP beyond a full cap.
-export const skillCap=(p,maxLevel=Infinity)=>Math.min(100,level(p,maxLevel)+1);
+// Skill and friendship levels share the same cap. Fill the current
+// level before stopping. Preserve legacy over-cap stats without awarding XP.
+export const skillCap=(p,maxLevel=Infinity)=>Math.min(100,level(p,maxLevel));
 export function skillRoom(p,k,maxLevel=Infinity){
  if(!p||!STATS.includes(k))return 0;
  const cap=skillCap(p,maxLevel),lv=skillLevel(p,k);
@@ -516,7 +516,7 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
        const trained=Math.max(0,players[i].training?.[k]||0);
        const floor=(target-1)*profile.floor;
        const relative=trained*profile.skill*(.95+.10*rng())+profile.offset;
-       return [k,clamp(Math.round(Math.max(floor,relative)),0,Math.min(99,target))];
+       return [k,clamp(Math.round(Math.max(floor,relative)),0,Math.min(99,target-1))];
      }));
      p.potential=Object.fromEntries(STATS.map(k=>[k,clamp(Math.round(normalizeGene(p.potential?.[k],p.geneCap)*profile.genes),20,GENE_CAP)]));
      p.geneCap=GENE_CAP;
