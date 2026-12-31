@@ -537,7 +537,8 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
  if(players.some(p=>!p))throw Error('Select adult creatures from your party.');
  const seed=courseSeed??Math.floor(rng()*2**31),terrains=relayTerrains(habitat,count,seed,kind);
  const used=new Set(players.map(p=>p.name)),pool=[...(d.npcPool||[])];
- const playerLevels=players.map(p=>level(p,maxLevel));
+ // Match the selected creatures' actual earned friendship, not the keeper cap.
+ const playerLevels=players.map(p=>level(p));
  const rosters=[players],offsets=playerLevels.map(l=>Math.round((rng()-.5)*Math.min(6,l*.1)));
  for(let t=1;t<RELAY_TEAMS.length;t++)rosters.push(Array.from({length:count},(_,i)=>{
    const terrain=HABITATS[terrains[i]];
@@ -565,7 +566,8 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
    }
    advancePet(p,Date.now(),Infinity);return p;
  }));
- const raceLevel=averageLevel(rosters.flatMap((roster,t)=>roster.map((p,i)=>t?level(p):playerLevels[i])));
+ // Rival strength is controlled by the tier, not allowed to inflate course level.
+ const raceLevel=averageLevel(playerLevels);
  const plan=relayPlan(habitat,count,seed,raceLevel,kind,tier?RACE_TIERS[tier].difficulty:null,tier?.startsWith('championship')?2:1);
  const teams=rosters.map((roster,t)=>{
    let elapsed=0;const team=RELAY_TEAMS[t],entries=roster.map((p,i)=>{

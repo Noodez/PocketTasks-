@@ -98,12 +98,19 @@ function courseBackdrop(ctx,w,h,opts,entries){
  const c=coursePalette[opts.habitat]||coursePalette[TERRAINS[opts.habitat]?.style]||coursePalette.meadow;
  ctx.fillStyle=c[1];ctx.fillRect(0,0,w,h);
 }
+// Use one world-to-screen scale in both axes. An enlarged lane reveals a
+// narrower stretch of track instead of squeezing the same distance horizontally.
+export function raceCamera(w,distance,courseDistance){
+ const margin=Math.min(108,w*.15),width=Math.max(1,w-2*margin),pxPerUnit=(720-216)/SECTION,span=width/pxPerUnit;
+ const cam=Math.max(0,Math.min(Math.max(0,courseDistance-span),distance-span*.63));
+ const wx=d=>margin+(d-cam)*pxPerUnit;
+ return {span,margin,width,cam,wx,pxPerUnit,left:cam-margin/pxPerUnit,right:cam+(w-margin)/pxPerUnit};
+}
 function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,relay,lane=raceLane,viewScale=1){
- const y=raceTop+i*lane,baseline=y+lane-9,span=SECTION, margin=108, width=w-2*margin;
- const distance=sample.distance,cam=Math.max(0,Math.min(Math.max(0,plan.distance-span),distance-span*.63));
- const wx=d=>margin+(d-cam)/span*width;
+ const y=raceTop+i*lane,baseline=y+lane-9,distance=sample.distance;
+ const {width,wx,pxPerUnit,left,right}=raceCamera(w,distance,plan.distance);
  ctx.save();ctx.beginPath();ctx.rect(0,y,w,lane);ctx.clip();
- const first=Math.max(0,Math.floor((cam-span*.15)/SECTION)),last=Math.min(plan.sections-1,Math.floor((cam+span*1.15)/SECTION));
+ const first=Math.max(0,Math.floor(left/SECTION)),last=Math.min(plan.sections-1,Math.floor(right/SECTION));
  for(let j=first;j<=last;j++){
    const id=terrainAt(plan,j),h=TERRAINS[id],c=coursePalette[id]||coursePalette[h.style]||coursePalette.meadow,x1=wx(j*SECTION),x2=wx(Math.min(plan.distance,(j+1)*SECTION)),a=j===0?0:x1,b=j===plan.sections-1?w:x2,water=h.domain==='Sea';
    const gradient=ctx.createLinearGradient(0,y,0,y+lane);gradient.addColorStop(0,c[0]);gradient.addColorStop(1,c[1]);ctx.fillStyle=gradient;ctx.fillRect(a,y,b-a+1,lane);
@@ -139,13 +146,13 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
  }
  if(start>=0&&start<w){ctx.strokeStyle='#fffcf7';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(start,y+24);ctx.lineTo(start,baseline);ctx.stroke();ctx.setLineDash([]);}
  if(finish>0&&finish<w)for(let j=25;j<lane;j+=8){ctx.fillStyle=(j%16===1?'#fff':'#547364');ctx.fillRect(finish-3,y+j,6,8);}
- for(const o of visibleObstacles(plan,cam-span*.15,cam+span*1.15,32)){
+ for(const o of visibleObstacles(plan,left-100,right+100,32)){
    const x=wx(o.position);ctx.lineWidth=3;ctx.strokeStyle='#967850';ctx.fillStyle='#b78d61';
    if(o.type==='air'){ctx.fillStyle='#91a3b0';ctx.strokeStyle='#7b929f';ctx.beginPath();ctx.moveTo(x-10,y+34);ctx.lineTo(x+15,y+34);ctx.lineTo(x+7,y+50);ctx.lineTo(x-15,y+50);ctx.closePath();ctx.fill();ctx.stroke();}
    else if(o.type==='current'){ctx.strokeStyle='#fafff6';ctx.beginPath();ctx.moveTo(x-10,baseline-14);ctx.quadraticCurveTo(x+5,baseline-24,x+16,baseline-14);ctx.stroke();}
    else if(o.type==='climb'){ctx.beginPath();ctx.moveTo(x-13,baseline);ctx.lineTo(x-5,baseline-27);ctx.lineTo(x+11,baseline-22);ctx.lineTo(x+15,baseline);ctx.fill();}
    else if(isJump(o)){
-     const height=o.height||40,half=o.type==='combination'?13:11,reach=jumpHalf(o),pxPerUnit=width/span;
+     const height=o.height||40,half=o.type==='combination'?13:11,reach=jumpHalf(o);
      const hurdle=(cx,h)=>{ctx.fillStyle='#966c42';ctx.fillRect(cx-half,baseline-h,5,h);ctx.fillRect(cx+half-5,baseline-h,5,h);ctx.fillStyle='#c99c6a';ctx.fillRect(cx-half-2,baseline-h,half*2+4,7);ctx.fillStyle='#f5dbac';ctx.fillRect(cx-half-2,baseline-h,half*2+4,2);};
      if(o.type==='covered-ditch'){
        const edge=Math.min(o.width*pxPerUnit,reach*pxPerUnit*.65);
