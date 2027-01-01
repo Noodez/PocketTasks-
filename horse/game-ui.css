@@ -297,3 +297,15 @@ body.race-view .compact-race.race-layout .race-stage .critter-race{position:abso
 
 
 .race-layout .race-actionbar .race-start{min-width:0;flex-basis:0;white-space:normal;overflow-wrap:anywhere}
+
+/* Genetic medals are deliberately gold across every custom palette. */
+.perfect-gene-badges{display:flex;flex-wrap:wrap;align-items:center;gap:.22rem;max-width:100%;min-width:0}
+.perfect-gene-badge{display:inline-flex;align-items:center;gap:.2rem;max-width:100%;padding:.12rem .4rem;border:1px solid #c59b49;border-radius:999px;font-size:.69rem;font-weight:750;line-height:1.3;color:#61420a;background:#fff0b9;white-space:normal;overflow-wrap:anywhere;text-align:left;box-sizing:border-box}
+.perfect-gene-badge.gold-sun{background:#fff2bd;border-color:#d7b552;color:#634209}
+.perfect-gene-badge.gold-honey{background:#ffdf88;border-color:#cca148;color:#633c09}
+.perfect-gene-badge.gold-amber{background:#f2c365;border-color:#b48932;color:#513307}
+.perfect-gene-badge.perfect-gene-all{background:linear-gradient(110deg,#f5c34f,#fff3b7 49%,#f5c34f);border:1px solid #b6882c;color:#563705;box-shadow:inset 0 0 0 1px #fff2a9;font-weight:850;padding:.18rem .45rem}
+.compare-sprites .perfect-gene-badges{justify-content:center}
+.ranked-stat-bundle .perfect-gene-badges{width:100%;justify-content:flex-start}
+:root[data-appearance=dark] .perfect-star{color:#f5d47c}
+:root[data-appearance=dark] .perfect-gene-badge{color:#513307}
