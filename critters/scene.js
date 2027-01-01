@@ -59,6 +59,22 @@ export function raceLaneHeight(entries,plan){
  const stages=entries.map(e=>e.p.stage),stageRoom=stages.includes('ascended')?12:stages.includes('evolved')?6:0;
  return raceLane+stageRoom+Math.min(20,Math.ceil(Math.max(0,courseDifficulty(plan)-20)*.25));
 }
+// Geometry is expressed in the same full-size world units for every lane.
+// Each lane has its own uniform zoom, so half-height rivals never get squashed.
+export const RACE_LAYOUTS=Object.freeze(['focus','full','fit']);
+export const normalizeRaceLayout=mode=>RACE_LAYOUTS.includes(mode)?mode:'full';
+export function raceLaneLayout(session,mode='full'){
+ const laneHeight=raceLaneHeight(session.entries,session.plan),teams=session.teams;
+ const count=Math.max(1,session.training?session.entries.length:teams?.length??session.entries.length);
+ const focus=teams?Math.max(0,teams.findIndex(t=>t.id==='you')):0;
+ let y=raceTop;
+ const lanes=Array.from({length:count},(_,i)=>{
+   const weight=mode==='focus'&&i!==focus ? .5 : 1;
+   const height=laneHeight*weight,layout={y,height,weight,baseHeight:laneHeight};
+   y+=height;return layout;
+ });
+ return {lanes,focus,height:y+raceBottom,units:(y+raceBottom)/raceLane};
+}
 const raceScales=new WeakMap(),spriteTops=new WeakMap();
 function spriteTop(frame){
  if(spriteTops.has(frame))return spriteTops.get(frame);
@@ -106,8 +122,8 @@ export function raceCamera(w,distance,courseDistance){
  const wx=d=>margin+(d-cam)*pxPerUnit;
  return {span,margin,width,cam,wx,pxPerUnit,left:cam-margin/pxPerUnit,right:cam+(w-margin)/pxPerUnit};
 }
-function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,relay,lane=raceLane,viewScale=1){
- const y=raceTop+i*lane,baseline=y+lane-9,distance=sample.distance;
+function raceLaneView(ctx,w,plan,entry,sample,waiting,started,motion,elapsed,relay,lane=raceLane,viewScale=1){
+ const y=0,baseline=lane-9,distance=sample.distance;
  const {width,wx,pxPerUnit,left,right}=raceCamera(w,distance,plan.distance);
  ctx.save();ctx.beginPath();ctx.rect(0,y,w,lane);ctx.clip();
  const first=Math.max(0,Math.floor(left/SECTION)),last=Math.min(plan.sections-1,Math.floor(right/SECTION));
@@ -194,11 +210,11 @@ function raceLaneView(ctx,w,plan,i,entry,sample,waiting,started,motion,elapsed,r
  if(motion&&!waiting&&started)motionVFX(ctx,x,baseline-lift,scale,mode,phase);
  drawSprite(ctx,entry.p,x,baseline-lift,scale,1,mode,phase,false,baseline);
  ctx.fillStyle='hsl('+Math.round(entry.p.hue||0)+' '+Math.round((entry.p.saturation??.52)*100)+'% '+Math.round(48+(entry.p.shade||0)*90)+'%)';ctx.fillRect(0,y,7,lane);ctx.strokeStyle='#fffdf2';ctx.beginPath();ctx.moveTo(0,baseline+6);ctx.lineTo(w,baseline+6);ctx.stroke();
- const textScale=Math.min(1.6,1/Math.min(1,viewScale));
+ const smallLane=lane*viewScale<62,textScale=Math.min(smallLane?3:2,1/Math.min(1,Math.max(.01,viewScale)));
  ctx.fillStyle='#305344';ctx.font='bold '+(17*textScale)+'px system-ui';ctx.textAlign='left';ctx.fillText((relay?(entry.team==='you'?'You':entry.team==='rival'?'Rival 1':'Rival 2')+' · ':'')+entry.p.name.slice(0,23),12,y+18*textScale);
- const statusLeft=x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36*textScale:y+18*textScale;
- ctx.textAlign=statusLeft?'left':'right';ctx.font=(13*textScale)+'px system-ui';ctx.fillText(waiting?((relay?relay.teamFinishMs:entry.finishMs)/1000).toFixed(1)+'s':!started?'Ready':relay?.handoff?'Handoff → '+relay.next.p.name:sample.kind==='transition'&&sample.obstacle?.fromMode==='fly'&&TERRAINS[sample.terrain]?.groundedByWind?'Landing · wind':sample.kind==='landing'?'Landing · tired':sample.kind==='recovering'?'Walking · recovering':sample.kind==='recovery-drill'?'Recovery walk':sample.kind==='slow-swim'?'Slow swim · tired':sample.kind==='distracted'?(sample.mode==='fly'?'Slow flight · distracted':sample.mode==='swim'?'Slow swim · distracted':'Walk · distracted'):sample.kind==='stumble'?'Stumbled · retrying':sample.kind==='tired'?'Tiring':isJump(sample.kind)?(sample.kind==='combination'?'Combo jumps':sample.kind==='covered-ditch'?'Ditch jump':sample.kind==='covered-hurdle'?'Covered jump':'Jump'):sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font=(11*textScale)+'px system-ui';ctx.fillText((relay?'Leg '+(entry.leg+1)+' / '+plan.legs.length+' · ':'')+(TERRAINS[sample.terrain]?.label||'')+(TERRAINS[sample.terrain]?.groundedByWind?' · no flight':''),statusX,statusY+14*textScale);
- const stamina=Math.max(0,Math.min(1,sample.stamina??1)),barX=statusLeft?statusX:statusX-68;ctx.fillStyle='#e6ebe0c0';ctx.fillRect(barX,statusY+20*textScale,68,5);ctx.fillStyle=sample.recovering||stamina<=.25?'#b27a58':'#55846a';ctx.fillRect(barX,statusY+20*textScale,68*stamina,5);ctx.textAlign='left';
+ const statusLeft=!smallLane&&x>w*.68,statusX=statusLeft?12:w-14,statusY=statusLeft?y+36*textScale:y+18*textScale;
+ ctx.textAlign=statusLeft?'left':'right';ctx.font=(13*textScale)+'px system-ui';ctx.fillText(waiting?((relay?relay.teamFinishMs:entry.finishMs)/1000).toFixed(1)+'s':!started?'Ready':relay?.handoff?'Handoff → '+relay.next.p.name:sample.kind==='transition'&&sample.obstacle?.fromMode==='fly'&&TERRAINS[sample.terrain]?.groundedByWind?'Landing · wind':sample.kind==='landing'?'Landing · tired':sample.kind==='recovering'?'Walking · recovering':sample.kind==='recovery-drill'?'Recovery walk':sample.kind==='slow-swim'?'Slow swim · tired':sample.kind==='distracted'?(sample.mode==='fly'?'Slow flight · distracted':sample.mode==='swim'?'Slow swim · distracted':'Walk · distracted'):sample.kind==='stumble'?'Stumbled · retrying':sample.kind==='tired'?'Tiring':isJump(sample.kind)?(sample.kind==='combination'?'Combo jumps':sample.kind==='covered-ditch'?'Ditch jump':sample.kind==='covered-hurdle'?'Covered jump':'Jump'):sample.kind!=='move'&&sample.kind!=='transition'?sample.kind:mode,statusX,statusY);ctx.font=(11*textScale)+'px system-ui';if(!smallLane)ctx.fillText((relay?'Leg '+(entry.leg+1)+' / '+plan.legs.length+' · ':'')+(TERRAINS[sample.terrain]?.label||'')+(TERRAINS[sample.terrain]?.groundedByWind?' · no flight':''),statusX,statusY+14*textScale);
+ const stamina=Math.max(0,Math.min(1,sample.stamina??1)),barX=statusLeft?statusX:statusX-68,barY=statusY+(smallLane?5:20)*textScale;ctx.fillStyle='#e6ebe0c0';ctx.fillRect(barX,barY,68,5);ctx.fillStyle=sample.recovering||stamina<=.25?'#b27a58':'#55846a';ctx.fillRect(barX,barY,68*stamina,5);ctx.textAlign='left';
  ctx.restore();
 }
 // A creature loses concentration briefly, moving at forty percent of running
@@ -227,7 +243,7 @@ export function raceViewport(width,naturalHeight,clientWidth,clientHeight){
 export function mountScene(canvas,pets,opts={}){
  let stopped=false,handle=0,resizeWatcher;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,background=factory(w,h);backdrop(background.getContext('2d'),w,h,opts.habitat||'meadow');
- const little=opts.kind==='habitat',race=opts.kind==='race',preview=!little&&!race;
+ const little=opts.kind==='habitat',race=opts.kind==='race',preview=!little&&!race,geometry=race?(opts.laneLayout||raceLaneLayout(opts.session)):null;
  if(race)courseBackdrop(background.getContext('2d'),w,h,opts,opts.raceEntries||[]);
  const movers=pets.map((p,i)=>({p,x:little?(i+1)*w/(pets.length+1):w/2,y:little?h*.73+(i%3)*h*.088:opts.mode==='swim'?h*.76:h*(opts.previewBaseline??.85),dir:i%2?-1:1,elapsed:(i*.31),mode:'idle',until:700+i*630,phase:i*.19,base:(little?(pets.length>3?.35:.46):.9)*(opts.spriteScale??1),pace:0,progress:0}));
  let last=0,elapsed=opts.finished?(opts.duration||0)+3000:(opts.session?.elapsed||0),t0=0,lastStatus=-1;
@@ -247,14 +263,23 @@ export function mountScene(canvas,pets,opts={}){
  if(document.hidden&&!opts.finished)return;
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(!opts.finished&&(motion||race)){if(!opts.session?.paused)elapsed+=dt*racePlaybackRate(opts.session);if(opts.session)opts.session.elapsed=elapsed;}
- const layout=race?raceViewport(w,h,canvas.clientWidth,canvas.clientHeight):null;
+ const pixelWidth=race&&canvas.clientWidth>0?Math.max(720,Math.min(1920,Math.round(canvas.clientWidth*Math.min(2,globalThis.devicePixelRatio||1)))):w;
+ const layout=race?raceViewport(pixelWidth,geometry.height,canvas.clientWidth,canvas.clientHeight):null;
+ if(layout&&canvas.width!==pixelWidth)canvas.width=pixelWidth;
  if(layout&&canvas.height!==layout.height)canvas.height=layout.height;
  ctx.clearRect(0,0,canvas.width,canvas.height);
- if(race){ctx.save();ctx.scale(layout.scale,layout.scale);ctx.drawImage(background,0,0,layout.width,h);}
+ if(race){ctx.save();ctx.scale(layout.scale,layout.scale);ctx.drawImage(background,0,0,layout.width,geometry.height);}
  else if(preview){const aquatic=opts.mode==='swim';ctx.fillStyle=aquatic?'#ddebeb':'#edf4e9';ctx.fillRect(0,0,w,h);if(aquatic){const g=ctx.createLinearGradient(0,h*.62,0,h);g.addColorStop(0,'#a5d9da');g.addColorStop(1,'#8ebbc9');ctx.fillStyle=g;ctx.fillRect(0,h*.62,w,h*.38);}}
  else ctx.drawImage(background,0,0);
  if(race){
- const entries=opts.raceEntries||[],laneCount=movers.length,top=raceTop,lane=(h-raceTop-raceBottom)/laneCount,startX=125,finishX=w-125;
+ const entries=opts.raceEntries||[],laneCount=geometry.lanes.length;
+ const screenScale=layout.scale*(canvas.clientWidth>0?canvas.clientWidth/pixelWidth:1);
+ const drawLane=(i,entry,sample,waiting,started,relay)=>{
+   const lane=geometry.lanes[i];
+   ctx.save();ctx.translate(0,lane.y);ctx.scale(lane.weight,lane.weight);
+   raceLaneView(ctx,layout.width/lane.weight,plan,entry,sample,waiting,started,motion,elapsed,relay,lane.baseHeight,screenScale*lane.weight);
+   ctx.restore();
+ };
  const countdown=opts.finished?0:Math.max(0,Math.ceil((3000-elapsed)/1000));
  const raceMs=opts.finished?opts.duration:Math.max(0,elapsed-3000),plan=opts.session?.plan;
  let completed=0;const positions=[];
@@ -262,17 +287,17 @@ export function mountScene(canvas,pets,opts={}){
    const frame=relayFrame(team,raceMs);frame.teamFinishMs=team.finishMs;
    if(frame.finished)completed++;
    positions.push(frame.sample.distance/plan.distance);
-   raceLaneView(ctx,layout.width,plan,i,frame.entry,frame.sample,frame.finished,countdown===0,motion,elapsed,frame,lane,layout.scale);
+   drawLane(i,frame.entry,frame.sample,frame.finished,countdown===0,frame);
  }else for(const [i,m] of movers.entries()){
    const e=entries[i],time=e?.finishMs||opts.duration||9000,waiting=raceMs>=time,started=countdown===0;
    if(waiting)completed++;
    const sample=sampleTimeline(e,Math.min(time,raceMs));if(waiting)sample.distance=plan.distance;
    positions.push(sample.distance/plan.distance);
-   raceLaneView(ctx,layout.width,plan,i,e,sample,waiting,started,motion,elapsed,null,lane,layout.scale);
+   drawLane(i,e,sample,waiting,started,null);
  }
  if(countdown>0||(!opts.finished&&raceMs<450&&raceMs>0)){
-   const label=countdown||'GO!',cx=layout.width/2;
-   ellipse(ctx,cx,top+laneCount*lane/2,35,35,'#335747eb');ctx.fillStyle='#fffbe9';ctx.font='bold 28px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(label),cx,top+laneCount*lane/2);ctx.textAlign='left';ctx.textBaseline='alphabetic';
+   const label=countdown||'GO!',cx=layout.width/2,cy=geometry.lanes[geometry.focus].y+geometry.lanes[geometry.focus].height/2;
+   ellipse(ctx,cx,cy,35,35,'#335747eb');ctx.fillStyle='#fffbe9';ctx.font='bold 28px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(label),cx,cy);ctx.textAlign='left';ctx.textBaseline='alphabetic';
  }
  ctx.restore();
  const status=countdown?-countdown:Math.floor(raceMs/80);
@@ -308,4 +333,5 @@ export async function drawThumbnail(canvas,p){
  }
  canvas.dataset.ready='true';
 }
+
 
