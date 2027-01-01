@@ -349,3 +349,9 @@ header .wallet-shop-link:focus-visible{outline:2px solid currentColor;outline-of
 .treat-shop-wallet>div,.treat-pack{display:flex;flex-direction:column;gap:.3rem;min-width:0;padding:.7rem;border:1px solid var(--line);border-radius:.7rem;background:var(--wash);text-align:center}
 .treat-shop-wallet small{color:var(--muted)}.treat-shop-wallet strong{font-size:1.45rem;font-variant-numeric:tabular-nums}.treat-pack-grid,.treat-shop-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.65rem 0}
 .treat-pack{padding:.5rem .25rem}.treat-pack button{width:100%;padding:.55rem .15rem;min-height:44px;font-size:.84rem}.treat-shop-links a{padding:.5rem .2rem;white-space:normal;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.8rem}
+
+/* Make shop savings readable on narrow phone screens. */
+.treat-pack button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.18rem;min-height:52px;line-height:1.15;white-space:normal}
+.treat-pack button small{font-size:.69rem;line-height:1.15;font-weight:650;color:inherit}
+.breeding-odds{display:flex;flex-direction:column;gap:.24rem;padding:.6rem .65rem;margin:.5rem 0;border:1px solid var(--line);background:var(--wash);border-radius:.55rem;color:var(--ink)}
+.breeding-odds strong{font-size:.84rem;line-height:1.25}.breeding-odds small{font-size:.74rem;line-height:1.35;color:var(--muted)}

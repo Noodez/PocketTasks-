@@ -1,4 +1,4 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023051';
+import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023052';
 import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=023050';
 export {STORE};
 export const SAVE_VERSION=8;

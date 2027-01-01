@@ -224,12 +224,19 @@ export function wildFounder(type,rng=Math.random){
  else if(roll<.06)Object.assign(p,{coatRarity:'wild',hue:(p.hue+random(55,170,rng))%360,saturation:random(.52,.83,rng),shade:random(-.15,.2,rng)});
  return p;
 }
+export const EXTRA_TRAIT_CHANCE=.05;
+export function breedingTraitOdds(a,b,count=1){
+ const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]);
+ const base=u.length?Math.max(1,Math.min(aa.length,bb.length)):0;
+ const perPup=u.length>base?EXTRA_TRAIT_CHANCE:0;
+ return {base,extra:base+(perPup?1:0),perPup,batchChance:1-(1-perPup)**Math.max(1,Math.floor(count)||1)};
+}
 export function inheritTraits(a,b,rng=Math.random){
  const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]);
  if(!u.length)return [];
  // Start at the smaller parent's count; a single 5% roll can add one distinct parental specialty.
- const base=Math.max(1,Math.min(aa.length,bb.length));
- const n=Math.min(u.length,base+(u.length>base&&rng()<.05?1:0));
+ const {base,perPup}=breedingTraitOdds(aa,bb);
+ const n=Math.min(u.length,base+(perPup>0&&rng()<perPup?1:0));
  const parents=[aa,bb],result=[];
  let turn=rng()<.5?0:1;
  // Alternate parents, selecting uniformly from unused specialties. Shared traits never repeat.
