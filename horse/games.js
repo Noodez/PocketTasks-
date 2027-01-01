@@ -186,7 +186,7 @@ export function gameView(g,state) {
   const streak=state?gameStreak(state,g.key):clearsOf(g.streak);
   const status=streakDisplay(streak);
   const meta='<div class="game-meta"><h2>'+title+'</h2><p class="detail">'+caption+'</p>'+status+'</div>';
-  if (g.phase === 'done') return meta+'<div class="game-content"><p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 treat'+(g.multiplier===2?' · 2× streak bonus!':'')+'.</p>' +
+  if (g.phase === 'done') return meta+'<div class="game-content"><p role="status">Round complete! +'+(g.earnedXP??gameClearXP(g))+' keeper XP · +1 coin'+(g.multiplier===2?' · 2× streak bonus!':'')+'.</p>' +
     (g.streakQualified===false?'<p class="detail">You still earned XP! Your next qualifying clear starts a new streak.</p>':'')+
     '<button data-action="game" data-key="' + g.key + '" data-mode="'+mode+'">Play again</button></div>';
   let view = '';

@@ -43,7 +43,7 @@ export function completeBrainTask(state){
  const before=brainLevel(state.player);
  state.player.completed=count(state.player.completed)+1;
  const milestone=brainLevel(state.player)>before;
- if(milestone)state.treats++;
+ if(milestone)state.coins++;
  return {completed:state.player.completed,milestone};
 }
 export function recordBrainGame(state,earnedXP=GAME_XP){

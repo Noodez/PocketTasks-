@@ -5,7 +5,7 @@ import {MUTATION_RATE_SCHEMA,mutationRatesFor,anyMutationChance,mutationChanceLa
 import {BREEDS, CAPACITY, LOCATIONS, STAT_NAMES, TYPES, breedName, dateKey, esc, typeName, horseLevel, isFoal, taskBudget,
   space, statsOf, taskDue, taskPeriod, taskProgress} from './model.js?v=02209';
 import {RANKS, TRAINING} from './course.js?v=02209';
-import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023014';
+import {GAMES,GAME_MODES,gameMode,gameProgress,gameView,gameStreak,streakDisplay} from './games.js?v=023050';
 
 import {SPAWN_GROUPS,SPAWN_BREEDS,wholeModelFor,MODEL_BREEDS, founderCoat} from './wildblood-profiles.js?v=02209';
 import {artStyle} from './art.js?v=02209';
@@ -49,7 +49,7 @@ function dailyQuest(state) {
   const count = Math.min(daily.count,3);
   return '<section class="panel daily-quest"><h2>Daily quest</h2><p>Complete three tasks today · ' +
     count + ' / 3</p><button class="secondary" data-action="daily-quest"' +
-    (count < 3 || daily.claimed ? ' disabled' : '') + '>' + (daily.claimed ? 'Claimed' : 'Claim 3 treats') + '</button></section>';
+    (count < 3 || daily.claimed ? ' disabled' : '') + '>' + (daily.claimed ? 'Claimed' : 'Claim 3 coins') + '</button></section>';
 }
 export const utilitiesHome = () => '<h1>Utilities</h1><div class="app-grid">' +
   appCard('settings','⚙','Settings','Display and reminders') +
@@ -77,7 +77,7 @@ export function taskList(state, group, currentList) {
         '>' + (count >= t.target ? 'Completed' : t.target === 1 ? 'Complete' : 'Log one · ' + count + '/' + t.target) +
         '</button>' + (t.target === 1 && !progress.started && count === 0 ? '<button class="secondary" data-action="task-start" data-id="' +
         t.id + '"' + (!enabled ? ' disabled' : '') + '>Start small</button>' : '') +
-        '<span class="detail">' + taskBudget(t) + ' treats ' + (t.repeat === 'shift' ? 'per shift' : 'total') + '</span></div></article>';
+        '<span class="detail">' + taskBudget(t) + ' coins ' + (t.repeat === 'shift' ? 'per shift' : 'total') + '</span></div></article>';
     });
   return back('tasks','Tasks') + '<h1>' + label + '</h1><div class="row">' +
     '<label>List <select id="list-filter">' + choice('', 'All lists', currentList) +
@@ -125,7 +125,7 @@ export function rewardsView(state, game) {
   }
   const mode=gameMode(state.settings?.brainDifficulty);
   return back('tasks','Tasks') + '<h1>Rewards</h1><h2>Brain games</h2>'+
-    '<section class="panel brain-game-difficulty"><p class="detail">Choose your challenge · suggested age ranges</p><div class="game-mode-picker" role="group" aria-label="Brain game difficulty">'+Object.entries(GAME_MODES).map(([key,info])=>'<button class="'+(mode===key?'':'secondary')+'" data-action="game-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"><strong>'+info.label+'</strong><small>'+info.ages+'</small><small>'+info.description+'</small></button>').join('')+'</div><p class="detail">All modes are available to everyone. Ratings are saved separately. Clear a game for one treat. Three consecutive mistake-free clears in a game unlock 2× XP. One mistake breaks only that game’s streak. Streaks are saved and never expire.</p></section><div class="game-list">' +
+    '<section class="panel brain-game-difficulty"><p class="detail">Choose your challenge · suggested age ranges</p><div class="game-mode-picker" role="group" aria-label="Brain game difficulty">'+Object.entries(GAME_MODES).map(([key,info])=>'<button class="'+(mode===key?'':'secondary')+'" data-action="game-mode" data-mode="'+key+'" aria-pressed="'+(mode===key)+'"><strong>'+info.label+'</strong><small>'+info.ages+'</small><small>'+info.description+'</small></button>').join('')+'</div><p class="detail">All modes are available to everyone. Ratings are saved separately. Clear a game for one coin. Three consecutive mistake-free clears in a game unlock 2× XP. One mistake breaks only that game’s streak. Streaks are saved and never expire.</p></section><div class="game-list">' +
     Object.entries(GAMES).map(([key,label]) => {
       const tier=gameProgress(state,key,mode).rating;
       return '<article class="panel"><h3>'+label+'</h3><p class="detail">Rating '+tier+' / 1,000</p>'+streakDisplay(gameStreak(state,key))+'<div class="row"><button data-action="game" data-key="'+key+'" data-mode="'+mode+'">Play</button>'+
@@ -137,7 +137,7 @@ export function rewardsView(state, game) {
       ['reflect','One good thing','Think of one thing that went okay today.']].map(([id,title,copy]) =>
       '<article class="panel"><h3>' + title + '</h3><p>' + copy + '</p><button class="secondary" data-action="break-done" data-id="' + id +
       '"' + (state.activity?.[id] === dateKey() ? ' disabled' : '') + '>' +
-      (state.activity?.[id] === dateKey() ? 'Completed today' : 'Done · 1 treat') + '</button></article>').join('') + '</div>';
+      (state.activity?.[id] === dateKey() ? 'Completed today' : 'Done · 1 coin') + '</button></article>').join('') + '</div>';
 }
 
 const foalBadge = horse => isFoal(horse) ? '<span class="foal-badge">Foal</span>' : '';

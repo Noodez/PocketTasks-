@@ -1,4 +1,4 @@
-import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
+import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023050';
 import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023045';
 import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023045';
 export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
@@ -44,6 +44,16 @@ export const MARKING_LABELS={plain:'Solid',blaze:'Face blaze',socks:'Socks',frec
 export const STATS=['speed','acceleration','jump','climb','fly','swim','endurance','focus','recovery'];
 export const STAT_LABELS={speed:'Speed',acceleration:'Acceleration',jump:'Jump power',climb:'Grip',fly:'Flight',swim:'Swim speed',endurance:'Endurance',focus:'Focus',recovery:'Recovery'};
 export const STAGES=['baby','adult','evolved','ascended'],DURATIONS={baby:24*HOUR},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
+export const TREAT_PACKS=Object.freeze([1,10,25]);
+export const TREAT_UNIT_PRICE=1;
+export function buyTreatPack(state,quantity){
+ if(!TREAT_PACKS.includes(quantity))throw Error('Choose 1, 10 or 25 treats.');
+ const price=quantity*TREAT_UNIT_PRICE;
+ if(!Number.isFinite(state?.coins)||state.coins<price)throw Error('You need '+price+' coins.');
+ if(!Number.isFinite(state.treats)||state.treats<0||state.treats+quantity>Number.MAX_SAFE_INTEGER)throw Error('Your treat balance is invalid or full.');
+ state.coins-=price;state.treats+=quantity;
+ return {quantity,price,coins:state.coins,treats:state.treats};
+}
 export const HATCH_SUPPLIES=Object.freeze({
   wrap:{label:'Warm wrap',symbol:'☀',currency:'treats',price:2,hours:1,description:'A little extra warmth.'},
   sunstone:{label:'Sunstone',symbol:'✦',currency:'coins',price:5,hours:3,description:'Stores a few hours of sunshine.'},

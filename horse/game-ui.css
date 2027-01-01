@@ -340,3 +340,12 @@ body.race-view .compact-race.race-layout .race-stage .critter-race{position:abso
 /* Keep every inherited specialty discoverable without confusing it with a usable ability. */
 .trait-chips span.trait-dormant{border-style:dashed;white-space:normal;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;font-weight:550;background:color-mix(in srgb,var(--trait) 9%,#fffdf8)}
 .trait-count-label{display:block;font-size:.72rem;line-height:1.25;color:var(--muted);margin:.2rem 0}
+
+/* Coin wallet is also the quick entry to the treat shop. */
+header .wallet-shop-link{font-family:system-ui,sans-serif;font-weight:500;font-size:.82rem;line-height:1.25;text-align:right;min-width:0;white-space:normal;text-decoration:none}
+header .wallet-shop-link output{white-space:normal;cursor:pointer}
+header .wallet-shop-link:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:4px}
+.treat-shop-wallet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:0 0 .8rem}
+.treat-shop-wallet>div,.treat-pack{display:flex;flex-direction:column;gap:.3rem;min-width:0;padding:.7rem;border:1px solid var(--line);border-radius:.7rem;background:var(--wash);text-align:center}
+.treat-shop-wallet small{color:var(--muted)}.treat-shop-wallet strong{font-size:1.45rem;font-variant-numeric:tabular-nums}.treat-pack-grid,.treat-shop-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.65rem 0}
+.treat-pack{padding:.5rem .25rem}.treat-pack button{width:100%;padding:.55rem .15rem;min-height:44px;font-size:.84rem}.treat-shop-links a{padding:.5rem .2rem;white-space:normal;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.8rem}
