@@ -336,3 +336,7 @@ body.race-view .compact-race.race-layout .race-stage .critter-race{position:abso
 .body-specialties small,.profile-personality small{font-size:.74rem;line-height:1.35;color:var(--muted)}
 .pup-body-plan{border:1px solid var(--line);border-radius:.45rem;padding:.4rem;background:var(--paper)}.pup-body-plan summary{font-size:.77rem;font-weight:750;cursor:pointer}
 @media(max-width:340px){.body-plan-grid{gap:.2rem}.body-plan-grid>div{padding:.3rem}.body-plan-grid dd{font-size:.72rem}}
+
+/* Keep every inherited specialty discoverable without confusing it with a usable ability. */
+.trait-chips span.trait-dormant{border-style:dashed;white-space:normal;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;font-weight:550;background:color-mix(in srgb,var(--trait) 9%,#fffdf8)}
+.trait-count-label{display:block;font-size:.72rem;line-height:1.25;color:var(--muted);margin:.2rem 0}

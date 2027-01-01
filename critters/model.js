@@ -214,14 +214,20 @@ export function wildFounder(type,rng=Math.random){
  return p;
 }
 export function inheritTraits(a,b,rng=Math.random){
- const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]),max=Math.max(aa.length,bb.length);
- let n=rng()<.5?aa.length:bb.length;
- if(max===1&&u.length===2)n=rng()<.5?1:2;
- // An additional specialty beyond a pair has the same 5% chance at every tier.
- if(u.length>max&&rng()<(max>=2?.05:.01))n=max+1;
- n=clamp(n,1,u.length);
- const result=[],pool=[...u];
- while(result.length<n){const weights=pool.map(t=>aa.includes(t)&&bb.includes(t)?3:1);let roll=rng()*weights.reduce((x,y)=>x+y,0),i=0;while(i<pool.length-1&&(roll-=weights[i])>=0)i++;result.push(pool.splice(i,1)[0]);}
+ const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]);
+ if(!u.length)return [];
+ // Start at the smaller parent's count; a single 5% roll can add one distinct parental specialty.
+ const base=Math.max(1,Math.min(aa.length,bb.length));
+ const n=Math.min(u.length,base+(u.length>base&&rng()<.05?1:0));
+ const parents=[aa,bb],result=[];
+ let turn=rng()<.5?0:1;
+ // Alternate parents, selecting uniformly from unused specialties. Shared traits never repeat.
+ while(result.length<n){
+  let pool=parents[turn].filter(t=>!result.includes(t));
+  if(!pool.length)pool=parents[1-turn].filter(t=>!result.includes(t));
+  result.push(pool[Math.floor(rng()*pool.length)]);
+  turn=1-turn;
+ }
  return sorted(result);
 }
 export function childOf(a,b,rng=Math.random,{mutate=true}={}){
