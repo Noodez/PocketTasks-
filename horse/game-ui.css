@@ -192,8 +192,11 @@ body.race-view .compact-race.race-scrolled .race-hud{padding:.18rem .4rem}
 
 /* Three readable, independently scaled track layouts. The scrollable full-size
    arena never forces the rest of the game off-screen. Fit all cannot overflow. */
-body.race-view:has(.race-layout)>#app{height:calc(100dvh - 3.6rem - max(.35rem,env(safe-area-inset-bottom,0px)));min-height:0;overflow:hidden;padding:max(.25rem,env(safe-area-inset-top,0px)) .45rem .2rem}
-body.race-view .compact-race.race-layout{height:100%;min-height:0;max-height:100%;overflow:hidden;padding:.28rem;gap:.3rem;--lane-unit:clamp(4.8rem,25vw,7.5rem);--arena-limit:min(48dvh,max(4.5rem,calc(100dvh - 27rem)))}
+body.race-view:has(.race-layout){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden}
+body.race-view:has(.race-layout)>#app{grid-row:1;height:100%;min-height:0;max-height:100%;width:min(100%,52rem);max-width:none;min-width:0;align-self:stretch;overflow:hidden;box-sizing:border-box;margin:0 auto;padding:max(.25rem,env(safe-area-inset-top,0px)) max(.45rem,env(safe-area-inset-right,0px)) .2rem max(.45rem,env(safe-area-inset-left,0px))}
+body.race-view:has(.race-layout)>#dock{grid-row:2;position:relative;inset:auto;width:100%;min-width:0;margin:0;align-self:end}
+body.race-view:has(.race-layout)>#notice:empty{display:none}
+body.race-view .compact-race.race-layout{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100%;overflow:hidden;padding:.28rem;gap:.3rem;--lane-unit:clamp(4.8rem,25vw,7.5rem);--arena-limit:min(48dvh,max(4.5rem,calc(100dvh - 27rem)))}
 body.race-view .compact-race.race-layout.few-lanes{--lane-unit:clamp(7rem,43vw,12rem)}
 body.race-view .compact-race.race-layout.mode-fit{--lane-unit:clamp(3.4rem,19vw,6.5rem);--arena-limit:min(34dvh,max(3.5rem,calc(100dvh - 25rem)))}
 body.race-view .compact-race.race-layout .race-watch{position:static;flex:0 0 auto;min-width:0;gap:.24rem;padding:0 0 .16rem;box-shadow:none}
@@ -203,16 +206,15 @@ body.race-view .compact-race.race-layout .game-race-kicker{display:none}
 body.race-view .compact-race.race-layout .game-race-heading h2{font-size:1.03rem;line-height:1.15;margin:0;overflow-wrap:anywhere}
 body.race-view .compact-race.race-layout .game-race-heading small{font-size:.66rem}
 body.race-view .compact-race.race-layout .game-race-heading-wallet{padding:.18rem .36rem;font-size:.82rem;flex-shrink:0}
-body.race-view .compact-race.race-layout .game-arena-frame{padding:2px;min-width:0}
-.race-layout .race-track-scroll{max-height:var(--arena-limit);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;scrollbar-width:thin;border-radius:calc(var(--game-radius)*.75)}
-body.race-view .compact-race.race-layout .race-stage{width:100%;height:calc(var(--lane-units)*var(--lane-unit));aspect-ratio:auto;max-height:none;margin:0;transition:none}
-body.race-view .compact-race.race-layout.mode-fit .race-stage{height:min(calc(var(--lane-units)*var(--lane-unit)),var(--arena-limit))}
-.race-layout.mode-fit .race-track-scroll{overflow:hidden}
+body.race-view .compact-race.race-layout .game-arena-frame{padding:2px;min-width:0;min-height:0;flex:0 0 auto;box-sizing:border-box;height:var(--arena-height,min(var(--arena-limit),calc(var(--lane-units,3)*var(--lane-unit))));overflow:hidden}
+body.race-view .compact-race.race-layout.mode-fit .game-arena-frame{height:var(--arena-height,min(var(--arena-limit),max(8.5rem,calc(var(--lane-units,3)*var(--lane-unit)))))}
+body.race-view .compact-race.race-layout .race-track-scroll{height:100%;width:100%;max-height:none;min-height:0;overflow:hidden;overflow:clip;border-radius:calc(var(--game-radius)*.75)}
+body.race-view .compact-race.race-layout .race-stage{width:100%;height:100%;min-height:0;aspect-ratio:auto;max-height:none;margin:0;transition:none}
 .race-layout .race-layout-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--line);border:1px solid var(--line);padding:2px;border-radius:var(--game-radius)}
 .race-layout .race-layout-switch button{width:100%;min-width:0;min-height:32px;margin:0;padding:.2rem .15rem;border:0;border-radius:calc(var(--game-radius)*.65);font-size:.73rem;line-height:1.15;background:var(--paper);color:var(--muted)}
 .race-layout .race-layout-switch button[aria-pressed="true"]{background:var(--accent);color:var(--button-ink,#fff);font-weight:800;box-shadow:inset 0 0 0 1px var(--accent-text)}
-body.race-view .compact-race.race-layout .race-controls{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
-.race-layout .race-controls button{min-height:31px;padding:.16rem .32rem;font-size:.69rem;margin:0;line-height:1.12}
+body.race-view .compact-race.race-layout .race-controls{display:flex;gap:3px;flex-wrap:wrap;justify-content:stretch}
+ .race-layout .race-controls button{flex:1 1 auto;min-width:0;min-height:31px;padding:.16rem .32rem;font-size:.69rem;margin:0;line-height:1.12}
 body.race-view .compact-race.race-layout .race-hud{padding:.2rem .4rem}
 .race-layout .race-hud strong{font-size:.81rem}
 .race-layout .race-hud .race-clock strong{font-size:.95rem}
@@ -224,7 +226,7 @@ body.race-view .compact-race.race-layout .race-hud{padding:.2rem .4rem}
 .race-layout .game-race-tabs{position:sticky;top:0;z-index:3;gap:.22rem;background:var(--page)}
 .race-layout .game-race-tabs+.race-detail-scroll .lineup-heading{position:static}
 .race-layout .game-race-tabs button{min-height:30px;padding:.21rem .15rem;font-size:.71rem}
-.race-layout .race-actionbar{position:static;flex:0 0 auto;gap:.24rem;padding:.2rem 0 0}
+body.race-view .compact-race.race-layout .race-actionbar{position:static;flex:0 0 auto;gap:.24rem;padding:.2rem 0 0;min-height:0;max-width:100%;align-self:stretch}
 .race-layout .race-actionbar .race-start{min-height:34px;font-size:.74rem}
 .race-layout .race-wallet{padding:.28rem .4rem;font-size:.75rem}
 @media(min-width:900px){
@@ -232,9 +234,9 @@ body.race-view .compact-race.race-layout .race-hud{padding:.2rem .4rem}
  body.race-view .compact-race.race-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(18rem,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:start;column-gap:.6rem;--lane-unit:clamp(5.7rem,14dvh,10rem);--arena-limit:max(4rem,calc(100dvh - 22.5rem))}
  body.race-view .compact-race.race-layout.few-lanes{--lane-unit:clamp(8rem,23dvh,13rem)}
  body.race-view .compact-race.race-layout.mode-fit{--lane-unit:clamp(4rem,12dvh,8rem);--arena-limit:min(44dvh,max(4rem,calc(100dvh - 22.5rem)))}
- body.race-view .compact-race.race-layout .race-watch{min-height:0;align-self:start;gap:.4rem}
- body.race-view .compact-race.race-layout .race-content{height:100%;border-left:1px solid var(--line);padding-left:.5rem}
- body.race-view .compact-race.race-layout .race-actionbar{grid-column:1/-1}
+ body.race-view .compact-race.race-layout .race-watch{grid-row:1;grid-column:1;min-height:0;align-self:start;gap:.4rem}
+ body.race-view .compact-race.race-layout .race-content{grid-row:1;grid-column:2;height:100%;border-left:1px solid var(--line);padding-left:.5rem}
+ body.race-view .compact-race.race-layout .race-actionbar{grid-column:1/-1;grid-row:2}
  .race-layout .race-layout-switch button{min-height:37px;font-size:.82rem}
  .race-layout .race-controls button{min-height:36px;font-size:.75rem}
  .race-layout .race-quick-skills span{font-size:clamp(.61rem,.9vw,.84rem)}
@@ -247,7 +249,7 @@ body.race-view .compact-race.race-layout .race-hud{padding:.2rem .4rem}
  body.race-view .compact-race.race-layout .race-watch{gap:.12rem}
  body.race-view .compact-race.race-layout .game-race-heading{display:none}
  .race-layout .race-content{height:100%}
- .race-layout .race-actionbar{grid-column:1/-1}
+ .race-layout .race-actionbar{grid-column:1/-1;grid-row:2}
  .race-layout .race-layout-switch button,.race-layout .race-controls button{min-height:24px;font-size:.63rem;padding:.12rem .2rem}
  .race-layout .race-actionbar .race-start{min-height:27px}
  .race-layout .race-hud>div:first-child>small{display:none}
@@ -259,8 +261,6 @@ body.race-view .compact-race.race-layout.race-finished .race-watch .race-intermi
 /* Results replace the arena visually, never the stats list or layout height. */
 body.race-view .compact-race.race-layout .game-arena-frame{position:relative;isolation:isolate}
 body.race-view .compact-race.race-layout .race-stage .critter-race{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;display:block;object-fit:fill}
-body.race-view .compact-race.race-layout.mode-fit .race-track-scroll{height:min(var(--arena-limit),max(8.5rem,calc(var(--lane-units)*var(--lane-unit))));max-height:none;overflow:hidden;overflow:clip}
-body.race-view .compact-race.race-layout.mode-fit .race-stage{height:100%;max-height:none;width:100%}
 .race-layout .arena-result-cover{position:absolute;inset:2px;z-index:4;display:flex;flex-direction:column;align-items:center;padding:.3rem;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--paper);border-radius:calc(var(--game-radius)*.75);scrollbar-width:thin}
 .race-layout .arena-result-cover[hidden],.race-layout .arena-result-reopen[hidden],.arena-result-card .race-intermission[hidden]{display:none!important}
 .race-layout .arena-result-cover .arena-result-card{width:min(100%,34rem);max-width:100%;flex:0 0 auto;margin:auto 0;padding:.35rem .42rem;gap:.28rem;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
@@ -294,3 +294,6 @@ body.race-view .compact-race.race-layout.mode-fit .race-stage{height:100%;max-he
 .race-layout .race-hud .race-auto-status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:900px){.race-layout .arena-result-cover .arena-result-card{padding:.5rem .65rem;gap:.4rem}.race-layout .arena-result-card .podium-spot{padding:.45rem .2rem}.race-layout .arena-result-card .game-race-rewards>div{padding:.38rem .22rem}}
 .race-layout .arena-auto-summary{text-align:center;font-size:.68rem;color:var(--muted);margin:0}
+
+
+.race-layout .race-actionbar .race-start{min-width:0;flex-basis:0;white-space:normal;overflow-wrap:anywhere}
