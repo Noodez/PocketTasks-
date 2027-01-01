@@ -1,4 +1,4 @@
-import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023025';
+import {activeTraits,HOME_FAMILIES,homelandEffect} from './genetics.js?v=023045';
 export const SECTION=320;
 // Keep the saved toggle binary (normal/fast), while determining the actual
 // fast-forward multiplier from the course length; never change simulation XP.

@@ -1,6 +1,6 @@
 import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
-import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023025';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023042';
+import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023045';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023045';
 export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -150,9 +150,18 @@ function normalizeCreatureXP(p){
  const lv=1+Math.floor(Math.sqrt(xp/base)),floor=base*(lv-1)**2,cost=base*(2*lv-1);
  return xp===floor+cost-1?xpForLevel(lv+1)-1:Math.min(xpForLevel(lv+1)-1,xpForLevel(lv)+Math.floor((xp-floor)/cost*xpRequired(lv)));
 }
+// Cap only inherited values. Preserve each creature's trained levels, XP and lineage proof.
+function geneFields(p){
+ return {geneCap:GENE_CAP,potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k]??(k==='recovery'?p.potential?.endurance:undefined),p.geneCap??PREVIOUS_GENE_CAP)]))};
+}
+function normalizeRaceGenes(session){
+ // Keep purchased/started course timelines, placements and rewards exactly as saved.
+ const entry=e=>e?.p?{...e,p:{...e.p,...geneFields(e.p)}}:e;
+ return {...session,entries:session.entries.map(entry),...(Array.isArray(session.teams)?{teams:session.teams.map(t=>({...t,entries:Array.isArray(t.entries)?t.entries.map(entry):t.entries}))}:{})};
+}
 function normalizePet(p,now=Date.now()){
  const traits=sorted(p?.traits);if(!traits.length||!p?.id||typeof p.id!=='string')return null;
- return {...p,personality:personalityOf(p),gearOwned:Array.isArray(p.gearOwned)?[...new Set(p.gearOwned.filter(k=>Object.hasOwn(GEAR,k)))]:[],gear:gearEligible(p,p.gear)&&Array.isArray(p.gearOwned)&&p.gearOwned.includes(p.gear)?p.gear:null,records:recordsOf(p),lastTraining:p.lastTraining&&typeof p.lastTraining==='object'?p.lastTraining:null,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),fedUntil:feedingUntil(p),bonding:bondingRecords(p),xp:normalizeCreatureXP(p),xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',geneCap:GENE_CAP,anatomy:normalizeAnatomy(p),homelands:homesFor(p),potential:Object.fromEntries(STATS.map(k=>[k,normalizeGene(p.potential?.[k]??(k==='recovery'?p.potential?.endurance:undefined),p.geneCap??PREVIOUS_GENE_CAP)])),skillFillVersion:1,training:Object.fromEntries(STATS.map(k=>[k,p.skillFillVersion!==1&&p.training?.[k]===99?99+FULL_SKILL_FRACTION:num(p.training?.[k],0,0,99+FULL_SKILL_FRACTION)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
+ return {...p,personality:personalityOf(p),gearOwned:Array.isArray(p.gearOwned)?[...new Set(p.gearOwned.filter(k=>Object.hasOwn(GEAR,k)))]:[],gear:gearEligible(p,p.gear)&&Array.isArray(p.gearOwned)&&p.gearOwned.includes(p.gear)?p.gear:null,records:recordsOf(p),lastTraining:p.lastTraining&&typeof p.lastTraining==='object'?p.lastTraining:null,name:String(p.name||'Critter').slice(0,30),traits,hue:num(p.hue,traitHue(traits),0,359.999),saturation:num(p.saturation,.52,.30,.83),shade:num(p.shade,0,-.20,.22),stage:STAGES.includes(p.stage)?p.stage:'adult',stageEnd:num(p.stageEnd,now,0,Number.MAX_SAFE_INTEGER),lastFed:num(p.lastFed,0,0,Number.MAX_SAFE_INTEGER),fedUntil:feedingUntil(p),bonding:bondingRecords(p),xp:normalizeCreatureXP(p),xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:Array.isArray(p.parents)?p.parents.filter(x=>typeof x==='string').slice(0,2):[],marking:MARKINGS.includes(p.marking)?p.marking:'plain',coatRarity:Object.hasOwn(COAT_RARITIES,p.coatRarity)?p.coatRarity:'natural',...geneFields(p),anatomy:normalizeAnatomy(p),homelands:homesFor(p),skillFillVersion:1,training:Object.fromEntries(STATS.map(k=>[k,p.skillFillVersion!==1&&p.training?.[k]===99?99+FULL_SKILL_FRACTION:num(p.training?.[k],0,0,99+FULL_SKILL_FRACTION)])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,num(p.mutationRates?.[k],.001,.0001,.05)])),mutations:Array.isArray(p.mutations)?p.mutations:[]};
 }
 export function normalizeData(raw,now=Date.now(),maxLevel=1){
  const d=defaultCritterData();if(!raw)return d;
@@ -186,12 +195,12 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
    d.exploration={visits:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.visits?.[k],0,0,1e9))])),catches:Object.fromEntries(Object.keys(HABITATS).map(k=>[k,Math.floor(num(x.catches?.[k],0,0,1e9))])),habitat:Object.hasOwn(HABITATS,x.habitat)?x.habitat:null,encounters:(Array.isArray(x.encounters)?x.encounters:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(0,3),deep:!!x.deep};
  }
  d.tournamentHistory=Array.isArray(raw.tournamentHistory)?raw.tournamentHistory.slice(-20):[];
- d.raceSession=raw.raceSession?.id&&Array.isArray(raw.raceSession.entries)&&raw.raceSession.plan?raw.raceSession:null;
+ d.raceSession=raw.raceSession?.id&&Array.isArray(raw.raceSession.entries)&&raw.raceSession.plan?normalizeRaceGenes(raw.raceSession):null;
  d.raceBatch=raw.raceBatch?.id&&Array.isArray(raw.raceBatch.roster)?raw.raceBatch:null;
  d.raceHistory=Array.isArray(raw.raceHistory)?raw.raceHistory.slice(-100):[];
  d.raceLedger=raw.raceLedger&&typeof raw.raceLedger==='object'?Object.fromEntries(['fees','payouts','refunds'].map(k=>[k,num(raw.raceLedger[k],0,0,Number.MAX_SAFE_INTEGER)])):{fees:d.raceHistory.reduce((n,h)=>n+(h.fee||0),0),payouts:d.raceHistory.reduce((n,h)=>n+(h.payout||0),0),refunds:0};
  d.raceSettings=raw.raceSettings&&typeof raw.raceSettings==='object'?raw.raceSettings:null;
- d.breedingPreview=raw.breedingPreview&&Array.isArray(raw.breedingPreview.previews)?raw.breedingPreview:null;
+ d.breedingPreview=raw.breedingPreview&&Array.isArray(raw.breedingPreview.previews)?{...raw.breedingPreview,previews:raw.breedingPreview.previews.filter(p=>p&&typeof p.id==='string').map(p=>({...p,...geneFields(p)}))}:null;
  advance(d,now,maxLevel);return d;
 }
 export function founder(type,rng=Math.random){if(!TRAITS.includes(type))type=choice(TRAITS,rng);return {id:id(),name:choice(names,rng),traits:[type],anatomy:founderAnatomy(type,rng),homelands:[choice(HOME_FAMILIES[type],rng)],geneCap:GENE_CAP,...randomCoat([type],rng),coatRarity:'natural',stage:'adult',stageEnd:0,lastFed:0,fedUntil:0,bonding:{},xp:0,xpCurveBase:CREATURE_XP_BASE,xpCurveVersion:XP_CURVE_VERSION,parents:[],potential:Object.fromEntries(STATS.map(k=>[k,Math.round(random(39,75,rng))])),skillFillVersion:1,training:Object.fromEntries(STATS.map(k=>[k,0])),mutationRates:Object.fromEntries(['specialties','hue','saturation','shade','marking',...STATS].map(k=>[k,random(.0001,.05,rng)])),mutations:[],personality:Object.fromEntries(personalityKeys.map(k=>[k,Math.round(random(20,80,rng))])),gearOwned:[],gear:null,records:recordsOf(null),lastTraining:null}}
@@ -318,9 +327,9 @@ export function buyCustomPup(state,a,b,preview,now=Date.now(),options={}){
  if(options.blind&&donor)throw Error('Blind orders keep the original inherited stats.');
  if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
  // Copy rather than modifying the preview, keeping all inherited genetics and lineage.
- const child=structuredClone(preview);delete child.previewLabel;
+ const child={...structuredClone(preview),...geneFields(preview)};delete child.previewLabel;
  if(donor){
-   child.potential=structuredClone(donor.potential);child.personality=structuredClone(donor.personality);
+   child.potential=geneFields(donor).potential;child.personality=structuredClone(donor.personality);
    for(const k of STATS)child.mutationRates[k]=donor.mutationRates[k];
    child.mutations=[...(child.mutations||[]).filter(m=>!STATS.includes(m.gene)),...(donor.mutations||[]).filter(m=>STATS.includes(m.gene))];
    child.perfectLine=inheritPerfectLine(child,a,b,STATS);
@@ -429,7 +438,7 @@ export function bond(d,p,k,now=Date.now(),maxLevel=Infinity){
  p.bonding={...bondingRecords(p),[k]:now+activity.wait};return earned;
 }
 export function stats(p){
- const s=Object.fromEntries(STATS.map(k=>{const trained=p.training?.[k]??0;return [k,(p.potential?.[k]??(k==='recovery'?p.potential?.endurance:undefined)??50)+Math.min(30,trained)+Math.max(0,trained-30)*.30]}));
+ const s=Object.fromEntries(STATS.map(k=>{const trained=p.training?.[k]??0;return [k,normalizeGene(p.potential?.[k]??(k==='recovery'?p.potential?.endurance:undefined),p.geneCap??PREVIOUS_GENE_CAP)+Math.min(30,trained)+Math.max(0,trained-30)*.30]}));
  const t=activeTraits(p),has=x=>t.includes(x),a=normalizeAnatomy(p),boost=p.stage==='ascended'?1.22:p.stage==='evolved'?1.10:1;
  if(has('runner')){s.speed+=22*boost;s.acceleration+=12*boost;s.climb-=12}
  if(has('jumper')){s.jump+=23*boost;s.endurance-=9}

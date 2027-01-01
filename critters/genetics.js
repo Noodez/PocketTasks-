@@ -1,6 +1,6 @@
 // Racing 2.0: functional anatomy is separate from inheritable specialties.
 export const SPECIALTIES=['runner','jumper','climber','flier','swimmer'];
-export const GENE_CAP=120, PREVIOUS_GENE_CAP=120, HOME_MUTATION=.00001;
+export const GENE_CAP=100, PREVIOUS_GENE_CAP=120, HOME_MUTATION=.00001;
 export const HOME_FAMILIES={
  runner:['meadow','dunes','tundra'],climber:['woodland','crags','mountains'],jumper:['highlands','ravine','logwood'],swimmer:['lake','reef','river'],flier:['sky','updraft','cloudland']
 };
