@@ -217,8 +217,8 @@ export function inheritTraits(a,b,rng=Math.random){
  const aa=sorted(a),bb=sorted(b),u=sorted([...aa,...bb]),max=Math.max(aa.length,bb.length);
  let n=rng()<.5?aa.length:bb.length;
  if(max===1&&u.length===2)n=rng()<.5?1:2;
- // A third specialty is easier to discover; fourth and fifth remain rare.
- if(u.length>max&&rng()<(max===2?.05:.01))n=max+1;
+ // An additional specialty beyond a pair has the same 5% chance at every tier.
+ if(u.length>max&&rng()<(max>=2?.05:.01))n=max+1;
  n=clamp(n,1,u.length);
  const result=[],pool=[...u];
  while(result.length<n){const weights=pool.map(t=>aa.includes(t)&&bb.includes(t)?3:1);let roll=rng()*weights.reduce((x,y)=>x+y,0),i=0;while(i<pool.length-1&&(roll-=weights[i])>=0)i++;result.push(pool.splice(i,1)[0]);}
