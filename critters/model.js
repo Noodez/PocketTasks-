@@ -45,10 +45,11 @@ export const STATS=['speed','acceleration','jump','climb','fly','swim','enduranc
 export const STAT_LABELS={speed:'Speed',acceleration:'Acceleration',jump:'Jump power',climb:'Grip',fly:'Flight',swim:'Swim speed',endurance:'Endurance',focus:'Focus',recovery:'Recovery'};
 export const STAGES=['baby','adult','evolved','ascended'],DURATIONS={baby:24*HOUR},EGG_TIME=12*HOUR,SLOTS=12,PARTY=6;
 export const TREAT_PACKS=Object.freeze([1,10,25]);
-export const TREAT_UNIT_PRICE=1;
+const TREAT_PRICES=Object.freeze({1:1,10:8,25:20});
+export const treatPackPrice=quantity=>TREAT_PACKS.includes(quantity)?TREAT_PRICES[quantity]:null;
 export function buyTreatPack(state,quantity){
  if(!TREAT_PACKS.includes(quantity))throw Error('Choose 1, 10 or 25 treats.');
- const price=quantity*TREAT_UNIT_PRICE;
+ const price=treatPackPrice(quantity);
  if(!Number.isFinite(state?.coins)||state.coins<price)throw Error('You need '+price+' coins.');
  if(!Number.isFinite(state.treats)||state.treats<0||state.treats+quantity>Number.MAX_SAFE_INTEGER)throw Error('Your treat balance is invalid or full.');
  state.coins-=price;state.treats+=quantity;
