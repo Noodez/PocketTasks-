@@ -1,6 +1,6 @@
 import './rig.js?v=023025';
 import {activeTraits,normalizeAnatomy,homelandEffect} from './genetics.js?v=023025';
-import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty,racePlaybackRate} from './racing2.js?v=023034';
+import {SECTION,TERRAINS,terrainAt,visibleObstacles,sampleTimeline,isJump,isCovered,jumpHalf,jumpLift,relayFrame,courseDifficulty,racePlaybackRate} from './racing2.js?v=023042';
 const R=window.CreatureRig;
 const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let loading,rig,frames=new Map();
@@ -73,7 +73,7 @@ export function raceLaneLayout(session,mode='full'){
    const height=laneHeight*weight,layout={y,height,weight,baseHeight:laneHeight};
    y+=height;return layout;
  });
- return {lanes,focus,height:y+raceBottom,units:(y+raceBottom)/raceLane};
+ return {lanes,focus,height:y+raceBottom,units:lanes.reduce((sum,l)=>sum+l.weight,0)+(raceTop+raceBottom)/raceLane};
 }
 const raceScales=new WeakMap(),spriteTops=new WeakMap();
 function spriteTop(frame){
@@ -263,8 +263,13 @@ export function mountScene(canvas,pets,opts={}){
  if(document.hidden&&!opts.finished)return;
  const motion=opts.motion!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(!opts.finished&&(motion||race)){if(!opts.session?.paused)elapsed+=dt*racePlaybackRate(opts.session);if(opts.session)opts.session.elapsed=elapsed;}
- const pixelWidth=race&&canvas.clientWidth>0?Math.max(720,Math.min(1920,Math.round(canvas.clientWidth*Math.min(2,globalThis.devicePixelRatio||1)))):w;
- const layout=race?raceViewport(pixelWidth,geometry.height,canvas.clientWidth,canvas.clientHeight):null;
+ // The stage, not the intrinsic canvas, determines the viewport in every
+ // layout (including immersive/fullscreen, where older height:auto rules
+ // could otherwise crop the lower lanes).
+ const stage=race&&canvas.parentElement?.classList?.contains('race-stage')?canvas.parentElement:null;
+ const displayWidth=stage?.clientWidth||canvas.clientWidth,displayHeight=stage?.clientHeight||canvas.clientHeight;
+ const pixelWidth=race&&displayWidth>0?Math.max(720,Math.min(1920,Math.round(displayWidth*Math.min(2,globalThis.devicePixelRatio||1)))):w;
+ const layout=race?raceViewport(pixelWidth,geometry.height,displayWidth,displayHeight):null;
  if(layout&&canvas.width!==pixelWidth)canvas.width=pixelWidth;
  if(layout&&canvas.height!==layout.height)canvas.height=layout.height;
  ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -273,7 +278,7 @@ export function mountScene(canvas,pets,opts={}){
  else ctx.drawImage(background,0,0);
  if(race){
  const entries=opts.raceEntries||[],laneCount=geometry.lanes.length;
- const screenScale=layout.scale*(canvas.clientWidth>0?canvas.clientWidth/pixelWidth:1);
+ const screenScale=layout.scale*(displayWidth>0?displayWidth/pixelWidth:1);
  const drawLane=(i,entry,sample,waiting,started,relay)=>{
    const lane=geometry.lanes[i];
    ctx.save();ctx.translate(0,lane.y);ctx.scale(lane.weight,lane.weight);
@@ -333,5 +338,6 @@ export async function drawThumbnail(canvas,p){
  }
  canvas.dataset.ready='true';
 }
+
 
 

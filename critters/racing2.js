@@ -34,6 +34,39 @@ export const trainingXP=n=>10+Math.floor((Math.max(1,n)-1)/15);
 // Course-level XP per meaningful activity: 5 at Lv 1, 1000 at Lv 50.
 export const actionXP=lv=>Math.max(5,Math.round(5+995*(Math.max(0,Math.min(100,lv)-1)/49)**2));
 export const trainingObstacleCount=(round,seed)=>Math.min(Number.MAX_SAFE_INTEGER,(hash(seed,0)<.5?1:2)*2**Math.floor((Math.max(1,round)-1)/15));
+// Store short, seeded terrain patterns on new courses. The pattern scales to
+// any number of sections without bloating long-training saves, and old saved
+// timelines continue to use their original terrain mapping.
+const LAND_FAMILIES=['runner','jumper','climber'],ALL_FAMILIES=[...LAND_FAMILIES,'swimmer','flier'];
+const shuffled=(items,seed,salt)=>[...items].sort((a,b)=>hash(seed,salt+ALL_FAMILIES.indexOf(a))-hash(seed,salt+ALL_FAMILIES.indexOf(b)));
+export function courseTerrainPattern(habitat,seed,{training=false,skill,kind='mixed'}={}){
+ const primary=TERRAINS[habitat].family;
+ let families;
+ if(training){
+   // Walking drills stay on land. Flight and swim drills alternate their
+   // target terrain with land; general endurance/focus can visit all types.
+   const general=['endurance','focus'].includes(skill);
+   const others=shuffled((general?ALL_FAMILIES:LAND_FAMILIES).filter(k=>k!==primary),seed,120);
+   families=others.flatMap(other=>[primary,other,primary]);
+ }else{
+   const pool=kind==='land'||kind==='obstacles'?LAND_FAMILIES:ALL_FAMILIES;
+   const land=shuffled(LAND_FAMILIES.filter(k=>k!==primary),seed,130);
+   const special=shuffled(pool.filter(k=>!LAND_FAMILIES.includes(k)&&k!==primary),seed,140);
+   // Even a short mixed course has at least two land families and never has
+   // consecutive sea and sky sections. Longer races cover every family.
+   families=kind==='land'||kind==='obstacles'?[primary,...land]:LAND_FAMILIES.includes(primary)?[primary,land[0],special[0],land[1],special[1]]:[primary,land[0],land[1],special[0],land[2]];
+ }
+ // Cycle each family's three visually distinct variants, avoiding identical
+ // adjacent terrain even at cycle boundaries. The initial habitat is exact.
+ const visits={};
+ const pattern=Array.from({length:families.length*3},(_,i)=>{
+   const family=families[i%families.length],variants=HOME_FAMILIES[family],n=visits[family]||0;
+   visits[family]=n+1;
+   const offset=family===primary?variants.indexOf(habitat):Math.floor(hash(seed,160+ALL_FAMILIES.indexOf(family))*variants.length);
+   return variants[(offset+n)%variants.length];
+ });
+ return pattern;
+}
 export function coursePlan(habitat,{training=false,round=1,raceLevel=1,skill,rng=Math.random}={}){
  const seed=Math.floor(rng()*2**31);
  // One additional standard-width section each eight levels. Bound extremely
@@ -45,10 +78,14 @@ export function coursePlan(habitat,{training=false,round=1,raceLevel=1,skill,rng
  // Room for run-ups, landings and two distinct jumps in a combination.
  const jumpCount=jumping?Math.max(8,Math.min(count*4,Math.floor(distance/80)),Math.floor(distance/160)):0;
  if(jumping)distance=SECTION*Math.ceil(Math.max(distance,jumpCount*160)/SECTION);
- return {seed,habitat,training,round,raceLevel,skill,distance,sections:Math.ceil(distance/SECTION),obstacles:jumping?jumpCount:count};
+ return {seed,habitat,training,round,raceLevel,skill,distance,sections:Math.ceil(distance/SECTION),obstacles:jumping?jumpCount:count,terrainPattern:courseTerrainPattern(habitat,seed,{training,skill})};
 }
 export function terrainAt(plan,index){
- if(plan.relay)return plan.legs.find(l=>index>=l.firstSection&&index<l.firstSection+l.plan.sections)?.habitat||plan.legs.at(-1).habitat;
+ if(plan.relay){
+   const leg=plan.legs.find(l=>index>=l.firstSection&&index<l.firstSection+l.plan.sections)||plan.legs.at(-1);
+   return terrainAt(leg.plan,Math.max(0,Math.min(leg.plan.sections-1,index-leg.firstSection)));
+ }
+ if(Array.isArray(plan.terrainPattern)&&plan.terrainPattern.length)return plan.terrainPattern[Math.max(0,index)%plan.terrainPattern.length];
  if(plan.fixedTerrain)return plan.habitat;
  if(index<=0)return plan.habitat;
  const list=plan.training?HOME_FAMILIES[TERRAINS[plan.habitat].family]:keys;
@@ -76,7 +113,7 @@ export function obstacleAt(plan,i){
  }
  const terrain=terrainAt(plan,Math.floor(position/SECTION)),h=TERRAINS[terrain],roll=hash(plan.seed+57,i);
  const types=['hurdle','combination','covered-hurdle','covered-ditch'];
- const type=jumpCourse||plan.kind==='obstacles'?types[(jumpCourse?Math.floor(i/2):i)%4]:h.domain==='Sea'?'current':h.domain==='Sky'?'air':h.groundedByWind?'climb':roll<.12?'air':types[Math.floor(hash(plan.seed+73,i)*types.length)];
+ const type=jumpCourse||plan.kind==='obstacles'&&(!plan.terrainPattern||!h.groundedByWind)?types[(jumpCourse?Math.floor(i/2):i)%4]:h.domain==='Sea'?'current':h.domain==='Sky'?'air':h.groundedByWind?'climb':roll<.12?'air':types[Math.floor(hash(plan.seed+73,i)*types.length)];
  const height=Math.round(34+Math.min(20,courseDifficulty(plan)*.20)+roll*9);
  return {position,type,terrain,height:type==='covered-ditch'?0:height,width:type==='covered-ditch'?26:type==='combination'?36:12,
    slotHalf,jumpHalf:Math.min(type==='combination'?73:48,slotHalf)};
@@ -95,8 +132,8 @@ export function relayTerrains(habitat,count,seed=0,kind='mixed'){
  if(kind==='land'||kind==='obstacles'){
    const land=keys.filter(k=>TERRAINS[k].domain==='Land');
    const first=kind==='obstacles'?(TERRAINS[habitat]?.family==='jumper'?habitat:'highlands'):land.includes(habitat)?habitat:'meadow';
-   const pool=(kind==='obstacles'?land.filter(k=>TERRAINS[k].family==='jumper'):land).filter(k=>k!==first);
-   return [first,...Array.from({length:count-1},(_,i)=>pool.splice(Math.floor(hash(seed,82+i)*pool.length),1)[0])];
+   const families=shuffled(LAND_FAMILIES.filter(k=>k!==TERRAINS[first].family),seed,82);
+   return [first,...families.slice(0,count-1).map((f,i)=>HOME_FAMILIES[f][Math.floor(hash(seed,85+i)*HOME_FAMILIES[f].length)])];
  }
  const terrains=[habitat],domains=['Land','Sea','Sky'];
  const rest=domains.filter(d=>d!==TERRAINS[habitat].domain);
@@ -111,7 +148,8 @@ export function relayPlan(habitat,count,seed,raceLevel,kind='mixed',tier=null,le
  const terrains=relayTerrains(habitat,count,seed,kind),legs=[];let distance=0,sections=0,obstacles=0;
  for(const [i,terrain] of terrains.entries()){
    const base=(count===1?3:2)+Math.min(9,Math.floor((raceLevel-1)/16)),normal=kind==='endurance'?Math.ceil(base*1.8):kind==='obstacles'?Math.max(2,base):base,n=Math.ceil(normal*lengthMultiplier);
-   const plan={seed:Math.floor(hash(seed,91+i)*2**31),habitat:terrain,fixedTerrain:true,training:false,raceLevel,kind,
+   const legSeed=Math.floor(hash(seed,91+i)*2**31);
+   const plan={seed:legSeed,habitat:terrain,terrainPattern:courseTerrainPattern(terrain,legSeed,{kind}),training:false,raceLevel,kind,
      sections:n,distance:n*SECTION,obstacles:tier===1?Math.max(1,Math.floor(n/3)):tier===3?Math.max(3,n*2):kind==='obstacles'?n*2:kind==='endurance'?Math.max(1,Math.floor(n/3)):Math.max(2,Math.ceil(n/2)+1)};
    legs.push({index:i,habitat:terrain,from:distance,to:distance+plan.distance,firstSection:sections,firstObstacle:obstacles,plan});
    distance+=plan.distance;sections+=n;obstacles+=plan.obstacles;
@@ -192,7 +230,7 @@ export function jumpFailureChance(p,s,o,quality=1,stamina=1,difficulty=1){
 export function chooseMode(p,s,terrain,dist,obstacles=[],previous='run',skill,challenge){
  const h=TERRAINS[terrain],tags=activeTraits(p),valid=h.domain==='Sea'?['swim']:h.family==='climber'?['run','climb']:['run'];
  if(tags.includes('flier')&&!h.groundedByWind&&!obstacles.some(isCovered)&&!challenge?.recovering&&!challenge?.noFlight&&(challenge?.stamina??1)>STAMINA_LOW)valid.push('fly');
- if(challenge?.plan?.smartTraining&&skill==='fly'&&valid.includes('fly'))valid.splice(0,valid.length,'fly');
+ if((challenge?.plan?.smartTraining||challenge?.plan?.training&&challenge.plan.terrainPattern)&&skill==='fly'&&valid.includes('fly'))valid.splice(0,valid.length,'fly');
  if(skill==='swim'&&h.domain==='Sea'){} // swimming is still optional for winged hybrids
  const eff=homelandEffect(p,terrain,h.family);
  const options=valid.map(mode=>{
@@ -232,7 +270,8 @@ export function buildTimeline(p,s,plan,quality=1,lane=0,skill,creatureLevel=1){
  push(regionStart,to,open);
  for(const region of regions){
  const covered=region.obstacles.some(isCovered),smartGround=plan.smartTraining&&['speed','acceleration','swim'].includes(skill),drill=skill==='recovery';
- const noFlight=covered||drill||smartGround;
+ const focusedGround=plan.training&&plan.terrainPattern&&['speed','acceleration','jump','swim'].includes(skill);
+ const noFlight=covered||drill||smartGround||focusedGround;
  const options=(a,b,forceGround=false)=>chooseMode(p,s,k,b-a,region.obstacles,previous,skill,{plan,level:creatureLevel,stamina:energy,recovering,noFlight:noFlight||forceGround});
  const paceFor=mode=>{
    const base=mode==='walk'?'run':mode,factors=challengeFactors(p,s,plan,creatureLevel,base,h,skill);
@@ -327,3 +366,4 @@ export function activityCounts(timeline,crowd=1){
  }
  return counts;
 }
+

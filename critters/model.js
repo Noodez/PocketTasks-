@@ -1,6 +1,6 @@
 import {brainLevel,recordKeeperRace,recordKeeperTraining,KEEPER_RACE_XP,KEEPER_TRAINING_XP} from './player.js?v=023023';
 import {GENE_CAP,PREVIOUS_GENE_CAP,normalizeGene,normalizeAnatomy,defaultAnatomy,founderAnatomy,childAnatomy,activeTraits,homesFor,childHomes,inheritedGene,familyCross,perfectGene,perfectUltimate,perfectedLine,inheritPerfectLine,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY} from './genetics.js?v=023025';
-import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023034';
+import {TERRAINS,coursePlan,buildTimeline,trainingXP,actionXP,activityCounts,courseDifficulty,relayPlan,relayTerrains,RELAY_TEAMS,COURSE_TYPES} from './racing2.js?v=023042';
 export {COURSE_TYPES,GENE_CAP,familyCross,activeTraits,homesFor,perfectGene,ANATOMY_CATALOG,HOME_FAMILIES,HOME_IDS,BREED_ONLY};
 export const ultimate=p=>perfectUltimate(p,STATS);
 export const bloodline=p=>perfectedLine(p,STATS);
@@ -598,13 +598,13 @@ export function completeRace(state,race){
      const r=owned.records=recordsOf(owned);r.races++;if(race.outcome==='win')awardRaceWin(r,race,e);else if(race.placement===2)r.seconds++;else if(race.placement===3)r.thirds++;
      r.jumps+=e.timeline.clearedJumps||0;r.stumbles+=e.timeline.failedJumps||0;
       if(race.tier?.startsWith('circuit')&&race.placement===1){owned.raceQualifications=[...new Set([...(owned.raceQualifications||[]),race.tier.slice(-1)])];}
-     const key=e.habitat+':'+e.legDistance+':'+race.kind,old=r.best[key];r.best[key]=Number.isFinite(old)?Math.min(old,e.finishMs):e.finishMs;
+     const key=(race.plan.legs?.[e.leg]?.plan?.terrainPattern?'varied:':'')+e.habitat+':'+e.legDistance+':'+race.kind,old=r.best[key];r.best[key]=Number.isFinite(old)?Math.min(old,e.finishMs):e.finishMs;
    }
  }
  if(race.keeper.leveled)advance(state.critters,Date.now(),race.keeper.level);
  state.coins+=race.reward.coins;
  if(race.outcome==='win')state.critters.raceWins++;
- const key='relay:'+race.kind+':'+race.plan.legs.map(l=>l.habitat).join('-')+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
+ const key=(race.plan.legs.some(l=>l.plan.terrainPattern)?'varied:':'')+'relay:'+race.kind+':'+race.plan.legs.map(l=>l.habitat).join('-')+':'+race.size+':'+race.plan.sections,old=state.critters.best[key];
  state.critters.best[key]=Number.isFinite(old)?Math.min(old,race.playerMs):race.playerMs;
  if(race.tier?.startsWith('championship'))recordChampionship(state.critters,race.id,race.tier,race.placement,race.reward.coins,race.entries.filter(e=>e.team==='you').map(e=>e.p.id));
  if(race.tier){state.critters.raceLedger.payouts+=race.reward.coins;state.critters.raceHistory.push({id:race.id,tier:race.tier,placement:race.placement,fee:race.historyFee??race.entryFee??0,payout:race.reward.coins,ids:race.entries.filter(e=>e.team==='you').map(e=>e.p.id),at:Date.now()});state.critters.raceHistory=state.critters.raceHistory.slice(-100);}
@@ -726,3 +726,4 @@ export function makeTierRace(d,ids,tier,maxLevel=Infinity,stake=1,factor=1,rng=M
  const {habitat,kind,seed}=randomRaceCourse(tier,rng);
  return configureTierRace(makeRace(d,ids,habitat,rng,maxLevel,seed,kind,null,tier),tier,stake,factor,fee);
 }
+

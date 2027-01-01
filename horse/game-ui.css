@@ -254,3 +254,43 @@ body.race-view .compact-race.race-layout .race-hud{padding:.2rem .4rem}
 }
 
 body.race-view .compact-race.race-layout.race-finished .race-watch .race-intermission:not([hidden]){flex-shrink:0}
+
+
+/* Results replace the arena visually, never the stats list or layout height. */
+body.race-view .compact-race.race-layout .game-arena-frame{position:relative;isolation:isolate}
+body.race-view .compact-race.race-layout .race-stage .critter-race{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;display:block;object-fit:fill}
+body.race-view .compact-race.race-layout.mode-fit .race-track-scroll{height:min(var(--arena-limit),max(8.5rem,calc(var(--lane-units)*var(--lane-unit))));max-height:none;overflow:hidden;overflow:clip}
+body.race-view .compact-race.race-layout.mode-fit .race-stage{height:100%;max-height:none;width:100%}
+.race-layout .arena-result-cover{position:absolute;inset:2px;z-index:4;display:flex;flex-direction:column;align-items:center;padding:.3rem;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--paper);border-radius:calc(var(--game-radius)*.75);scrollbar-width:thin}
+.race-layout .arena-result-cover[hidden],.race-layout .arena-result-reopen[hidden],.arena-result-card .race-intermission[hidden]{display:none!important}
+.race-layout .arena-result-cover .arena-result-card{width:min(100%,34rem);max-width:100%;flex:0 0 auto;margin:auto 0;padding:.35rem .42rem;gap:.28rem;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+.race-layout .arena-result-card .race-result-title{display:flex;align-items:center;justify-content:flex-start;gap:.27rem;border:0;padding:0;min-height:1.6rem}
+.race-layout .arena-result-card .race-result-title>span{font-size:1rem;line-height:1}
+.race-layout .arena-result-card .race-result-title h2{flex:1;font:800 clamp(.93rem,3.4vw,1.22rem)/1.12 system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+.race-layout .arena-result-card .race-result-title button{margin:0;min-height:27px;padding:.12rem .32rem;font-size:.66rem;white-space:nowrap;flex-shrink:0}
+:root .race-layout .arena-result-card .game-podium{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:.2rem;text-align:center}
+.race-layout .arena-result-card .podium-spot{min-height:0;padding:.24rem .14rem;gap:.1rem;border-radius:.35rem}
+.race-layout .arena-result-card .podium-spot b{font-size:.85rem}
+.race-layout .arena-result-card .podium-spot span{font-size:.63rem}
+.race-layout .arena-result-card .podium-spot strong{font-size:.7rem}
+.race-layout .arena-result-card .game-race-rewards{gap:.2rem}
+.race-layout .arena-result-card .game-race-rewards>div{padding:.23rem .12rem;border-radius:.38rem}
+.race-layout .arena-result-card .game-race-rewards strong{font-size:.9rem}
+.race-layout .arena-result-card .game-race-rewards small{font-size:.63rem;line-height:1.1}
+.race-layout .arena-result-card .race-net{font-size:.65rem}
+.race-layout .arena-repeat,.race-layout .arena-result-card .race-intermission-card{display:flex;align-items:center;justify-content:space-between;gap:.23rem;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:.38rem;padding:.2rem .3rem;flex-wrap:nowrap;font-size:.72rem}
+.race-layout .arena-result-card .race-intermission-card b{font-size:.9rem;color:var(--accent-text)}
+.race-layout .arena-repeat button,.race-layout .arena-result-card .race-intermission-card button{margin:0;min-height:27px;padding:.12rem .27rem;font-size:.67rem;white-space:nowrap}
+.race-layout .arena-batch{padding:.16rem .28rem;border-radius:.3rem;background:var(--soft);font-size:.68rem}
+.race-layout .arena-batch summary{cursor:pointer;font-weight:700}
+.race-layout .arena-result-reopen{position:absolute;z-index:4;top:.35rem;right:.35rem;background:var(--paper);color:var(--ink);min-height:30px;font-size:.73rem;margin:0}
+.race-layout .race-quick-time{min-width:3.05rem;flex:0 0 3.05rem;text-align:right}
+.race-layout .race-entry-time{min-width:3.7rem;text-align:right}
+.race-layout .race-entry .race-splits{flex:0 0 100%;min-height:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-layout .race-entry .earned-xp{min-height:2.5em;max-height:2.5em;overflow-y:auto;scrollbar-width:thin}
+.race-layout .race-hud>div:first-child>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-layout .race-status-line{flex-wrap:nowrap;min-width:0}
+.race-layout .race-status-line strong{flex-shrink:0}
+.race-layout .race-hud .race-auto-status{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:900px){.race-layout .arena-result-cover .arena-result-card{padding:.5rem .65rem;gap:.4rem}.race-layout .arena-result-card .podium-spot{padding:.45rem .2rem}.race-layout .arena-result-card .game-race-rewards>div{padding:.38rem .22rem}}
+.race-layout .arena-auto-summary{text-align:center;font-size:.68rem;color:var(--muted);margin:0}

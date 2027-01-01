@@ -1,4 +1,4 @@
-import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023037';
+import {STORE,SCHEMA,defaultCritterData,normalizeData} from './model.js?v=023042';
 import {normalizePlayer,brainLevel,PROGRESS_EPOCH} from './player.js?v=023023';
 export {STORE};
 export const SAVE_VERSION=8;
@@ -16,4 +16,5 @@ export function loadCreatureSave(raw){
  const player=normalizePlayer(raw.player);
  return {...freshCreatureSave(),...raw,version:SAVE_VERSION,settings:{...freshCreatureSave().settings,...raw.settings},games:resetBrainProgress?{}:raw.games,critters:normalizeData(raw.critters,Date.now(),brainLevel(player)),player};
 }
+
 
