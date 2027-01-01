@@ -180,7 +180,7 @@ export function normalizeData(raw,now=Date.now(),maxLevel=1){
  d.raceWins=num(raw.raceWins,0,0,1e9);d.best=raw.best&&typeof raw.best==='object'?raw.best:{};
  d.flags=Array.isArray(raw.flags)?raw.flags.slice(0,20):[];
  d.npcPool=(Array.isArray(raw.npcPool)?raw.npcPool:[]).map(p=>normalizePet(p,now)).filter(Boolean).slice(-64);
- if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(1,Math.floor(raw.breeder.buybackPrice)):1};
+ if(raw.breeder&&Array.isArray(raw.breeder.children))d.breeder={id:String(raw.breeder.id||id()),parents:Array.isArray(raw.breeder.parents)?raw.breeder.parents.slice(0,2):[],children:raw.breeder.children.map(p=>normalizePet(p,now)).filter(Boolean).slice(0,10),buybackPrice:Number.isFinite(raw.breeder.buybackPrice)?Math.max(0,Math.floor(raw.breeder.buybackPrice)):1};
  d.trainingRoster=normalizeTrainingRoster(d,Array.isArray(raw.trainingRoster)?raw.trainingRoster:raw.raceSession?.training&&Array.isArray(raw.raceSession.entries)?raw.raceSession.entries.map(e=>e.p?.id):[d.active]);
  d.trainingPrefs=Object.fromEntries(Object.keys(raw.trainingPrefs||{}).filter(key=>validTrainingKey(d,key)).map(key=>[key,trainingPreferences(raw,key)]));
  // Recover old completed-round records where available. Explicit stored
@@ -288,14 +288,16 @@ export function breedEgg(d,a,b,now=Date.now(),rng=Math.random,maxLevel=Infinity)
  if(d.eggs.length>=SLOTS)throw Error('All 12 hatchery slots are occupied.');
  const egg={id:id(),readyAt:now+EGG_TIME,child:childOf(a,b,rng)};d.eggs.push(egg);return egg;
 }
-// Broad tiers conceal exact underlying parent values while rewarding genetic quality.
+// One price regardless of parent quality, selected appearance, or inherited stat bundle.
+export const PUP_PRICE=100, GENETIC_REROLL_PER_OPTION=.5;
 export function breedingQuote(a,b,count=1){
  if(![1,5,10].includes(count))throw Error('Choose a litter size.');
- const mean=[a,b].flatMap(p=>STATS.map(k=>normalizeGene(p?.potential?.[k],p?.geneCap??PREVIOUS_GENE_CAP))).reduce((sum,n)=>sum+n,0)/(2*STATS.length);
- const tier=Math.min(6,Math.max(0,Math.floor((mean-60)/10)));
- const single=100+40*tier,buyback=Math.ceil(single*.2);
- const commission=count===1?single-buyback:Math.ceil(count*single*(count===5?.65:.55));
- return {single,appearance:single,custom:2*single,commission,buyback,total:commission+count*buyback,tier};
+ const single=PUP_PRICE,commission=single*count;
+ return {single,appearance:single,custom:single,commission,buyback:0,total:commission,tier:0};
+}
+export function geneticRerollPrice(count,held=0){
+ if(![1,5,10].includes(count)||!Number.isInteger(held)||held<0||held>count)throw Error('Choose 1, 5 or 10 genetic options.');
+ return (count-held)*GENETIC_REROLL_PER_OPTION;
 }
 // Existing litters keep the buyback price agreed at commissioning.
 export const litterBuybackPrice=l=>l?.buybackPrice??1;
@@ -314,6 +316,35 @@ export function previewOffspring(a,b,count,rng=Math.random){
 function validPair(a,b){
  if(!a||!b||a.id===b.id||!isMature(a)||!isMature(b))throw Error('Choose two different adult creatures.');
 }
+const samePreviewParents=(p,a,b)=>p?.parents?.length===2&&p.parents.includes(a.id)&&p.parents.includes(b.id);
+function withStatBundle(look,donor,a,b){
+ const child={...look,...geneFields(donor),personality:structuredClone(donor.personality),mutationRates:{...look.mutationRates}};
+ for(const k of STATS)child.mutationRates[k]=donor.mutationRates?.[k]??look.mutationRates?.[k]??.001;
+ child.mutations=[...(look.mutations||[]).filter(m=>!STATS.includes(m.gene)),...(donor.mutations||[]).filter(m=>STATS.includes(m.gene))];
+ child.perfectLine=inheritPerfectLine(child,a,b,STATS);
+ return child;
+}
+// Cosmetic rerolls are free and keep every existing genetic option. A new
+// parent pair or an enlarged pool rolls only the additional starting options.
+export function rerollPreviewLooks(a,b,count,pool=[],rng=Math.random,{preserveIds=true}={}){
+ const fresh=previewOffspring(a,b,count,rng);
+ const kept=pool.filter(p=>samePreviewParents(p,a,b));
+ return fresh.map((look,i)=>kept[i]?withStatBundle(preserveIds?{...look,id:kept[i].id}:look,kept[i],a,b):look);
+}
+// Transactional lottery: replace the whole pool's genes, never its coats or IDs.
+export function rerollPreviewGenes(state,a,b,pool,count,heldIds=[],rng=Math.random){
+ validPair(a,b);
+ if(!state.critters.pets.includes(a)||!state.critters.pets.includes(b))throw Error('Choose owned parents.');
+ if(!Array.isArray(pool)||pool.length!==count||new Set(pool.map(p=>p?.id)).size!==count||pool.some(p=>!p?.id||!samePreviewParents(p,a,b)))throw Error('Choose the current full genetic lottery.');
+ const held=new Set(heldIds);
+ if([...held].some(id=>!pool.some(p=>p.id===id)))throw Error('Hold only current genetic bundles.');
+ const price=geneticRerollPrice(count,held.size);
+ if(!price)throw Error('Release a held bundle before rerolling.');
+ if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins for this reroll.');
+ const next=pool.map(look=>held.has(look.id)?look:withStatBundle(look,childOf(a,b,rng),a,b));
+ state.coins-=price;
+ return next;
+}
 // A custom order purchases one existing preview roll, not another roll.
 export function buyCustomPup(state,a,b,preview,now=Date.now(),options={}){
  const d=state.critters;validPair(a,b);
@@ -327,13 +358,8 @@ export function buyCustomPup(state,a,b,preview,now=Date.now(),options={}){
  if(options.blind&&donor)throw Error('Blind orders keep the original inherited stats.');
  if(!Number.isFinite(state.coins)||state.coins<price)throw Error('You need '+price+' coins.');
  // Copy rather than modifying the preview, keeping all inherited genetics and lineage.
- const child={...structuredClone(preview),...geneFields(preview)};delete child.previewLabel;
- if(donor){
-   child.potential=geneFields(donor).potential;child.personality=structuredClone(donor.personality);
-   for(const k of STATS)child.mutationRates[k]=donor.mutationRates[k];
-   child.mutations=[...(child.mutations||[]).filter(m=>!STATS.includes(m.gene)),...(donor.mutations||[]).filter(m=>STATS.includes(m.gene))];
-   child.perfectLine=inheritPerfectLine(child,a,b,STATS);
- }
+ let child={...structuredClone(preview),...geneFields(preview)};delete child.previewLabel;
+ if(donor)child=withStatBundle(child,donor,a,b);
  child.stage='baby';child.stageEnd=0;child.xp=0;child.lastFed=0;
  child.training=Object.fromEntries(STATS.map(k=>[k,0]));
  const egg={id:id(),readyAt:now+EGG_TIME,child};

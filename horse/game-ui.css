@@ -309,3 +309,30 @@ body.race-view .compact-race.race-layout .race-stage .critter-race{position:abso
 .ranked-stat-bundle .perfect-gene-badges{width:100%;justify-content:flex-start}
 :root[data-appearance=dark] .perfect-star{color:#f5d47c}
 :root[data-appearance=dark] .perfect-gene-badge{color:#513307}
+
+/* Appearance and genetic lottery: semantic gold for actual perfection, teal for pool standouts. */
+.lottery-reroll{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;justify-content:space-between;margin:.25rem 0}
+.lottery-reroll button{flex:1 1 auto;min-width:0;margin:0}.lottery-reroll small{font-size:.72rem;color:var(--muted)}
+.lottery-bundle{display:grid;gap:.2rem;min-width:0;padding:.1rem 0 .28rem;border-bottom:1px solid var(--line)}
+.lottery-bundle .ranked-stat-bundle{width:100%;min-width:0;margin:0}
+.lottery-bundle-held .ranked-stat-bundle{outline:1px solid var(--accent-text);outline-offset:-1px}
+.lottery-holdbar{display:flex;justify-content:flex-end;padding:0 .12rem}
+.lottery-holdbar .lottery-hold{width:auto;min-height:32px;padding:.2rem .55rem;margin:0;font-size:.72rem}
+.lottery-hold[aria-pressed=true]{background:var(--wash);color:var(--wash-ink);border-color:var(--accent-text);font-weight:750}
+.lottery-gold-star{color:#966109;font-weight:900}.lottery-best-star{color:#087b75;font-weight:900}
+:root[data-appearance=dark] .stat-ranking-controls .lottery-gold-star{color:#ffda74}:root[data-appearance=dark] .stat-ranking-controls .lottery-best-star{color:#81e4d6}
+.lottery-gene-perfect{background:#fff0b9!important;color:#5b3906!important;outline:1px solid #c79c42;outline-offset:-1px}
+.lottery-gene-best{background:#d9f1ec!important;color:#174d48!important;outline:1px solid #73b8ad;outline-offset:-1px}
+.lottery-gene-perfect small,.lottery-gene-best small{color:inherit}
+.lottery-personality{display:flex;flex-wrap:wrap;gap:.22rem;width:100%;text-align:left}
+.lottery-personality-tag{display:inline-flex;align-items:baseline;gap:.26rem;background:var(--soft);color:var(--ink);border-radius:.4rem;padding:.19rem .32rem;font-size:.65rem;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.lottery-personality-tag b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.body-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin:.35rem 0 .6rem}
+.body-plan-grid>div{background:var(--soft);border:1px solid var(--line);border-radius:.42rem;padding:.38rem .44rem;min-width:0}
+.body-plan-grid dt{font-size:.69rem;color:var(--muted);font-weight:650}.body-plan-grid dd{font-size:.78rem;line-height:1.36;margin:.12rem 0 0;overflow-wrap:anywhere}
+.body-color-swatch{display:inline-block;width:.8em;height:.8em;border-radius:50%;outline:1px solid var(--line);vertical-align:baseline}
+.body-rare-tag{display:inline-block;border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:99px;padding:.08rem .24rem;font-size:.6rem;white-space:normal}
+.body-specialties,.profile-personality{display:grid;gap:.3rem;margin:.4rem 0}.body-specialties>div,.profile-personality>div{display:flex;flex-direction:column;gap:.1rem;border-bottom:1px solid var(--line);padding:.2rem 0 .35rem}
+.body-specialties small,.profile-personality small{font-size:.74rem;line-height:1.35;color:var(--muted)}
+.pup-body-plan{border:1px solid var(--line);border-radius:.45rem;padding:.4rem;background:var(--paper)}.pup-body-plan summary{font-size:.77rem;font-weight:750;cursor:pointer}
+@media(max-width:340px){.body-plan-grid{gap:.2rem}.body-plan-grid>div{padding:.3rem}.body-plan-grid dd{font-size:.72rem}}
