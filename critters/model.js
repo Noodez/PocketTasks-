@@ -602,25 +602,41 @@ export function makeRace(d,ids,habitat,rng=Math.random,maxLevel=Infinity,courseS
  const rosters=[players],offsets=playerLevels.map(l=>Math.round((rng()-.5)*Math.min(6,l*.1)));
  for(let t=1;t<RELAY_TEAMS.length;t++)rosters.push(Array.from({length:count},(_,i)=>{
    const terrain=HABITATS[terrains[i]];
-   const fixed=fixedOpponents?.[t-1]?.[i];const p=fixed?structuredClone(fixed):pool.length&&rng()<.35?structuredClone(pool.splice(Math.floor(rng()*pool.length),1)[0]):founder(choice(terrain.types,rng),rng);
+   const fixed=fixedOpponents?.[t-1]?.[i];const p=fixed?structuredClone(fixed):pool.length&&rng()<.35?structuredClone(pool.splice(Math.floor(rng()*pool.length),1)[0]):founder(choice(tier?TRAITS:terrain.types,rng),rng);
    if(used.has(p.name))p.name='Rival '+t+'-'+(i+1);used.add(p.name);
    // Explicitly supplied rival snapshots retain their existing capabilities.
    if(fixed&&tier)return p;
    const profile=tier?RACE_TIERS[tier]?.rival:null;
    const ownLevel=playerLevels[i],variance=t===1?offsets[i]:-offsets[i];
-   const target=profile?rivalLevel(ownLevel,profile,variance):Math.max(1,ownLevel+variance);
+   const target=profile?Math.max(1,ownLevel+profile.levelOffset):Math.max(1,ownLevel+variance);
    p.xp=xpForLevel(target);p.xpCurveBase=CREATURE_XP_BASE;p.xpCurveVersion=XP_CURVE_VERSION;p.stage='adult';p.stageEnd=0;
    if(profile){
-     // Progression changes actual rival capabilities, rather than multiplying
-     // their race speed. Natural specialties and inherited advantages still matter.
+     // Real skill levels, not percentage multipliers. Match each relay leg
+     // against its own entrant's friendship level. Training still pays off:
+     // undertrained entrants do not cause rivals to become undertrained.
+     const usable=STATS.filter(k=>k!=='fly'||activeTraits(p).includes('flier'));
+     const matching=new Set(),remaining=[...usable];
+     if(profile.mixedSkills)for(let n=0;n<3&&remaining.length;n++){
+       matching.add(remaining.splice(Math.floor(rng()*remaining.length),1)[0]);
+     }
      p.training=Object.fromEntries(STATS.map(k=>{
-       const trained=Math.max(0,players[i].training?.[k]||0);
-       const floor=(target-1)*profile.floor;
-       const relative=trained*profile.skill*(.95+.10*rng())+profile.offset;
-       return [k,clamp(Math.round(Math.max(floor,relative)),0,Math.min(99,target-1))];
+       const below=profile.mixedSkills&&!matching.has(k)?1+Math.floor(rng()*2):0;
+       const skill=usable.includes(k)?clamp(target-below,1,100):1;
+       return [k,skill-1];
      }));
-     p.potential=Object.fromEntries(STATS.map(k=>[k,clamp(Math.round(normalizeGene(p.potential?.[k],p.geneCap)*profile.genes),20,GENE_CAP)]));
+     // Generate bounded raw genes, never multiply genes or race performance.
+     // Wild tiers use founder ranges, middle tiers use a stronger natural range capped to the entrant,
+     // and championships feature genuinely high-potential competitors.
+     p.potential=Object.fromEntries(STATS.map(k=>{
+       const own=normalizeGene(players[i].potential?.[k]??(k==='recovery'?players[i].potential?.endurance:undefined),players[i].geneCap);
+       const hi=profile.capToEntrant?Math.min(profile.geneRange[1],Math.floor(own)):profile.geneRange[1];
+       const lo=Math.min(profile.geneRange[0],hi);
+       return [k,lo+Math.floor(rng()*(hi-lo+1))];
+     }));
      p.geneCap=GENE_CAP;
+     // Released NPCs may have owned gear; generated rivals don't receive
+     // invisible equipment advantages. Their anatomy bonuses remain normal.
+     p.gear=null;p.gearOwned=[];
    }else {
      p.training=Object.fromEntries(STATS.map(k=>[k,Math.min(99,target-1,Math.max(Math.round((target-1)*.15),Math.round((players[i].training?.[k]||0)*(.70+.35*rng()))))]));
    }
@@ -740,16 +756,15 @@ function recordChampionship(d,raceId,tier,placement,payout,roster){
 // Opponent progression is independent of terrain difficulty and coin/XP
 // economics. A minimum level and trained-skill offset distinguish tiers even
 // when the player's creature is Lv 1. Each profile targets its assigned leg.
-const rivalProfile=(levelScale,levelOffset,minLevel,skill,offset,floor,genes)=>Object.freeze({levelScale,levelOffset,minLevel,skill,offset,floor,genes});
-const rivalLevel=(own,p,variance)=>Math.max(p.minLevel,Math.round(own*p.levelScale+p.levelOffset)+Math.sign(variance)*Math.min(Math.abs(variance),Math.floor(own*.04)));
+const rivalProfile=(label,description,levelOffset,mixedSkills,capToEntrant,geneRange)=>Object.freeze({label,description,levelOffset,mixedSkills,capToEntrant,geneRange:Object.freeze(geneRange)});
 export const RACE_TIERS=Object.freeze({
- practice:{label:'Practice',fee:0,rewards:[0,0,0],xp:.5,difficulty:2,rival:rivalProfile(.70,-1,1,.40,0,.05,.76)},
- circuit1:{label:'Circuit I',fee:0,rewards:[5,0,0],xp:.75,difficulty:1,rival:rivalProfile(.80,-1,1,.65,0,.12,.84)},
- circuit2:{label:'Circuit II',fee:5,rewards:[10,3,0],xp:1,difficulty:2,rival:rivalProfile(1,0,2,1,1,.25,1)},
- circuit3:{label:'Circuit III',fee:10,rewards:[40,10,0],xp:1.5,difficulty:3,rival:rivalProfile(1.20,2,3,1.25,2,.38,1.12)},
- championship1:{label:'Championship I',fee:10,rewards:[80,25,0],xp:1.75,difficulty:1,rival:rivalProfile(.95,1,2,.95,1,.27,.98)},
- championship2:{label:'Championship II',fee:25,rewards:[200,60,0],xp:2,difficulty:2,rival:rivalProfile(1.15,2,3,1.20,2,.40,1.10)},
- championship3:{label:'Championship III',fee:50,rewards:[400,120,0],xp:2.5,difficulty:3,rival:rivalProfile(1.35,3,4,1.40,3,.55,1.20)}
+ practice:{label:'Practice',fee:0,rewards:[0,0,0],xp:.5,difficulty:2,rival:rivalProfile('Easy','2 friendship and skill levels below · wild genetics',-2,false,false,[39,75])},
+ circuit1:{label:'Circuit I',fee:0,rewards:[5,0,0],xp:.75,difficulty:1,rival:rivalProfile('Easy','2 friendship and skill levels below · wild genetics',-2,false,false,[39,75])},
+ circuit2:{label:'Circuit II',fee:5,rewards:[10,3,0],xp:1,difficulty:2,rival:rivalProfile('Medium','Same friendship level · most skills 1–2 levels below, 3 match',0,true,true,[45,80])},
+ circuit3:{label:'Circuit III',fee:10,rewards:[40,10,0],xp:1.5,difficulty:3,rival:rivalProfile('Difficult','Matching friendship and usable skill levels',0,false,true,[55,90])},
+ championship1:{label:'Championship I',fee:10,rewards:[80,25,0],xp:1.75,difficulty:1,rival:rivalProfile('Difficult','Matching levels · elite genetics (75–95)',0,false,false,[75,95])},
+ championship2:{label:'Championship II',fee:25,rewards:[200,60,0],xp:2,difficulty:2,rival:rivalProfile('Hard','1 friendship and skill level above · elite genetics (85–100)',1,false,false,[85,100])},
+ championship3:{label:'Championship III',fee:50,rewards:[400,120,0],xp:2.5,difficulty:3,rival:rivalProfile('Very hard','2 friendship and skill levels above · near-perfect genetics (95–100)',2,false,false,[95,100])}
 });
 export const STAKES=[1,2,3,5,10];
 export const raceStake=(tier,stake)=>RACE_TIERS[tier]?.fee&&STAKES.includes(+stake)?+stake:1;
